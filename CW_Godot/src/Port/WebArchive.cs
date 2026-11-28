@@ -382,6 +382,12 @@ namespace CW.Port
 				// fallback when nothing matches (empty load_suits made LoadProfile throw KeyNotFound on Suits[suitNameIndex]).
 				if (adm == "customization/player/main_load")
 					return WebArchive.Find("POST", url, "") != null || WebArchive.Find("GET", url, "") != null ? null : WebArchive.Local(url,"{\"mod_info\":{\"result\":0,\"data\":{}},\"weapon_info\":{\"result\":0,\"data\":{}},\"load\":{},\"load_suits\":{},\"rarity_colors\":{}}");
+				// ServerNetPlayer.OnCustomizationLoaded (in-process host): the joining player's mastering state. The live server
+				// answers it empty to unofficial servers (recorded 2026-11-27; MasteringInfo.Initialize("") throws and the join
+				// never finishes). Same format as customization/player/load (server/src/Api.cs): replay the recorded one.
+				if (adm.StartsWith("customization/server/load/")
+					&& WebArchive.Find("POST", u.GetLeftPart(UriPartial.Path) + "?q=customization/player/load", "") is { Data.Length: > 0 } pl)
+					return WebArchive.Local(url, Encoding.UTF8.GetString(pl.Data));
 				// write actions the client does not read back, or only checks "result"
 				if (adm == "customization/player/save" || adm == "suspecter/report" || adm.StartsWith("ladder/skill/")
 					|| adm.StartsWith("customization/player/save_suits/") || adm.StartsWith("customization/player/set_")
