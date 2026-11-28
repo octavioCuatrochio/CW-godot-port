@@ -1,0 +1,34 @@
+# extracted / generated data (rebuilt by _tools; too large for git)
+/Unity/
+/_reference/
+/CW_Godot/assets/
+/CW_Godot/data/
+/CW_Godot/.godot/
+# private: recorded live API traffic, account stores, profiles
+**/archive.jsonl
+/server/data/
+# tool checkouts with their own history, binaries, envs
+/_tools/AssetRipper_src/
+/_tools/AssetRipper_patched/
+/_tools/AssetRipper_patched_prev/
+/_tools/AssetRipper/
+/_tools/SharpGLTF_src/
+/_tools/ilspy/
+/_tools/venv/
+__pycache__/
+bin/
+obj/
+*.png
+*.log
+/_baseline/
+# not redistributed: the original game's decompiled code, third-party libraries, generated shaders, map data
+# (regenerate them from your own copy of the game, see README.md)
+/CW_Godot/src/Game/
+/CW_Godot/src/Lib/Ionic.Zip/
+/CW_Godot/src/Lib/DecalSystem.Runtime/
+/CW_Godot/src/Lib/JsonFx.Json/
+/CW_Godot/src/Lib/ImageEffects/
+/CW_Godot/src/Lib/zlib.net/
+/CW_Godot/src/Lib/UnityScript/
+/CW_Godot/shaders/gen/
+/CW_Godot/levels/bay7/

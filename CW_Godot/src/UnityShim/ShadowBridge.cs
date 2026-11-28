@@ -1,0 +1,287 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using G = Godot;
+
+namespace UnityEngine
+{
+	/// Realtime directional-light shadows exactly as the Unity 4 player computes them (decompiled CWClient.exe, see
+	/// _reference/unity_player_decomp/README.md; verified against two apitrace captures of the original in a match):
+	///   D = min(camera far, QualitySettings.shadowDistance)                                 (FUN_004ba5a0)
+	///   fade factor t = 0.4 * clamp01(1 - fieldOfView / 180)                                 (FUN_004b9360)
+	///   fade sphere: centre = camera + forward * t*D, radius R = (1-t)*D                     (FUN_004ba2b0)
+	///   _LightShadowData = (1 - strength, far / D, 1 / (0.2 D), -(R - 0.2 D) / (0.2 D))      (FUN_004ba490)
+	///   stable fit: last cascade far F = s*D, s = (t + sqrt(t^2 + (1-t)^2 L^2 - t^2 L^2)) / L^2,
+	///     L = |far frustum corner| / far = sqrt(1 + tan^2(fov/2)(1 + aspect^2))              (FUN_004bd460)
+	///   splits = near + ratio * (F - near), ratio {0,1} / {0,1/3,1} / {0,1/15,0.2,7/15,1}    (FUN_004baa30)
+	///   cascade sphere = minimal sphere of the slice: c = min((1+k^2)(n+f)/2, f), r^2 = (f-c)^2 + f^2 k^2
+	///   shadow camera: light axes; centre snapped with fmod(dot(centre, axis), 2r/res) (FPREM) on right/up;
+	///     eye = centre - snaps - forward * 1.1h, ortho +-r, near 0.1h, far 2.2h, h = half the light-space depth of
+	///     the shadow casters' bounds; caster bias = Light.shadowBias world units; map size
+	///     nextPow2(round(max(pixel w,h) * 3.8)) >> (3 - shadowResolution), clamped [32, 4096]; 2 or 4 cascades share it
+	///     (each cascade res = size/2)                                                          (FUN_004bb530, FUN_004be770)
+	///   caster pass: cull off, glPolygonOffset(1,1), 16-bit depth, GL_NEAREST (trace)
+	/// One Godot SubViewport + orthographic Camera3D per cascade (children of ImageEffects.Screen, so they render first).
+	/// The Godot camera sits `Back` units behind Unity's eye so casters in front of Unity's near plane still render
+	/// (the caster program clamps them to the near plane, "pancaking"); depth is normalised to Unity's [near, far] in the
+	/// shaders (CW_SHADOW_CASTER / cw_dir_shadow in unity_deferred_common.gdshaderinc).
+	internal static class ShadowBridge
+	{
+		internal static Light Light;
+		const float Back = 1000f;
+		sealed class Cascade { public G.SubViewport vp; public G.Camera3D cam; }
+		static readonly List<Cascade> s_Casc = new();
+		static readonly G.Basis s_FlipY = new(G.Vector3.Up, Mathf.PI);
+
+		internal static Light PickLight()
+		{
+			if (QualitySettings.shadows == 0) return null;
+			return Object.FindObjectsOfType<Light>().Where(l => l.type == LightType.Directional && l.shadows != LightShadows.None && l.isActiveAndEnabled && l.intensity > 0f)
+				.OrderByDescending(l => l.intensity).FirstOrDefault();
+		}
+
+		static void Off() { G.RenderingServer.GlobalShaderParameterSet("cw_shadow_count", 0); foreach (var c in s_Casc) c.vp.RenderTargetUpdateMode = G.SubViewport.UpdateMode.Disabled; }
+
+		internal static void Sync(G.Node screen, Camera cam)
+		{
+			Light = PickLight();
+			if (cam == null || screen == null) { Off(); return; }
+			SyncSpots(screen);   // spot/point maps do not depend on a directional shadow light
+			if (Light == null) { Off(); return; }
+			var ct = cam.transform; Vector3 camPos = ct.position, fwd = ct.forward;
+			float near = cam.nearClipPlane, far = cam.farClipPlane, fov = cam.fieldOfView, aspect = cam.aspect;
+			float D = Mathf.Min(far, QualitySettings.shadowDistance);
+			if (D <= near) { Off(); return; }
+			float t = 0.4f * Mathf.Clamp01(1f - fov / 180f);
+			Vector3 fadeC = camPos + fwd * (t * D); float R = (1f - t) * D;
+			float strength = Light.shadowStrength;
+			float fr = 0.2f * D, fz = 1f / (R - (R - fr)), fw = -(R - fr) * fz;
+			float tanY = Mathf.Tan(fov * 0.5f * Mathf.Deg2Rad), k2 = tanY * tanY * (1f + aspect * aspect), L2 = 1f + k2;
+			float F = QualitySettings.shadowProjection == 1 ? (t + Mathf.Sqrt(t * t + (1f - t) * (1f - t) * L2 - t * t * L2)) / L2 * D : D;
+			int n = QualitySettings.shadowCascades >= 4 ? 4 : QualitySettings.shadowCascades >= 2 ? 2 : 1;
+			float[] ratio = n == 4 ? new[] { 0f, 1f / 15f, 0.2f, 7f / 15f, 1f } : n == 2 ? new[] { 0f, 1f / 3f, 1f } : new[] { 0f, 1f };
+			// map size (directional)
+			int res0 = Light.m_ShadowResolution >= 0 ? Light.m_ShadowResolution : QualitySettings.shadowResolution;
+			int px = Mathf.Max(cam.pixelWidth, cam.pixelHeight);
+			int size = NextPow2(Mathf.RoundToInt(px * 3.8f)) >> (3 - Mathf.Clamp(res0, 0, 3));
+			size = Mathf.Clamp(size, 32, 4096);
+			int res = n == 1 ? size : size / 2;
+			G.RenderingServer.GlobalShaderParameterSet("cw_shadow_soft", QualitySettings.shadows == 2 ? 1 : 0);   // hard and soft
+			G.RenderingServer.GlobalShaderParameterSet("cw_shadow_texel", 1f / res);
+			// light axes and the casters' light-space depth extent
+			var lt = Light.transform; Vector3 lR = lt.right, lU = lt.up, lF = lt.forward;
+			float zmin = float.MaxValue, zmax = float.MinValue;
+			// Unity's caster set: enabled renderers with castShadows whose layer the light reaches, plus the terrain (Unity
+			// renders terrain into the shadow maps through its own caster). All casters count, whether or not the camera sees
+			// them; only their world AABB matters for the depth extent.
+			void AddCasterBounds(Bounds b)
+			{
+				for (int i = 0; i < 8; i++)
+				{
+					var p = b.center + Vector3.Scale(b.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+					float z = Vector3.Dot(p, lF); zmin = Mathf.Min(zmin, z); zmax = Mathf.Max(zmax, z);
+				}
+			}
+			foreach (var r in Object.FindObjectsOfType<Renderer>())
+			{
+				if (!r.castShadows || !r.isVisible || (Light.cullingMask & (1 << r.gameObject.layer)) == 0) continue;
+				AddCasterBounds(r.bounds);
+			}
+			foreach (var te in Object.FindObjectsOfType<Terrain>())
+			{
+				if (te == null || te.terrainData == null || !te.isActiveAndEnabled) continue;
+				var sz = te.terrainData.size; var tt = te.transform;
+				var centre = tt.TransformPoint(new Vector3(sz.x * 0.5f, sz.y * 0.5f, sz.z * 0.5f));
+				AddCasterBounds(new Bounds(centre, new Vector3(sz.x * tt.lossyScale.x, sz.y * tt.lossyScale.y, sz.z * tt.lossyScale.z)));
+			}
+			float h = zmax > zmin ? (zmax - zmin) * 0.5f : D;
+			while (s_Casc.Count < n)
+			{
+				var c = new Cascade { vp = new G.SubViewport { Name = "UnityShadowCascade" + s_Casc.Count, World3D = screen.GetViewport().World3D, Msaa3D = G.Viewport.Msaa.Disabled } };
+				c.cam = new G.Camera3D { Projection = G.Camera3D.ProjectionType.Orthogonal, CullMask = RenderLayers.CascadeBit(s_Casc.Count),
+					Environment = new G.Environment { BackgroundMode = G.Environment.BGMode.Color, BackgroundColor = new G.Color(1, 1, 1, 1) } };
+				c.vp.AddChild(c.cam); screen.AddChild(c.vp); s_Casc.Add(c);
+			}
+			for (int i = 0; i < s_Casc.Count; i++)
+			{
+				var c = s_Casc[i];
+				if (i >= n) { c.vp.RenderTargetUpdateMode = G.SubViewport.UpdateMode.Disabled; continue; }
+				float sn = near + ratio[i] * (F - near), sf = near + ratio[i + 1] * (F - near);
+				float cd = Mathf.Min((1f + k2) * (sn + sf) * 0.5f, sf);
+				float rad = Mathf.Sqrt((sf - cd) * (sf - cd) + sf * sf * k2);
+				Vector3 centre = camPos + fwd * cd;
+				float texel = 2f * rad / res;
+				float snapX = FMod(Vector3.Dot(centre, lR), texel), snapY = FMod(Vector3.Dot(centre, lU), texel);
+				Vector3 eye = centre - lR * snapX - lU * snapY - lF * (1.1f * h);
+				float zn = 0.1f * h, zf = 2.2f * h;
+				var vsz = new G.Vector2I(res, res);
+				if (c.vp.Size != vsz) c.vp.Size = vsz;
+				c.vp.RenderTargetUpdateMode = G.SubViewport.UpdateMode.Always;
+				c.cam.Size = 2f * rad; c.cam.Near = 0.05f; c.cam.Far = Back + zf + 1f;
+				c.cam.GlobalTransform = new G.Transform3D(new G.Basis(Transform.ToGodot(lt.rotation).Normalized()) * s_FlipY, Transform.ToGodot(eye - lF * Back));
+				c.cam.Current = true;
+				// receiver: Unity world -> this camera's view space (Godot view * x-mirror)
+				var view = c.cam.GlobalTransform.AffineInverse() * new G.Transform3D(G.Basis.FromScale(new G.Vector3(-1, 1, 1)), G.Vector3.Zero);
+				G.RenderingServer.GlobalShaderParameterSet("cw_shadow_v" + i, new G.Projection(view));
+				G.RenderingServer.GlobalShaderParameterSet("cw_shadow_p" + i, new G.Vector4(zn, zf, Back, Light.shadowBias));
+				G.RenderingServer.GlobalShaderParameterSet("cw_shadow_s" + i, new G.Vector4(centre.x, centre.y, centre.z, rad * rad));
+				G.RenderingServer.GlobalShaderParameterSet("cw_shadow_map" + i, c.vp.GetTexture());
+				s_Radius[i] = rad;
+			}
+			G.RenderingServer.GlobalShaderParameterSet("cw_shadow_radius", new G.Vector4(s_Radius[0], s_Radius[1], s_Radius[2], s_Radius[3]));
+			G.RenderingServer.GlobalShaderParameterSet("cw_shadow_data", new G.Vector4(1f - strength, far / D, fz, fw));
+			G.RenderingServer.GlobalShaderParameterSet("cw_shadow_fade", new G.Vector4(fadeC.x, fadeC.y, fadeC.z, 1f));
+			G.RenderingServer.GlobalShaderParameterSet("cw_shadow_count", n);
+			// dev: CW_SHADOWDUMP=<prefix> saves the cascade maps once, 20 s after shadows start
+			if (s_DumpStart < 0f) s_DumpStart = Time.realtimeSinceStartup;
+			if (s_DumpPrefix != null && !s_Dumped && Time.realtimeSinceStartup - s_DumpStart > 20f && (s_Dumped = true))
+				for (int i = 0; i < n; i++) s_Casc[i].vp.GetTexture().GetImage()?.SavePng($"{s_DumpPrefix}{i}.png");
+			if (CW.CWBoot.DebugMode && (s_LastCam != cam || s_LastF != F))
+			{
+				s_LastCam = cam; s_LastF = F;
+				Debug.Log($"[shadow] cam '{cam.name}' fov {fov} aspect {aspect} light '{Light.name}' D {D} t {t} F {F} cascades {n} map {size} (res {res}) h {h} sphere0 {s_Radius[0]} sphere1 {s_Radius[1]}");
+			}
+		}
+		// ---------------------------------------------------------------- spot / point shadows (SHADOWS_DEPTH, SHADOWS_CUBE)
+		// Unity renders a depth map per shadow-casting spot/point light. Here up to four spot lights (the brightest) get one
+		// perspective face each (camera at the light, fov = spotAngle) and the brightest point light gets six 90-degree faces;
+		// every face is packed into one 2x2 (spot) / 3x2 (point) atlas so the shaders need one sampler each. Casters write
+		// linear light-space depth / scale (RenderLayers.SpotCasterBit / PointCasterBit), the light pre-pass projects the
+		// shaded point into the same space (cw_spot_shadow / cw_point_shadow).
+		internal const int MaxSpotShadows = 4;
+		const int SpotFaceSize = 1024, PointFaceSize = 512;
+		internal static readonly List<Light> Spots = new();
+		internal static Light PointLight;
+		sealed class SpotShadow { public G.SubViewport atlas; public G.SubViewport[] face; public G.Camera3D[] cam; public G.TextureRect[] rect; }
+		sealed class PointShadow { public G.SubViewport atlas; public G.SubViewport[] face; public G.Camera3D[] cam; public G.TextureRect[] rect; }
+		static SpotShadow s_Spot; static PointShadow s_Point;
+		static G.ImageTexture s_ShadowDummy;
+		static readonly Vector3[] s_FaceEuler = { new(0, 90, 0), new(0, -90, 0), new(-90, 0, 0), new(90, 0, 0), new(0, 0, 0), new(0, 180, 0) };
+
+		static void ShadowDummy()
+		{
+			if (s_ShadowDummy != null) return;
+			s_ShadowDummy = G.ImageTexture.CreateFromImage(G.Image.CreateFromData(1, 1, false, G.Image.Format.Rgb8, new byte[] { 255, 255, 255 }));
+			G.RenderingServer.GlobalShaderParameterSet("cw_spotmap", s_ShadowDummy);
+			G.RenderingServer.GlobalShaderParameterSet("cw_pointmap", s_ShadowDummy);
+			G.RenderingServer.GlobalShaderParameterSet("cw_spot_scale", 1f);
+			G.RenderingServer.GlobalShaderParameterSet("cw_point_scale", 1f);
+		}
+
+		internal static void UpdateSpotList()
+		{
+			Spots.Clear(); PointLight = null;
+			if (QualitySettings.shadows == 0) return;
+			var lights = Object.FindObjectsOfType<Light>().Where(l => l.shadows != LightShadows.None && l.isActiveAndEnabled && l.intensity > 0f);
+			foreach (var l in lights.Where(l => l.type == LightType.Spot).OrderByDescending(l => l.intensity).Take(MaxSpotShadows)) Spots.Add(l);
+			PointLight = lights.Where(l => l.type == LightType.Point).OrderByDescending(l => l.intensity).FirstOrDefault();
+		}
+		internal static int SpotSlot(Light l) => l == null ? -1 : Spots.IndexOf(l);
+		internal static bool IsPointShadow(Light l) => l != null && l == PointLight;
+
+		static void EnsureSpot(G.Node screen, int n)
+		{
+			if (s_Spot != null) return;
+			s_Spot = new SpotShadow { atlas = new G.SubViewport { Name = "UnitySpotShadowAtlas", Size = new G.Vector2I(2 * SpotFaceSize, 2 * SpotFaceSize), Disable3D = true, RenderTargetUpdateMode = G.SubViewport.UpdateMode.Always,
+				World3D = screen.GetViewport().World3D, Msaa3D = G.Viewport.Msaa.Disabled, TransparentBg = false } };
+			s_Spot.face = new G.SubViewport[MaxSpotShadows]; s_Spot.cam = new G.Camera3D[MaxSpotShadows]; s_Spot.rect = new G.TextureRect[MaxSpotShadows];
+			for (int i = 0; i < MaxSpotShadows; i++)
+			{
+				var vp = new G.SubViewport { Name = "UnitySpotShadow" + i, Size = new G.Vector2I(SpotFaceSize, SpotFaceSize), World3D = screen.GetViewport().World3D, Msaa3D = G.Viewport.Msaa.Disabled };
+				var cam = new G.Camera3D { Projection = G.Camera3D.ProjectionType.Perspective, CullMask = RenderLayers.SpotCasterBit,
+					Environment = new G.Environment { BackgroundMode = G.Environment.BGMode.Color, BackgroundColor = new G.Color(1, 1, 1, 1) } };
+				vp.AddChild(cam); s_Spot.atlas.AddChild(vp);
+				s_Spot.face[i] = vp; s_Spot.cam[i] = cam;
+			}
+			for (int i = 0; i < MaxSpotShadows; i++)
+			{
+				var r = new G.TextureRect { Texture = s_Spot.face[i].GetTexture(), MouseFilter = G.Control.MouseFilterEnum.Ignore, StretchMode = G.TextureRect.StretchModeEnum.Scale,
+					Position = new G.Vector2((i % 2) * SpotFaceSize, (i / 2) * SpotFaceSize), Size = new G.Vector2(SpotFaceSize, SpotFaceSize) };
+				s_Spot.atlas.AddChild(r); s_Spot.rect[i] = r;
+			}
+			screen.AddChild(s_Spot.atlas);
+		}
+
+		static void EnsurePoint(G.Node screen)
+		{
+			if (s_Point != null) return;
+			s_Point = new PointShadow { atlas = new G.SubViewport { Name = "UnityPointShadowAtlas", Size = new G.Vector2I(3 * PointFaceSize, 2 * PointFaceSize), Disable3D = true, RenderTargetUpdateMode = G.SubViewport.UpdateMode.Always,
+				World3D = screen.GetViewport().World3D, Msaa3D = G.Viewport.Msaa.Disabled, TransparentBg = false } };
+			s_Point.face = new G.SubViewport[6]; s_Point.cam = new G.Camera3D[6]; s_Point.rect = new G.TextureRect[6];
+			for (int i = 0; i < 6; i++)
+			{
+				var vp = new G.SubViewport { Name = "UnityPointShadow" + i, Size = new G.Vector2I(PointFaceSize, PointFaceSize), World3D = screen.GetViewport().World3D, Msaa3D = G.Viewport.Msaa.Disabled };
+				var cam = new G.Camera3D { Projection = G.Camera3D.ProjectionType.Perspective, CullMask = RenderLayers.PointCasterBit, Fov = 90f,
+					Environment = new G.Environment { BackgroundMode = G.Environment.BGMode.Color, BackgroundColor = new G.Color(1, 1, 1, 1) } };
+				vp.AddChild(cam); s_Point.atlas.AddChild(vp);
+				s_Point.face[i] = vp; s_Point.cam[i] = cam;
+			}
+			for (int i = 0; i < 6; i++)
+			{
+				var r = new G.TextureRect { Texture = s_Point.face[i].GetTexture(), MouseFilter = G.Control.MouseFilterEnum.Ignore, StretchMode = G.TextureRect.StretchModeEnum.Scale,
+					Position = new G.Vector2((i % 3) * PointFaceSize, (i / 3) * PointFaceSize), Size = new G.Vector2(PointFaceSize, PointFaceSize) };
+				s_Point.atlas.AddChild(r); s_Point.rect[i] = r;
+			}
+			screen.AddChild(s_Point.atlas);
+		}
+
+		static void SyncSpots(G.Node screen)
+		{
+			ShadowDummy();
+			float scale = 0f, bias = 0.05f;
+			foreach (var l in Spots) { scale = Mathf.Max(scale, l.range); bias = Mathf.Max(bias, l.shadowBias); }
+			if (Spots.Count > 0)
+			{
+				EnsureSpot(screen, Spots.Count);
+				for (int i = 0; i < MaxSpotShadows; i++)
+				{
+					var c = s_Spot.cam[i];
+					if (i >= Spots.Count) { s_Spot.face[i].RenderTargetUpdateMode = G.SubViewport.UpdateMode.Disabled; continue; }
+					var l = Spots[i]; var lt = l.transform;
+					s_Spot.face[i].RenderTargetUpdateMode = G.SubViewport.UpdateMode.Always;
+					c.GlobalTransform = new G.Transform3D(new G.Basis(Transform.ToGodot(lt.rotation).Normalized()) * s_FlipY, Transform.ToGodot(lt.position));
+					c.Fov = l.spotAngle; c.Near = 0.05f; c.Far = Mathf.Max(scale, 1f); c.Current = true;
+				}
+				G.RenderingServer.GlobalShaderParameterSet("cw_spotmap", s_Spot.atlas.GetTexture());
+				G.RenderingServer.GlobalShaderParameterSet("cw_spot_scale", Mathf.Max(scale, 1e-3f));
+				G.RenderingServer.GlobalShaderParameterSet("cw_spot_bias", bias / Mathf.Max(scale, 1e-3f));
+			}
+
+			var pl = PointLight;
+			if (pl != null)
+			{
+				EnsurePoint(screen);
+				float ps = Mathf.Max(pl.range, 1e-3f);
+				var pt = pl.transform;
+				for (int i = 0; i < 6; i++)
+				{
+					var rot = pt.rotation * Quaternion.Euler(s_FaceEuler[i]);
+					var c = s_Point.cam[i];
+					s_Point.face[i].RenderTargetUpdateMode = G.SubViewport.UpdateMode.Always;
+					c.GlobalTransform = new G.Transform3D(new G.Basis(Transform.ToGodot(rot).Normalized()) * s_FlipY, Transform.ToGodot(pt.position));
+					c.Fov = 90f; c.Near = 0.05f; c.Far = ps; c.Current = true;
+					// Unity-space world -> this face's clip space (undo the bridge's x mirror like the directional cascades)
+					var view = c.GlobalTransform.AffineInverse() * new G.Transform3D(G.Basis.FromScale(new G.Vector3(-1, 1, 1)), G.Vector3.Zero);
+					G.RenderingServer.GlobalShaderParameterSet("cw_point_m" + i, c.GetCameraProjection() * new G.Projection(view));
+				}
+				G.RenderingServer.GlobalShaderParameterSet("cw_pointmap", s_Point.atlas.GetTexture());
+				G.RenderingServer.GlobalShaderParameterSet("cw_point_pos", new G.Vector3(pt.position.x, pt.position.y, pt.position.z));
+				G.RenderingServer.GlobalShaderParameterSet("cw_point_scale", ps);
+				G.RenderingServer.GlobalShaderParameterSet("cw_point_bias", pl.shadowBias / ps);
+				G.RenderingServer.GlobalShaderParameterSet("cw_point_on", 1);
+			}
+			else { G.RenderingServer.GlobalShaderParameterSet("cw_point_on", 0); if (s_Point != null) foreach (var f in s_Point.face) f.RenderTargetUpdateMode = G.SubViewport.UpdateMode.Disabled; }
+			if (CW.CWBoot.DebugMode && (s_LastSpots != Spots.Count || s_LastPoint != (pl != null)))
+			{
+				s_LastSpots = Spots.Count; s_LastPoint = pl != null;
+				Debug.Log($"[shadow] spot shadow lights {Spots.Count} (scale {scale}), point shadow '{pl?.name}'");
+			}
+		}
+		static int s_LastSpots = -1; static bool s_LastPoint;
+		static readonly float[] s_Radius = new float[4];
+		static Camera s_LastCam; static float s_LastF;
+		static readonly string s_DumpPrefix = System.Environment.GetEnvironmentVariable("CW_SHADOWDUMP"); static float s_DumpStart = -1f; static bool s_Dumped;
+		static int NextPow2(int v) { v--; v |= v >> 1; v |= v >> 2; v |= v >> 4; v |= v >> 8; v |= v >> 16; return v + 1; }
+		static float FMod(float a, float b) => b == 0f ? 0f : a - b * (float)Math.Truncate(a / b);   // x87 FPREM: sign of the dividend
+	}
+}
