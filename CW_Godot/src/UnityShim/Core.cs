@@ -12,7 +12,7 @@ namespace UnityEngine
 		public static float unscaledTime { get; internal set; }
 		public static float fixedUnscaledTime { get; internal set; }
 		public static float fixedUnscaledDeltaTime => fixedDeltaTime;
-		public static float realtimeSinceStartup => (float)(System.Diagnostics.Stopwatch.GetTimestamp() - s_Start) / System.Diagnostics.Stopwatch.Frequency;
+		public static float realtimeSinceStartup => Godot.Time.GetTicksUsec() / 1e6f;   // since engine start, like Unity (REWRITE 3.9)
 		public static float timeSinceLevelLoad => time - s_LevelLoad;
 		public static float fixedTime { get; internal set; }
 		public static float fixedDeltaTime { get; set; } = 0.02f;   // Unity default TimeManager
@@ -25,7 +25,6 @@ namespace UnityEngine
 		/// Unity: captureFramerate also paces rendering at that rate; 0 = no cap.
 		public static int captureFramerate { get => s_CaptureFramerate; set { s_CaptureFramerate = value; Godot.Engine.MaxFps = value > 0 ? value : 0; } }
 		internal static bool inFixedTimeStep;
-		static readonly long s_Start = System.Diagnostics.Stopwatch.GetTimestamp();
 		static float s_LevelLoad;
 		internal static void LevelLoaded() => s_LevelLoad = time;
 		internal static void Advance(float realDelta)
@@ -160,7 +159,7 @@ namespace UnityEngine
 		public static bool lockCursor { get => Godot.Input.MouseMode == Godot.Input.MouseModeEnum.Captured; set => Godot.Input.MouseMode = value ? Godot.Input.MouseModeEnum.Captured : Godot.Input.MouseModeEnum.Visible; }
 		public static bool showCursor { get => Godot.Input.MouseMode != Godot.Input.MouseModeEnum.Hidden && Godot.Input.MouseMode != Godot.Input.MouseModeEnum.Captured; set { if (!lockCursor) Godot.Input.MouseMode = value ? Godot.Input.MouseModeEnum.Visible : Godot.Input.MouseModeEnum.Hidden; } }
 		public static Resolution currentResolution => new Resolution { width = Godot.DisplayServer.ScreenGetSize().X, height = Godot.DisplayServer.ScreenGetSize().Y, refreshRate = (int)Godot.DisplayServer.ScreenGetRefreshRate() };
-		public static Resolution[] resolutions => new[] { currentResolution };
+		public static Resolution[] resolutions => CW.Port.DisplayModes.Get(currentResolution);   // the OS mode list, like Unity (Port/Runtime/DisplayModes.cs)
 		/// Unity: SleepTimeout.NeverSleep = -1 keeps the display on, SystemSetting = -2 restores the system default.
 		public static int sleepTimeout { get => s_SleepTimeout; set { s_SleepTimeout = value; Godot.DisplayServer.ScreenSetKeepOn(value == (int)SleepTimeout.NeverSleep); } }
 		static int s_SleepTimeout = (int)SleepTimeout.SystemSetting;

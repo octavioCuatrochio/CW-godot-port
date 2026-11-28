@@ -21,7 +21,7 @@ namespace UnityEngine
 		public Bounds localBounds { get; set; }
 		public void SetCurve(string relativePath, Type type, string propertyName, AnimationCurve curve)
 		{
-			m_Length = -1f;
+			m_Length = -1f; m_Godot = null;
 			if (type == typeof(Transform))
 			{
 				int kind = propertyName.StartsWith("localPosition") || propertyName.StartsWith("m_LocalPosition") ? 0 : propertyName.StartsWith("localRotation") || propertyName.StartsWith("m_LocalRotation") ? 1 : 2;
@@ -32,10 +32,60 @@ namespace UnityEngine
 			}
 			else m_Floats.Add((relativePath, type, propertyName, curve));
 		}
-		public void ClearCurves() { m_Curves.Clear(); m_Floats.Clear(); m_Length = -1f; }
+		public void ClearCurves() { m_Curves.Clear(); m_Floats.Clear(); m_Length = -1f; m_Godot = null; }
 		public void EnsureQuaternionContinuity() { }
 		public void AddEvent(AnimationEvent evt) => m_Events.Add(evt);
-		internal void AddTransformCurve(string path, int kind, AnimationCurve[] c) { m_Curves.Add(new TransformCurve { path = path, kind = kind, c = c }); m_Length = -1f; }
+		internal void AddTransformCurve(string path, int kind, AnimationCurve[] c) { m_Curves.Add(new TransformCurve { path = path, kind = kind, c = c }); m_Length = -1f; m_Godot = null; }
+
+		// ------------------------------------------------------------ native sampling (REWRITE 3.5)
+		/// The clip as a Godot Animation: one bezier track per transform-curve component. A Unity key segment is a
+		/// Hermite cubic; a bezier with handles at +-1/3 of the key interval (value offset = tangent * interval / 3) is
+		/// the same cubic. Sampled with Animation.BezierTrackInterpolate. Curves Godot's bezier cannot hold (stepped
+		/// keys = infinite tangents, or a wrap mode other than clamp) keep AnimationCurve.Evaluate (track -1).
+		/// `--cw-selftest` "animation": every loaded clip's tracks against AnimationCurve.Evaluate.
+		Godot.Animation m_Godot;
+		readonly Dictionary<AnimationCurve, int> m_Track = new();
+		internal Godot.Animation GodotAnimation => m_Godot ??= BuildGodotAnimation();
+		Godot.Animation BuildGodotAnimation()
+		{
+			var anim = new Godot.Animation { Length = Math.Max(length, 0.0001f) };
+			m_Track.Clear();
+			foreach (var tc in m_Curves)
+				foreach (var c in tc.c)
+				{
+					if (c == null || m_Track.ContainsKey(c)) continue;
+					m_Track[c] = BezierTrack(anim, c, $"{tc.path}:{tc.kind}:{m_Track.Count}");
+				}
+			return anim;
+		}
+		static int BezierTrack(Godot.Animation anim, AnimationCurve c, string path)
+		{
+			int n = c.length;
+			if (n == 0) return -1;
+			bool clampWrap(WrapMode w) => w is WrapMode.ClampForever or WrapMode.Default or WrapMode.Once;
+			if (!clampWrap(c.preWrapMode) || !clampWrap(c.postWrapMode)) return -1;
+			for (int i = 0; i < n; i++) if (float.IsInfinity(c[i].inTangent) || float.IsInfinity(c[i].outTangent)) return -1;
+			int tr = anim.AddTrack(Godot.Animation.TrackType.Bezier);
+			anim.TrackSetPath(tr, path);
+			for (int i = 0; i < n; i++)
+			{
+				var k = c[i];
+				float dtIn = i > 0 ? (k.time - c[i - 1].time) / 3f : 0f, dtOut = i < n - 1 ? (c[i + 1].time - k.time) / 3f : 0f;
+				anim.BezierTrackInsertKey(tr, k.time, k.value, new Godot.Vector2(-dtIn, -k.inTangent * dtIn), new Godot.Vector2(dtOut, k.outTangent * dtOut));
+			}
+			return tr;
+		}
+		/// one curve at time t: Godot's bezier track, or the curve itself when Godot cannot hold it
+		internal float SampleCurve(AnimationCurve c, float t)
+		{
+			if (c == null) return 0f;
+			var anim = GodotAnimation;
+			if (!m_Track.TryGetValue(c, out int tr) || tr < 0) return c.Evaluate(t);
+			if (c.length == 1) return c[0].value;
+			return anim.BezierTrackInterpolate(tr, t);
+		}
+		internal bool SampleCurveIsNative(AnimationCurve c) { _ = GodotAnimation; return c != null && m_Track.TryGetValue(c, out int tr) && tr >= 0; }
+		internal Vector4 Sample(TransformCurve tc, float t) => new Vector4(SampleCurve(tc.c[0], t), SampleCurve(tc.c[1], t), SampleCurve(tc.c[2], t), tc.c.Length > 3 ? SampleCurve(tc.c[3], t) : 0f);
 	}
 
 	public sealed class AnimationEvent
@@ -80,8 +130,9 @@ namespace UnityEngine
 		static readonly List<Animation> s_All = new();
 		internal readonly List<AnimationState> m_States = new();
 		internal AnimationClip m_DefaultClip;
+		internal Godot.Node m_Host;   // REWRITE 3.5b: its clock node (CW.Port.AnimationHost)
 		public Animation() { s_All.Add(this); }
-		internal override void DestroyNow() { s_All.Remove(this); base.DestroyNow(); }
+		internal override void DestroyNow() { s_All.Remove(this); CW.Port.AnimationHost.Detach(this); base.DestroyNow(); }
 		public AnimationClip clip { get => m_DefaultClip; set => m_DefaultClip = value; }
 		public bool playAutomatically { get; set; } = true;
 		public WrapMode wrapMode { get; set; } = WrapMode.Default;
@@ -154,15 +205,19 @@ namespace UnityEngine
 
 		// ------------------------------------------------------------ evaluation
 		static readonly HashSet<Animation> s_AutoPlayed = new();
-		internal static void TickAll(float dt)
+		/// Animations whose host node Godot did not process this frame (added during this frame's process pass): Unity
+		/// updated every live Animation after Update, including ones created earlier in the same frame
+		internal static void CatchUp() { foreach (var a in s_All.ToArray()) if (a) a.HostTick(Time.deltaTime); }
+		/// one Unity Animation update, called by this component's AnimationHost node (REWRITE 3.5b)
+		int m_TickedFrame = -1;
+		internal void HostTick(float dt)
 		{
-			foreach (var a in s_All.ToArray())
-			{
-				if (!a || !a.m_Enabled || !a.gameObject.activeInHierarchy || a.gameObject.m_IsPrefabAsset) continue;
-				// Unity: playAutomatically plays the default clip when the Animation starts (bay7's crane 'cran_anim')
-				if (a.playAutomatically && a.m_DefaultClip != null && s_AutoPlayed.Add(a) && !a.isPlaying) a.Play();
-				a.Tick(dt);
-			}
+			if (m_TickedFrame == Time.frameCount) return;   // once per frame (host, or the catch-up below)
+			m_TickedFrame = Time.frameCount;
+			if (!this || !m_Enabled || !gameObject.activeInHierarchy || gameObject.m_IsPrefabAsset) return;
+			// Unity: playAutomatically plays the default clip when the Animation starts (bay7's crane 'cran_anim')
+			if (playAutomatically && m_DefaultClip != null && s_AutoPlayed.Add(this) && !isPlaying) Play();
+			Tick(dt);
 		}
 		void Tick(float dt)
 		{
@@ -202,96 +257,15 @@ namespace UnityEngine
 			}
 		}
 		readonly Dictionary<string, Transform> m_PathCache = new();
-		Transform Resolve(string path) { if (!m_PathCache.TryGetValue(path, out var t) || !t) { t = path == "" ? transform : transform.Find(path); m_PathCache[path] = t; } return t; }
-		bool Mixes(AnimationState s, Transform t)
+		internal Transform Resolve(string path) { if (!m_PathCache.TryGetValue(path, out var t) || !t) { t = path == "" ? transform : transform.Find(path); m_PathCache[path] = t; } return t; }
+		internal float StateTime(AnimationState s) => WrapTime(s.m_Time, s.length, s.EffectiveWrap);
+		internal bool Mixes(AnimationState s, Transform t)
 		{
 			if (s.m_Mixing.Count == 0) return true;
 			for (var x = t; x != null; x = x.parent) { if (s.m_Mixing.Contains(x)) return x == t || s.m_MixingRecursive; }
 			return false;
 		}
-		class Acc { public Vector3 pos; public Vector4 rot; public Vector3 scl; public float wp, wr, ws; public Quaternion firstRot; public bool hasRot; }
-		void Apply()
-		{
-			var active = m_States.Where(s => s.m_Enabled && s.m_Weight > 0f && s.m_Clip != null).ToList();
-			if (active.Count == 0) return;
-			var acc = new Dictionary<(Transform, int), Acc>();
-			var consumed = new Dictionary<(Transform, int), float>();
-			// Unity: layers from highest to lowest; each layer gets the weight left over by higher layers. Additive layers are
-			// applied on top of that result afterwards (they don't consume weight).
-			foreach (var layerGroup in active.Where(s => s.blendMode != AnimationBlendMode.Additive).GroupBy(s => s.layer).OrderByDescending(g => g.Key))
-			{
-				var layerAdds = new Dictionary<(Transform, int), (float wsum, List<(AnimationState s, Vector4 v)> vals)>();
-				foreach (var s in layerGroup)
-				{
-					float t = WrapTime(s.m_Time, s.length, s.EffectiveWrap);
-					foreach (var tc in s.m_Clip.m_Curves)
-					{
-						var tr = Resolve(tc.path); if (tr == null || !Mixes(s, tr)) continue;
-						var v = new Vector4(tc.c[0]?.Evaluate(t) ?? 0, tc.c[1]?.Evaluate(t) ?? 0, tc.c[2]?.Evaluate(t) ?? 0, tc.c.Length > 3 ? tc.c[3]?.Evaluate(t) ?? 0 : 0);
-						if (tc.kind == 1) v = v.normalized;
-						var key = (tr, tc.kind);
-						if (!layerAdds.TryGetValue(key, out var e)) e = (0f, new());
-						e.vals.Add((s, v)); e.wsum += s.m_Weight; layerAdds[key] = e;
-					}
-				}
-				foreach (var kv in layerAdds)
-				{
-					float left = 1f - (consumed.TryGetValue(kv.Key, out var c) ? c : 0f); if (left <= 0f) continue;
-					float norm = kv.Value.wsum > 1f ? 1f / kv.Value.wsum : 1f;
-					if (!acc.TryGetValue(kv.Key, out var a)) acc[kv.Key] = a = new Acc();
-					float used = 0f;
-					foreach (var (s, v) in kv.Value.vals)
-					{
-						float w = s.m_Weight * norm * left; used += w;
-						if (kv.Key.Item2 == 0) { a.pos += (Vector3)v * w; a.wp += w; }
-						else if (kv.Key.Item2 == 2) { a.scl += (Vector3)v * w; a.ws += w; }
-						else
-						{
-							var q = new Quaternion(v.x, v.y, v.z, v.w);
-							Vector4 vv = v;
-							if (!a.hasRot) { a.firstRot = q; a.hasRot = true; } else if (Quaternion.Dot(a.firstRot, q) < 0f) vv = -v;
-							a.rot += vv * w; a.wr += w;
-						}
-					}
-					consumed[kv.Key] = (consumed.TryGetValue(kv.Key, out var c2) ? c2 : 0f) + used;
-				}
-			}
-			foreach (var kv in acc)
-			{
-				var tr = kv.Key.Item1; var a = kv.Value;
-				switch (kv.Key.Item2)
-				{
-					case 0: tr.localPosition = a.wp >= 1f - 1e-5f ? a.pos : a.pos + tr.localPosition * (1f - a.wp); break;
-					case 2: tr.localScale = a.ws >= 1f - 1e-5f ? a.scl : a.scl + tr.localScale * (1f - a.ws); break;
-					case 1:
-					{
-						Vector4 r = a.rot;
-						if (a.wr < 1f - 1e-5f) { var cur = tr.localRotation; var cv = new Vector4(cur.x, cur.y, cur.z, cur.w); if (Vector4.Dot(cv, r) < 0) cv = -cv; r += cv * (1f - a.wr); }
-						r = r.normalized; tr.localRotation = new Quaternion(r.x, r.y, r.z, r.w); break;
-					}
-				}
-			}
-			// AnimationBlendMode.Additive: the layer's pose relative to its own first frame, added on top of the blended result.
-			// CW authors its "Attack_Shot"/"Hit_Body" additive clips from the standing pose (their frame 0 equals the Wait
-			// pose for the same bones), which is how Unity's legacy additive layers are written: value(t) - value(0).
-			foreach (var s in active.Where(x => x.blendMode == AnimationBlendMode.Additive))
-			{
-				float t = WrapTime(s.m_Time, s.length, s.EffectiveWrap);
-				foreach (var tc in s.m_Clip.m_Curves)
-				{
-					var tr = Resolve(tc.path); if (tr == null || !Mixes(s, tr)) continue;
-					var v0 = new Vector4(tc.c[0]?.Evaluate(0f) ?? 0, tc.c[1]?.Evaluate(0f) ?? 0, tc.c[2]?.Evaluate(0f) ?? 0, tc.c.Length > 3 ? tc.c[3]?.Evaluate(0f) ?? 0 : 0);
-					var v = new Vector4(tc.c[0]?.Evaluate(t) ?? 0, tc.c[1]?.Evaluate(t) ?? 0, tc.c[2]?.Evaluate(t) ?? 0, tc.c.Length > 3 ? tc.c[3]?.Evaluate(t) ?? 0 : 0);
-					if (tc.kind == 0) tr.localPosition += ((Vector3)v - (Vector3)v0) * s.m_Weight;
-					else if (tc.kind == 2) tr.localScale += ((Vector3)v - (Vector3)v0) * s.m_Weight;
-					else
-					{
-						var d = new Quaternion(v.x, v.y, v.z, v.w) * Quaternion.Inverse(new Quaternion(v0.x, v0.y, v0.z, v0.w));
-						if (Quaternion.Dot(d, Quaternion.identity) < 0f) d = new Quaternion(-d.x, -d.y, -d.z, -d.w);
-						tr.localRotation = tr.localRotation * Quaternion.Slerp(Quaternion.identity, d, s.m_Weight);
-					}
-				}
-			}
-		}
+		/// REWRITE 3.5b: Unity's legacy blend in Godot types, written to the Transform nodes (Port/Animation/AnimationBlend.cs)
+		void Apply() => CW.Port.AnimationBlend.Apply(this);
 	}
 }

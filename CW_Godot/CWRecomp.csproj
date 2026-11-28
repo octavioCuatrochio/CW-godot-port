@@ -10,6 +10,10 @@
     <EnableUnsafeBinaryFormatterSerialization>true</EnableUnsafeBinaryFormatterSerialization>
     <NoWarn>$(NoWarn);SYSLIB0011;CS0108;CS0114;CS0162;CS0168;CS0169;CS0219;CS0414;CS0649;CS0618;CS0672;CS8981</NoWarn>
   </PropertyGroup>
+  <!-- dev: `dotnet build -p:CwSkip=path/File.cs` leaves a work-in-progress file out of the build -->
+  <ItemGroup Condition="'$(CwSkip)' != ''">
+    <Compile Remove="$(CwSkip)" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="System.CodeDom" Version="9.0.0" />
     <PackageReference Include="System.Security.Permissions" Version="9.0.0" />

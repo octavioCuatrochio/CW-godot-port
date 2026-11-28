@@ -1,0 +1,66 @@
+using System.Collections.Generic;
+using UnityEngine;
+using G = Godot;
+
+namespace CW.Port
+{
+	/// REWRITE 2.4: the rendering bridges write Godot state only when it changes (the renderer keeps what was set).
+	/// Values and their order are exactly what the bridges computed before; only redundant writes are skipped.
+	internal static class RenderCache
+	{
+		// ---- global shader parameters: every writer in the shim goes through Global, so the cache is the server's value
+		static readonly Dictionary<string, object> s_Globals = new();
+		internal static void Global<[G.MustBeVariant] T>(string name, T value)
+		{
+			if (s_Globals.TryGetValue(name, out var old) && Equals(old, value)) return;
+			s_Globals[name] = value;
+			G.RenderingServer.GlobalShaderParameterSet(name, G.Variant.From(value));
+		}
+
+		// ---- the scene's Light components, scanned once and shared by the light/shadow bridges (same list and order as
+		// Object.FindObjectsOfType<Light>()). Invalid after the camera callbacks (scripts may toggle lights there) and on a new frame.
+		static Light[] s_Lights; static int s_LightsFrame = -1;
+		internal static Light[] Lights
+		{
+			get
+			{
+				if (s_Lights == null || s_LightsFrame != Time.frameCount) { s_Lights = Object.FindObjectsOfType<Light>(); s_LightsFrame = Time.frameCount; }
+				return s_Lights;
+			}
+		}
+		internal static void InvalidateLights() => s_Lights = null;
+
+		// ---- Renderer / Terrain registries for order-free uses (shadow caster extent = min/max over all casters)
+		internal static readonly HashSet<Renderer> Renderers = new();
+		internal static readonly HashSet<Terrain> Terrains = new();
+		internal static void OnAdded(Component c) { if (c is Renderer r) Renderers.Add(r); else if (c is Terrain t) Terrains.Add(t); }
+		internal static void OnDestroyed(Component c) { if (c is Renderer r) Renderers.Remove(r); else if (c is Terrain t) Terrains.Remove(t); }
+		/// the filter FindObjectsOfType applied: live component on a live, active, non-template GameObject
+		internal static bool Live(Component c) => c != null && !c.m_Destroyed && c.gameObject is { } g && !g.m_Destroyed && !g.m_IsPrefabAsset && g.activeInHierarchy;
+
+		// ---- Camera3D state written on change
+		sealed class CamState { public G.Transform3D xf; public G.Camera3D.ProjectionType proj; public float fov, size, near, far; public uint mask; public bool init; }
+		static readonly Dictionary<G.Camera3D, CamState> s_Cams = new();
+		internal static void Camera(G.Camera3D gc, in G.Transform3D xf, G.Camera3D.ProjectionType proj, float fov, float size, float near, float far, uint mask)
+		{
+			if (!s_Cams.TryGetValue(gc, out var s)) s_Cams[gc] = s = new CamState();
+			if (!s.init || s.xf != xf) { gc.GlobalTransform = xf; s.xf = xf; }
+			if (!s.init || s.proj != proj) { gc.Projection = proj; s.proj = proj; }
+			if (!s.init || s.fov != fov) { gc.Fov = fov; s.fov = fov; }
+			if (!s.init || s.size != size) { gc.Size = size; s.size = size; }
+			if (!s.init || s.near != near) { gc.Near = near; s.near = near; }
+			if (!s.init || s.far != far) { gc.Far = far; s.far = far; }
+			if (!s.init || s.mask != mask) { gc.CullMask = mask; s.mask = mask; }
+			s.init = true;
+		}
+
+		// ---- generic node/resource property writes on change (the value Godot holds is only what we wrote)
+		static readonly Dictionary<(ulong, string), object> s_Props = new();
+		internal static bool Changed<T>(G.GodotObject o, string prop, T value)
+		{
+			var key = (o.GetInstanceId(), prop);
+			if (s_Props.TryGetValue(key, out var old) && Equals(old, value)) return false;
+			s_Props[key] = value; return true;
+		}
+	}
+}

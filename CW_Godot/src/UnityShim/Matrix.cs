@@ -20,73 +20,25 @@ namespace UnityEngine
 		public Vector4 GetRow(int i) => new Vector4(this[i, 0], this[i, 1], this[i, 2], this[i, 3]);
 		public void SetColumn(int i, Vector4 v) { this[0, i] = v.x; this[1, i] = v.y; this[2, i] = v.z; this[3, i] = v.w; }
 		public void SetRow(int i, Vector4 v) { this[i, 0] = v.x; this[i, 1] = v.y; this[i, 2] = v.z; this[i, 3] = v.w; }
-		public static Matrix4x4 operator *(Matrix4x4 lhs, Matrix4x4 rhs)
-		{
-			Matrix4x4 r = new Matrix4x4();
-			for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) r[i, j] = lhs[i, 0] * rhs[0, j] + lhs[i, 1] * rhs[1, j] + lhs[i, 2] * rhs[2, j] + lhs[i, 3] * rhs[3, j];
-			return r;
-		}
-		public static Vector4 operator *(Matrix4x4 lhs, Vector4 v) => new Vector4(
-			lhs.m00 * v.x + lhs.m01 * v.y + lhs.m02 * v.z + lhs.m03 * v.w, lhs.m10 * v.x + lhs.m11 * v.y + lhs.m12 * v.z + lhs.m13 * v.w,
-			lhs.m20 * v.x + lhs.m21 * v.y + lhs.m22 * v.z + lhs.m23 * v.w, lhs.m30 * v.x + lhs.m31 * v.y + lhs.m32 * v.z + lhs.m33 * v.w);
-		public Vector3 MultiplyPoint(Vector3 p)
-		{
-			Vector3 r; r.x = m00 * p.x + m01 * p.y + m02 * p.z + m03; r.y = m10 * p.x + m11 * p.y + m12 * p.z + m13; r.z = m20 * p.x + m21 * p.y + m22 * p.z + m23;
-			float w = m30 * p.x + m31 * p.y + m32 * p.z + m33; w = 1F / w; r.x *= w; r.y *= w; r.z *= w; return r;
-		}
-		public Vector3 MultiplyPoint3x4(Vector3 p) => new Vector3(m00 * p.x + m01 * p.y + m02 * p.z + m03, m10 * p.x + m11 * p.y + m12 * p.z + m13, m20 * p.x + m21 * p.y + m22 * p.z + m23);
-		public Vector3 MultiplyVector(Vector3 v) => new Vector3(m00 * v.x + m01 * v.y + m02 * v.z, m10 * v.x + m11 * v.y + m12 * v.z, m20 * v.x + m21 * v.y + m22 * v.z);
+		public static Matrix4x4 operator *(Matrix4x4 lhs, Matrix4x4 rhs) => CW.Port.GM.U(CW.Port.GM.P(lhs) * CW.Port.GM.P(rhs));
+		public static Vector4 operator *(Matrix4x4 lhs, Vector4 v) => CW.Port.GM.U(CW.Port.GM.P(lhs) * CW.Port.GM.V(v));
+		public Vector3 MultiplyPoint(Vector3 p) { var h = CW.Port.GM.P(this) * new Godot.Vector4(p.x, p.y, p.z, 1f); float w = 1F / h.W; return new Vector3(h.X * w, h.Y * w, h.Z * w); }
+		public Vector3 MultiplyPoint3x4(Vector3 p) { var h = CW.Port.GM.P(this) * new Godot.Vector4(p.x, p.y, p.z, 1f); return new Vector3(h.X, h.Y, h.Z); }
+		public Vector3 MultiplyVector(Vector3 v) { var h = CW.Port.GM.P(this) * new Godot.Vector4(v.x, v.y, v.z, 0f); return new Vector3(h.X, h.Y, h.Z); }
 		public static Matrix4x4 Scale(Vector3 v) => new Matrix4x4 { m00 = v.x, m11 = v.y, m22 = v.z, m33 = 1 };
 		public static Matrix4x4 Translate(Vector3 v) { Matrix4x4 m = identity; m.m03 = v.x; m.m13 = v.y; m.m23 = v.z; return m; }
-		public static Matrix4x4 Rotate(Quaternion q)
-		{
-			float x = q.x * 2F, y = q.y * 2F, z = q.z * 2F, xx = q.x * x, yy = q.y * y, zz = q.z * z, xy = q.x * y, xz = q.x * z, yz = q.y * z, wx = q.w * x, wy = q.w * y, wz = q.w * z;
-			Matrix4x4 m;
-			m.m00 = 1.0f - (yy + zz); m.m10 = xy + wz; m.m20 = xz - wy; m.m30 = 0.0F;
-			m.m01 = xy - wz; m.m11 = 1.0f - (xx + zz); m.m21 = yz + wx; m.m31 = 0.0F;
-			m.m02 = xz + wy; m.m12 = yz - wx; m.m22 = 1.0f - (xx + yy); m.m32 = 0.0F;
-			m.m03 = 0.0F; m.m13 = 0.0F; m.m23 = 0.0F; m.m33 = 1.0F;
-			return m;
-		}
-		public static Matrix4x4 TRS(Vector3 pos, Quaternion q, Vector3 s) => Translate(pos) * Rotate(q) * Scale(s);
+		/// rotation matrix of q (Godot's Basis from a quaternion; q normalised as Unity's matrix of a unit quaternion)
+		public static Matrix4x4 Rotate(Quaternion q) => CW.Port.GM.U(new Godot.Projection(new Godot.Transform3D(new Godot.Basis(CW.Port.GM.Q(q)), Godot.Vector3.Zero)));
+		public static Matrix4x4 TRS(Vector3 pos, Quaternion q, Vector3 s) => CW.Port.GM.U(new Godot.Projection(new Godot.Transform3D(new Godot.Basis(CW.Port.GM.Q(q)) * Godot.Basis.FromScale(CW.Port.GM.V(s)), CW.Port.GM.V(pos))));   // T * R * S
 		public void SetTRS(Vector3 pos, Quaternion q, Vector3 s) { this = TRS(pos, q, s); }
-		public static Matrix4x4 Ortho(float left, float right, float bottom, float top, float zNear, float zFar)
-		{
-			Matrix4x4 m = identity; float dx = right - left, dy = top - bottom, dz = zFar - zNear;
-			m.m00 = 2f / dx; m.m11 = 2f / dy; m.m22 = -2f / dz; m.m03 = -(right + left) / dx; m.m13 = -(top + bottom) / dy; m.m23 = -(zFar + zNear) / dz; return m;
-		}
-		public static Matrix4x4 Perspective(float fov, float aspect, float zNear, float zFar)
-		{
-			float cotangent = 1.0f / (float)Math.Tan(fov * Mathf.Deg2Rad / 2.0f); float deltaZ = zNear - zFar;
-			Matrix4x4 m = zero; m.m00 = cotangent / aspect; m.m11 = cotangent; m.m22 = (zFar + zNear) / deltaZ; m.m23 = 2.0f * zNear * zFar / deltaZ; m.m32 = -1.0f; return m;
-		}
-		public Matrix4x4 transpose { get { Matrix4x4 t = new Matrix4x4(); for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) t[i, j] = this[j, i]; return t; } }
+		public static Matrix4x4 Ortho(float left, float right, float bottom, float top, float zNear, float zFar) => CW.Port.GM.U(Godot.Projection.CreateOrthogonal(left, right, bottom, top, zNear, zFar));
+		/// OpenGL-style projection (depth -1..1, m32 = -1): Godot's CreatePerspective (vertical fov in degrees)
+		public static Matrix4x4 Perspective(float fov, float aspect, float zNear, float zFar) => CW.Port.GM.U(Godot.Projection.CreatePerspective(fov, aspect, zNear, zFar, false));
+		public Matrix4x4 transpose { get { var p = CW.Port.GM.P(this); return CW.Port.GM.U(new Godot.Projection(new Godot.Vector4(p.X.X, p.Y.X, p.Z.X, p.W.X), new Godot.Vector4(p.X.Y, p.Y.Y, p.Z.Y, p.W.Y), new Godot.Vector4(p.X.Z, p.Y.Z, p.Z.Z, p.W.Z), new Godot.Vector4(p.X.W, p.Y.W, p.Z.W, p.W.W))); } }
 		public static Matrix4x4 Transpose(Matrix4x4 m) => m.transpose;
 		public Matrix4x4 inverse => Inverse(this);
-		public static Matrix4x4 Inverse(Matrix4x4 m)
-		{
-			double[] a = new double[16]; for (int i = 0; i < 16; i++) a[i] = m[i % 4, i / 4]; // row-major copy
-			double[] inv = new double[16];
-			inv[0] = a[5] * a[10] * a[15] - a[5] * a[11] * a[14] - a[9] * a[6] * a[15] + a[9] * a[7] * a[14] + a[13] * a[6] * a[11] - a[13] * a[7] * a[10];
-			inv[4] = -a[4] * a[10] * a[15] + a[4] * a[11] * a[14] + a[8] * a[6] * a[15] - a[8] * a[7] * a[14] - a[12] * a[6] * a[11] + a[12] * a[7] * a[10];
-			inv[8] = a[4] * a[9] * a[15] - a[4] * a[11] * a[13] - a[8] * a[5] * a[15] + a[8] * a[7] * a[13] + a[12] * a[5] * a[11] - a[12] * a[7] * a[9];
-			inv[12] = -a[4] * a[9] * a[14] + a[4] * a[10] * a[13] + a[8] * a[5] * a[14] - a[8] * a[6] * a[13] - a[12] * a[5] * a[10] + a[12] * a[6] * a[9];
-			inv[1] = -a[1] * a[10] * a[15] + a[1] * a[11] * a[14] + a[9] * a[2] * a[15] - a[9] * a[3] * a[14] - a[13] * a[2] * a[11] + a[13] * a[3] * a[10];
-			inv[5] = a[0] * a[10] * a[15] - a[0] * a[11] * a[14] - a[8] * a[2] * a[15] + a[8] * a[3] * a[14] + a[12] * a[2] * a[11] - a[12] * a[3] * a[10];
-			inv[9] = -a[0] * a[9] * a[15] + a[0] * a[11] * a[13] + a[8] * a[1] * a[15] - a[8] * a[3] * a[13] - a[12] * a[1] * a[11] + a[12] * a[3] * a[9];
-			inv[13] = a[0] * a[9] * a[14] - a[0] * a[10] * a[13] - a[8] * a[1] * a[14] + a[8] * a[2] * a[13] + a[12] * a[1] * a[10] - a[12] * a[2] * a[9];
-			inv[2] = a[1] * a[6] * a[15] - a[1] * a[7] * a[14] - a[5] * a[2] * a[15] + a[5] * a[3] * a[14] + a[13] * a[2] * a[7] - a[13] * a[3] * a[6];
-			inv[6] = -a[0] * a[6] * a[15] + a[0] * a[7] * a[14] + a[4] * a[2] * a[15] - a[4] * a[3] * a[14] - a[12] * a[2] * a[7] + a[12] * a[3] * a[6];
-			inv[10] = a[0] * a[5] * a[15] - a[0] * a[7] * a[13] - a[4] * a[1] * a[15] + a[4] * a[3] * a[13] + a[12] * a[1] * a[7] - a[12] * a[3] * a[5];
-			inv[14] = -a[0] * a[5] * a[14] + a[0] * a[6] * a[13] + a[4] * a[1] * a[14] - a[4] * a[2] * a[13] - a[12] * a[1] * a[6] + a[12] * a[2] * a[5];
-			inv[3] = -a[1] * a[6] * a[11] + a[1] * a[7] * a[10] + a[5] * a[2] * a[11] - a[5] * a[3] * a[10] - a[9] * a[2] * a[7] + a[9] * a[3] * a[6];
-			inv[7] = a[0] * a[6] * a[11] - a[0] * a[7] * a[10] - a[4] * a[2] * a[11] + a[4] * a[3] * a[10] + a[8] * a[2] * a[7] - a[8] * a[3] * a[6];
-			inv[11] = -a[0] * a[5] * a[11] + a[0] * a[7] * a[9] + a[4] * a[1] * a[11] - a[4] * a[3] * a[9] - a[8] * a[1] * a[7] + a[8] * a[3] * a[5];
-			inv[15] = a[0] * a[5] * a[10] - a[0] * a[6] * a[9] - a[4] * a[1] * a[10] + a[4] * a[2] * a[9] + a[8] * a[1] * a[6] - a[8] * a[2] * a[5];
-			double det = a[0] * inv[0] + a[1] * inv[4] + a[2] * inv[8] + a[3] * inv[12];
-			if (det == 0) return zero;
-			Matrix4x4 r = new Matrix4x4(); for (int i = 0; i < 16; i++) r[i % 4, i / 4] = (float)(inv[i] / det); return r;
-		}
+		/// Godot's Projection inverse; a singular matrix gives Unity's zero matrix
+		public static Matrix4x4 Inverse(Matrix4x4 m) { var p = CW.Port.GM.P(m); return p.Determinant() == 0f ? zero : CW.Port.GM.U(p.Inverse()); }
 		public bool isIdentity => this == identity;
 		public static bool operator ==(Matrix4x4 lhs, Matrix4x4 rhs) { for (int i = 0; i < 16; i++) if (lhs[i] != rhs[i]) return false; return true; }
 		public static bool operator !=(Matrix4x4 lhs, Matrix4x4 rhs) => !(lhs == rhs);

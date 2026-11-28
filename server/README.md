@@ -11,7 +11,7 @@ original Unity client keep working after the live servers shut down.
 | accounts | one account per email: login (`init`), session cookie, profile file per account | `src/Accounts.cs`; data/accounts.json + data/profiles/<uid>.json |
 | world | shared state between accounts: clans, members, requests | data/world.json (`src/Clans.cs`) |
 | master server | host list (`ms/?action=register`, `gethosts`, `ms/?action=list`) | `MasterServer` in `src/Accounts.cs` (in memory, 90 s expiry) |
-| match server | gameplay (Unity legacy networking) | the game's own server code, run by the port: `--cw-dedicated` (+ `--cw-game-args "--map=bay7 --port=27015"`); clients `--cw-game-args "--connect --ip=<host> --port=27015"` or the server browser. Transport: `CW_Godot/src/UnityShim/NetTransport.cs` (port to port, TCP) |
+| match server | gameplay (Unity legacy networking) | the game's own server code, run by the port: `--cw-dedicated` (+ `--cw-game-args "--map=bay7 --port=27015"`); clients `--cw-game-args "--connect --ip=<host> --port=27015"` or the server browser. Transport: `CW_Godot/src/Port/Net/GameNet.cs` (Godot ENet, UDP) |
 
 ## Run
 ```sh

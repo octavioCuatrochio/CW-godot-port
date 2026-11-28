@@ -16,14 +16,22 @@ namespace UnityEngine
 		public WWW(string url, byte[] postData) { m_Url = url; Resolve(postData); }
 		public WWW(string url, byte[] postData, Dictionary<string, string> headers) { m_Url = url; Resolve(postData); }
 		public WWW(string url, byte[] postData, System.Collections.Hashtable headers) { m_Url = url; Resolve(postData); }
+		volatile bool m_Done;
 		void Resolve(byte[] post)
+		{
+			// REWRITE 3.2: a request that really goes over the network completes later, like Unity's WWW (coroutines wait on
+			// isDone); answers from local content and the replay archive are immediate as before
+			if (CW.Port.WebArchive.IsRemote(m_Url)) { System.Threading.ThreadPool.QueueUserWorkItem(_ => { Get(post); m_Done = true; }); return; }
+			Get(post); m_Done = true;
+		}
+		void Get(byte[] post)
 		{
 			if (ContentResolver.TryGet(m_Url, post, out var data, out var err)) { m_Bytes = data; m_Error = err; } else m_Error = err ?? "Couldn't resolve host";
 		}
 		public string url => m_Url;
-		public bool isDone => true;
-		public float progress => 1f;
-		public float uploadProgress => 1f;
+		public bool isDone => m_Done;
+		public float progress => m_Done ? 1f : 0f;
+		public float uploadProgress => m_Done ? 1f : 0f;
 		public int bytesDownloaded => m_Bytes?.Length ?? 0;
 		public string error => m_Error;
 		public byte[] bytes => m_Bytes ?? Array.Empty<byte>();
@@ -115,7 +123,7 @@ namespace UnityEngine
 		/// Unity frees assets no object references. A managed-heap reachability scan is not possible from the shim, so this only
 		/// reports the asset caches (it frees nothing that could still be in use); bundle assets are freed by
 		/// AssetBundle.Unload(true) for the bundle's own objects that the live scene does not reference.
-		public static AsyncOperation UnloadUnusedAssets() { AssetLifetime.Report(); return new AsyncOperation(); }
+		public static AsyncOperation UnloadUnusedAssets() { AssetLifetime.UnloadUnused(); return new AsyncOperation(); }
 	}
 
 	/// Asset lifetime: what "unload" can free safely. A Godot resource is freed by dropping the reference the shim holds; a
@@ -164,12 +172,50 @@ namespace UnityEngine
 				case GameObject g: if (!g.m_IsPrefabAsset) break; Object.DestroyImmediate(g, true); return;
 			}
 		}
-		static int s_Reports;
-		internal static void Report()
+		/// Resources.UnloadUnusedAssets: Unity frees every asset that no scene object or script references. Roots here: the live
+		/// scene (CollectLive), every field of every live component, and the static fields of the game's own types (the shim's and
+		/// engine namespaces are not roots: their caches hold everything). Fields, arrays, collections and delegate targets are
+		/// followed. Candidates: the loader's cached textures, meshes, materials and audio clips; an unreachable one is released
+		/// and evicted from the cache (a later load reads it again, like Unity reloading from disk).
+		internal static void UnloadUnused()
 		{
-			if (++s_Reports > 3) return;   // once per session is enough in the console
 			CollectLive();
-			Debug.Log($"[assets] UnloadUnusedAssets: {s_Live.Count} assets referenced by the live scene (assets not reachable from scene objects were not freed; see AssetLifetime)");
+			var seen = new HashSet<object>(ReferenceEqualityComparer.Instance);
+			var stack = new Stack<object>();
+			void Push(object o) { if (o != null && !(o is string) && !(o is Godot.GodotObject) && !o.GetType().IsPrimitive && !o.GetType().IsEnum && seen.Add(o)) stack.Push(o); }
+			foreach (var go in UnityRuntime.LiveObjects()) foreach (var c in go.m_Components) Push(c);
+			foreach (var t in typeof(AssetLifetime).Assembly.GetTypes())
+			{
+				var ns = t.Namespace ?? "";
+				if (ns.StartsWith("UnityEngine") || ns.StartsWith("CW") || ns.StartsWith("Godot") || ns.StartsWith("System") || t.IsGenericTypeDefinition) continue;
+				foreach (var f in t.GetFields(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic))
+					if (!f.IsLiteral) { try { Push(f.GetValue(null)); } catch { } }
+			}
+			while (stack.Count > 0)
+			{
+				var o = stack.Pop();
+				if (o is Object uo) { s_Live.Add(uo); if (uo is Material m) foreach (var v in m.m_Props.Values) Push(v); if (uo is GameObject || uo is Component) { if (uo is Component cc && cc.m_GameObject is GameObject g && !g.m_Destroyed) foreach (var c2 in g.m_Components) Push(c2); } }
+				switch (o)
+				{
+					case Delegate d: foreach (var inv in d.GetInvocationList()) Push(inv.Target); continue;
+					case System.Collections.IDictionary dict: foreach (System.Collections.DictionaryEntry e in dict) { Push(e.Key); Push(e.Value); } continue;
+					case System.Collections.IEnumerable en when !(o is Object): foreach (var x in en) Push(x); continue;
+				}
+				for (var t = o.GetType(); t != null && t != typeof(object); t = t.BaseType)
+					foreach (var f in t.GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly))
+					{
+						if (f.FieldType.IsPrimitive || f.FieldType == typeof(string) || f.FieldType.IsEnum) continue;
+						object v; try { v = f.GetValue(o); } catch { continue; }
+						Push(v);
+					}
+			}
+			int freed = 0;
+			foreach (var (key, a) in UnityLoader.CachedAssets().ToArray())
+			{
+				if (!(a is Texture || a is Mesh || a is Material || a is AudioClip) || s_Live.Contains(a)) continue;
+				ReleaseObject(a); UnityLoader.Evict(key); freed++;
+			}
+			Debug.Log($"[assets] UnloadUnusedAssets: {s_Live.Count} reachable, {freed} unused cached assets released");
 		}
 	}
 
@@ -196,9 +242,9 @@ namespace UnityEngine
 		internal static void Push()
 		{
 			var rs = G.RenderingServer.Singleton;
-			G.RenderingServer.GlobalShaderParameterSet("cw_ambient", new G.Vector4(s_Ambient.r, s_Ambient.g, s_Ambient.b, s_Ambient.a));
-			G.RenderingServer.GlobalShaderParameterSet("cw_fog_color", new G.Vector4(s_FogColor.r, s_FogColor.g, s_FogColor.b, s_FogColor.a));
-			G.RenderingServer.GlobalShaderParameterSet("cw_fog_params", new G.Vector4(s_Fog ? (int)s_FogMode : 0, s_FogDensity, s_FogStart, s_FogEnd));
+			CW.Port.RenderCache.Global("cw_ambient", new G.Vector4(s_Ambient.r, s_Ambient.g, s_Ambient.b, s_Ambient.a));
+			CW.Port.RenderCache.Global("cw_fog_color", new G.Vector4(s_FogColor.r, s_FogColor.g, s_FogColor.b, s_FogColor.a));
+			CW.Port.RenderCache.Global("cw_fog_params", new G.Vector4(s_Fog ? (int)s_FogMode : 0, s_FogDensity, s_FogStart, s_FogEnd));
 			if (Env != null) { Env.FogEnabled = false; Env.AmbientLightColor = new G.Color(s_Ambient.r, s_Ambient.g, s_Ambient.b).SrgbToLinear(); }
 		}
 	}
@@ -281,10 +327,6 @@ namespace UnityEngine
 
 	public static class Graphics
 	{
-		public static void DrawTexture(Rect screenRect, Texture texture, Material mat = null) => GUI.DrawTexture(screenRect, texture);
-		public static void DrawTexture(Rect screenRect, Texture texture, int leftBorder, int rightBorder, int topBorder, int bottomBorder, Material mat = null) => GUI.DrawTexture(screenRect, texture);
-		public static void DrawTexture(Rect screenRect, Texture texture, Rect sourceRect, int leftBorder, int rightBorder, int topBorder, int bottomBorder, Material mat = null) => GUI.DrawTextureWithTexCoords(screenRect, texture, sourceRect);
-		public static void DrawTexture(Rect screenRect, Texture texture, Rect sourceRect, int leftBorder, int rightBorder, int topBorder, int bottomBorder, Color color, Material mat = null) => GUI.DrawTextureWithTexCoords(screenRect, texture, sourceRect);
 		public static void Blit(Texture source, RenderTexture dest) => ImageEffects.Blit(source, dest, null, -1);
 		public static void Blit(Texture source, RenderTexture dest, Material mat, int pass = -1) => ImageEffects.Blit(source, dest, mat, pass);
 		public static void Blit(Texture source, Material mat, int pass = -1) => ImageEffects.Blit(source, RenderTexture.active, mat, pass);

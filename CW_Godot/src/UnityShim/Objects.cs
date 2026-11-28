@@ -73,8 +73,9 @@ namespace UnityEngine
 		internal GameObject(string name, bool live)
 		{
 			this.name = name;
-			var tr = new Transform(); tr.m_GameObject = this; m_Components.Add(tr);
-			if (live) UnityRuntime.Register(this);
+			var tr = new Transform(); tr.m_GameObject = this; m_Components.Add(tr); tr.RegisterNode();
+			tr.m_Node.Name = SceneBridge.SafeName(name);
+			if (live) { UnityRuntime.Register(this); SceneBridge.AttachRoot(tr); }
 		}
 
 		public Transform transform => (Transform)m_Components[0];
@@ -160,7 +161,6 @@ namespace UnityEngine
 		public Camera camera => GetComponent<Camera>();
 		public Light light => GetComponent<Light>();
 		public Rigidbody rigidbody => GetComponent<Rigidbody>();
-		public NetworkView networkView => GetComponent<NetworkView>();
 		public ParticleSystem particleSystem => GetComponent<ParticleSystem>();
 		public ParticleEmitter particleEmitter => GetComponent<ParticleEmitter>();
 		public GUITexture guiTexture => GetComponent<GUITexture>();
@@ -174,6 +174,7 @@ namespace UnityEngine
 			foreach (var c in m_Components.ToArray()) if (!(c is Transform)) c.DestroyNow();
 			var tr = transform; tr.SetParent(null, false);
 			if (tr.m_Node != null && Godot.GodotObject.IsInstanceValid(tr.m_Node)) tr.m_Node.QueueFree();
+			tr.UnregisterNode();
 			tr.m_Destroyed = true;
 			base.DestroyNow();
 			UnityRuntime.Unregister(this);
@@ -210,7 +211,6 @@ namespace UnityEngine
 		public Camera camera => m_GameObject.camera;
 		public Light light => m_GameObject.light;
 		public Rigidbody rigidbody => m_GameObject.rigidbody;
-		public NetworkView networkView => m_GameObject.networkView;
 		public ParticleSystem particleSystem => m_GameObject.particleSystem;
 		public ParticleEmitter particleEmitter => m_GameObject.particleEmitter;
 		public GUITexture guiTexture => m_GameObject.guiTexture;
@@ -240,6 +240,7 @@ namespace UnityEngine
 
 	public class MonoBehaviour : Behaviour
 	{
+		internal System.Collections.Generic.List<Godot.Node> m_Hosts;   // REWRITE 3.6c: its Update/LateUpdate host nodes (CW.Port.BehaviourNode)
 		public bool useGUILayout { get; set; } = true;
 		public void Invoke(string methodName, float time) => UnityRuntime.Invoke(this, methodName, time, -1f);
 		public void InvokeRepeating(string methodName, float time, float repeatRate) => UnityRuntime.Invoke(this, methodName, time, repeatRate);

@@ -12,8 +12,8 @@ namespace UnityEngine
 		public Vector2(float x, float y) { this.x = x; this.y = y; }
 		public float this[int index] { get => index switch { 0 => x, 1 => y, _ => throw new IndexOutOfRangeException() }; set { if (index == 0) x = value; else if (index == 1) y = value; else throw new IndexOutOfRangeException(); } }
 		public void Set(float newX, float newY) { x = newX; y = newY; }
-		public static Vector2 Lerp(Vector2 a, Vector2 b, float t) { t = Mathf.Clamp01(t); return new Vector2(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t); }
-		public static Vector2 MoveTowards(Vector2 current, Vector2 target, float maxDistanceDelta) { Vector2 a = target - current; float m = a.magnitude; if (m <= maxDistanceDelta || m == 0f) return target; return current + a / m * maxDistanceDelta; }
+		public static Vector2 Lerp(Vector2 a, Vector2 b, float t) => CW.Port.GM.U(CW.Port.GM.V(a).Lerp(CW.Port.GM.V(b), Mathf.Clamp01(t)));   // Unity clamps t, Godot does not
+		public static Vector2 MoveTowards(Vector2 current, Vector2 target, float maxDistanceDelta) => CW.Port.GM.U(CW.Port.GM.V(current).MoveToward(CW.Port.GM.V(target), maxDistanceDelta));
 		public static Vector2 Scale(Vector2 a, Vector2 b) => new Vector2(a.x * b.x, a.y * b.y);
 		public void Scale(Vector2 scale) { x *= scale.x; y *= scale.y; }
 		public void Normalize() { float mag = magnitude; if (mag > kEpsilon) this = this / mag; else this = zero; }
@@ -23,11 +23,11 @@ namespace UnityEngine
 		public override int GetHashCode() => x.GetHashCode() ^ (y.GetHashCode() << 2);
 		public override bool Equals(object other) => other is Vector2 v && Equals(v);
 		public bool Equals(Vector2 other) => x == other.x && y == other.y;
-		public static float Dot(Vector2 lhs, Vector2 rhs) => lhs.x * rhs.x + lhs.y * rhs.y;
-		public float magnitude => (float)Math.Sqrt(x * x + y * y);
-		public float sqrMagnitude => x * x + y * y;
+		public static float Dot(Vector2 lhs, Vector2 rhs) => CW.Port.GM.V(lhs).Dot(CW.Port.GM.V(rhs));
+		public float magnitude => CW.Port.GM.V(this).Length();
+		public float sqrMagnitude => CW.Port.GM.V(this).LengthSquared();
 		public static float Angle(Vector2 from, Vector2 to) => (float)Math.Acos(Mathf.Clamp(Dot(from.normalized, to.normalized), -1F, 1F)) * Mathf.Rad2Deg;
-		public static float Distance(Vector2 a, Vector2 b) => (a - b).magnitude;
+		public static float Distance(Vector2 a, Vector2 b) => CW.Port.GM.V(a).DistanceTo(CW.Port.GM.V(b));
 		public static Vector2 ClampMagnitude(Vector2 vector, float maxLength) { if (vector.sqrMagnitude > maxLength * maxLength) return vector.normalized * maxLength; return vector; }
 		public static float SqrMagnitude(Vector2 a) => a.x * a.x + a.y * a.y;
 		public float SqrMagnitude() => x * x + y * y;
@@ -58,8 +58,8 @@ namespace UnityEngine
 		public Vector3(float x, float y) { this.x = x; this.y = y; z = 0F; }
 		public float this[int index] { get => index switch { 0 => x, 1 => y, 2 => z, _ => throw new IndexOutOfRangeException() }; set { switch (index) { case 0: x = value; break; case 1: y = value; break; case 2: z = value; break; default: throw new IndexOutOfRangeException(); } } }
 		public void Set(float newX, float newY, float newZ) { x = newX; y = newY; z = newZ; }
-		public static Vector3 Lerp(Vector3 a, Vector3 b, float t) { t = Mathf.Clamp01(t); return new Vector3(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t); }
-		public static Vector3 MoveTowards(Vector3 current, Vector3 target, float maxDistanceDelta) { Vector3 a = target - current; float m = a.magnitude; if (m <= maxDistanceDelta || m == 0f) return target; return current + a / m * maxDistanceDelta; }
+		public static Vector3 Lerp(Vector3 a, Vector3 b, float t) => CW.Port.GM.U(CW.Port.GM.V(a).Lerp(CW.Port.GM.V(b), Mathf.Clamp01(t)));   // Unity clamps t, Godot does not
+		public static Vector3 MoveTowards(Vector3 current, Vector3 target, float maxDistanceDelta) => CW.Port.GM.U(CW.Port.GM.V(current).MoveToward(CW.Port.GM.V(target), maxDistanceDelta));
 		public static Vector3 SmoothDamp(Vector3 current, Vector3 target, ref Vector3 currentVelocity, float smoothTime, float maxSpeed) => SmoothDamp(current, target, ref currentVelocity, smoothTime, maxSpeed, Time.deltaTime);
 		public static Vector3 SmoothDamp(Vector3 current, Vector3 target, ref Vector3 currentVelocity, float smoothTime) => SmoothDamp(current, target, ref currentVelocity, smoothTime, Mathf.Infinity, Time.deltaTime);
 		public static Vector3 SmoothDamp(Vector3 current, Vector3 target, ref Vector3 currentVelocity, float smoothTime, float maxSpeed, float deltaTime)
@@ -75,29 +75,41 @@ namespace UnityEngine
 			if (Dot(originalTo - current, output - originalTo) > 0) { output = originalTo; currentVelocity = (output - originalTo) / deltaTime; }
 			return output;
 		}
-		public static Vector3 Scale(Vector3 a, Vector3 b) => new Vector3(a.x * b.x, a.y * b.y, a.z * b.z);
+		public static Vector3 Scale(Vector3 a, Vector3 b) => CW.Port.GM.U(CW.Port.GM.V(a) * CW.Port.GM.V(b));
 		public void Scale(Vector3 scale) { x *= scale.x; y *= scale.y; z *= scale.z; }
-		public static Vector3 Cross(Vector3 lhs, Vector3 rhs) => new Vector3(lhs.y * rhs.z - lhs.z * rhs.y, lhs.z * rhs.x - lhs.x * rhs.z, lhs.x * rhs.y - lhs.y * rhs.x);
+		/// Unity's cross product for the game code, which runs in Godot space (mirrored, REWRITE 4.1b-2): the mirror
+		/// reverses a cross product's sign, so the Unity result for mirrored inputs is rhs x lhs. CrossRaw: the geometric
+		/// product (shim internals that build bases, and the Unity-space particle simulation).
+		public static Vector3 Cross(Vector3 lhs, Vector3 rhs) => CrossRaw(rhs, lhs);
+		internal static Vector3 CrossRaw(Vector3 lhs, Vector3 rhs) => CW.Port.GM.U(CW.Port.GM.V(lhs).Cross(CW.Port.GM.V(rhs)));
 		public override int GetHashCode() => x.GetHashCode() ^ (y.GetHashCode() << 2) ^ (z.GetHashCode() >> 2);
 		public override bool Equals(object other) => other is Vector3 v && Equals(v);
 		public bool Equals(Vector3 other) => x == other.x && y == other.y && z == other.z;
-		public static Vector3 Reflect(Vector3 inDirection, Vector3 inNormal) => -2F * Dot(inNormal, inDirection) * inNormal + inDirection;
-		public static Vector3 Normalize(Vector3 value) { float mag = Magnitude(value); if (mag > kEpsilon) return value / mag; return zero; }
-		public void Normalize() { float mag = Magnitude(this); if (mag > kEpsilon) this = this / mag; else this = zero; }
+		public static Vector3 Reflect(Vector3 inDirection, Vector3 inNormal)
+		{
+			// Unity Reflect = Godot Bounce (Godot Reflect mirrors across the plane). Godot requires a unit normal; Unity accepts any
+			// (its formula: -2 * Dot(n, d) * n + d), so non-unit normals take Unity's formula
+			var n = CW.Port.GM.V(inNormal);
+			if (n.IsNormalized()) return CW.Port.GM.U(CW.Port.GM.V(inDirection).Bounce(n));
+			float k = -2f * Dot(inNormal, inDirection);
+			return new Vector3(k * inNormal.x + inDirection.x, k * inNormal.y + inDirection.y, k * inNormal.z + inDirection.z);
+		}
+		public static Vector3 Normalize(Vector3 value) { var g = CW.Port.GM.V(value); return g.Length() > kEpsilon ? CW.Port.GM.U(g.Normalized()) : zero; }   // Unity: zero below kEpsilon
+		public void Normalize() { this = Normalize(this); }
 		public Vector3 normalized => Normalize(this);
-		public static float Dot(Vector3 lhs, Vector3 rhs) => lhs.x * rhs.x + lhs.y * rhs.y + lhs.z * rhs.z;
+		public static float Dot(Vector3 lhs, Vector3 rhs) => CW.Port.GM.V(lhs).Dot(CW.Port.GM.V(rhs));
 		public static Vector3 Project(Vector3 vector, Vector3 onNormal) { float sqrMag = Dot(onNormal, onNormal); if (sqrMag < Mathf.Epsilon) return zero; return onNormal * Dot(vector, onNormal) / sqrMag; }
 		public static Vector3 Exclude(Vector3 excludeThis, Vector3 fromThat) => fromThat - Project(fromThat, excludeThis);
 		public static Vector3 ProjectOnPlane(Vector3 vector, Vector3 planeNormal) => vector - Project(vector, planeNormal);
 		public static float Angle(Vector3 from, Vector3 to) => (float)Math.Acos(Mathf.Clamp(Dot(from.normalized, to.normalized), -1F, 1F)) * Mathf.Rad2Deg;
-		public static float Distance(Vector3 a, Vector3 b) { Vector3 v = new Vector3(a.x - b.x, a.y - b.y, a.z - b.z); return (float)Math.Sqrt(v.x * v.x + v.y * v.y + v.z * v.z); }
+		public static float Distance(Vector3 a, Vector3 b) => CW.Port.GM.V(a).DistanceTo(CW.Port.GM.V(b));
 		public static Vector3 ClampMagnitude(Vector3 vector, float maxLength) { if (vector.sqrMagnitude > maxLength * maxLength) return vector.normalized * maxLength; return vector; }
-		public static float Magnitude(Vector3 a) => (float)Math.Sqrt(a.x * a.x + a.y * a.y + a.z * a.z);
-		public float magnitude => (float)Math.Sqrt(x * x + y * y + z * z);
-		public static float SqrMagnitude(Vector3 a) => a.x * a.x + a.y * a.y + a.z * a.z;
-		public float sqrMagnitude => x * x + y * y + z * z;
-		public static Vector3 Min(Vector3 a, Vector3 b) => new Vector3(Mathf.Min(a.x, b.x), Mathf.Min(a.y, b.y), Mathf.Min(a.z, b.z));
-		public static Vector3 Max(Vector3 a, Vector3 b) => new Vector3(Mathf.Max(a.x, b.x), Mathf.Max(a.y, b.y), Mathf.Max(a.z, b.z));
+		public static float Magnitude(Vector3 a) => CW.Port.GM.V(a).Length();
+		public float magnitude => CW.Port.GM.V(this).Length();
+		public static float SqrMagnitude(Vector3 a) => CW.Port.GM.V(a).LengthSquared();
+		public float sqrMagnitude => CW.Port.GM.V(this).LengthSquared();
+		public static Vector3 Min(Vector3 a, Vector3 b) => CW.Port.GM.U(CW.Port.GM.V(a).Min(CW.Port.GM.V(b)));
+		public static Vector3 Max(Vector3 a, Vector3 b) => CW.Port.GM.U(CW.Port.GM.V(a).Max(CW.Port.GM.V(b)));
 		public static Vector3 Slerp(Vector3 a, Vector3 b, float t)
 		{
 			t = Mathf.Clamp01(t);
@@ -115,9 +127,9 @@ namespace UnityEngine
 			{
 				Vector3 cn = current / cm, tn = target / tm; float dot = Dot(cn, tn);
 				if (dot > 1f - kEpsilon) return MoveTowards(current, target, maxMagnitudeDelta);
-				float angle = (float)Math.Acos(Mathf.Clamp(dot, -1f, 1f)); Vector3 axis = Cross(cn, tn);
-				if (axis.sqrMagnitude < kEpsilon) axis = Cross(cn, Math.Abs(cn.x) < 0.9f ? right : up);
-				Quaternion q = Quaternion.AngleAxis(Mathf.Min(maxRadiansDelta, angle) * Mathf.Rad2Deg, axis.normalized);
+				float angle = (float)Math.Acos(Mathf.Clamp(dot, -1f, 1f)); Vector3 axis = CrossRaw(cn, tn);
+				if (axis.sqrMagnitude < kEpsilon) axis = CrossRaw(cn, Math.Abs(cn.x) < 0.9f ? right : up);
+				Quaternion q = Quaternion.AngleAxisRaw(Mathf.Min(maxRadiansDelta, angle) * Mathf.Rad2Deg, axis.normalized);
 				return q * cn * Mathf.MoveTowards(cm, tm, maxMagnitudeDelta);
 			}
 			return MoveTowards(current, target, maxMagnitudeDelta);
@@ -153,9 +165,9 @@ namespace UnityEngine
 		public Vector4(float x, float y) { this.x = x; this.y = y; z = 0F; w = 0F; }
 		public float this[int index] { get => index switch { 0 => x, 1 => y, 2 => z, 3 => w, _ => throw new IndexOutOfRangeException() }; set { switch (index) { case 0: x = value; break; case 1: y = value; break; case 2: z = value; break; case 3: w = value; break; default: throw new IndexOutOfRangeException(); } } }
 		public void Set(float newX, float newY, float newZ, float newW) { x = newX; y = newY; z = newZ; w = newW; }
-		public static Vector4 Lerp(Vector4 a, Vector4 b, float t) { t = Mathf.Clamp01(t); return new Vector4(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t, a.w + (b.w - a.w) * t); }
+		public static Vector4 Lerp(Vector4 a, Vector4 b, float t) => CW.Port.GM.U(CW.Port.GM.V(a).Lerp(CW.Port.GM.V(b), Mathf.Clamp01(t)));
 		public static Vector4 Scale(Vector4 a, Vector4 b) => new Vector4(a.x * b.x, a.y * b.y, a.z * b.z, a.w * b.w);
-		public static float Dot(Vector4 a, Vector4 b) => a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
+		public static float Dot(Vector4 a, Vector4 b) => CW.Port.GM.V(a).Dot(CW.Port.GM.V(b));
 		public float magnitude => (float)Math.Sqrt(Dot(this, this));
 		public float sqrMagnitude => Dot(this, this);
 		public Vector4 normalized { get { float m = magnitude; return m > kEpsilon ? this / m : zero; } }
@@ -189,36 +201,33 @@ namespace UnityEngine
 		public float this[int index] { get => index switch { 0 => x, 1 => y, 2 => z, 3 => w, _ => throw new IndexOutOfRangeException() }; set { switch (index) { case 0: x = value; break; case 1: y = value; break; case 2: z = value; break; case 3: w = value; break; default: throw new IndexOutOfRangeException(); } } }
 		public void Set(float newX, float newY, float newZ, float newW) { x = newX; y = newY; z = newZ; w = newW; }
 		public static Quaternion identity => new Quaternion(0F, 0F, 0F, 1F);
-		public static Quaternion operator *(Quaternion lhs, Quaternion rhs) => new Quaternion(
-			lhs.w * rhs.x + lhs.x * rhs.w + lhs.y * rhs.z - lhs.z * rhs.y,
-			lhs.w * rhs.y + lhs.y * rhs.w + lhs.z * rhs.x - lhs.x * rhs.z,
-			lhs.w * rhs.z + lhs.z * rhs.w + lhs.x * rhs.y - lhs.y * rhs.x,
-			lhs.w * rhs.w - lhs.x * rhs.x - lhs.y * rhs.y - lhs.z * rhs.z);
+		public static Quaternion operator *(Quaternion lhs, Quaternion rhs) => CW.Port.GM.U(CW.Port.GM.Q(lhs) * CW.Port.GM.Q(rhs));
+		/// Unity rotates with the rotation matrix of q (exact for unit quaternions, which Godot's q * v requires)
 		public static Vector3 operator *(Quaternion rotation, Vector3 point)
 		{
-			float x = rotation.x * 2F, y = rotation.y * 2F, z = rotation.z * 2F;
+			var g = CW.Port.GM.Q(rotation);
+			if (g.IsNormalized()) return CW.Port.GM.U(g * CW.Port.GM.V(point));   // Godot rotates by unit quaternions only
+			float x = rotation.x * 2F, y = rotation.y * 2F, z = rotation.z * 2F;   // Unity: the matrix formula on any length
 			float xx = rotation.x * x, yy = rotation.y * y, zz = rotation.z * z, xy = rotation.x * y, xz = rotation.x * z, yz = rotation.y * z;
 			float wx = rotation.w * x, wy = rotation.w * y, wz = rotation.w * z;
-			Vector3 res;
-			res.x = (1F - (yy + zz)) * point.x + (xy - wz) * point.y + (xz + wy) * point.z;
-			res.y = (xy + wz) * point.x + (1F - (xx + zz)) * point.y + (yz - wx) * point.z;
-			res.z = (xz - wy) * point.x + (yz + wx) * point.y + (1F - (xx + yy)) * point.z;
-			return res;
+			return new Vector3((1F - (yy + zz)) * point.x + (xy - wz) * point.y + (xz + wy) * point.z, (xy + wz) * point.x + (1F - (xx + zz)) * point.y + (yz - wx) * point.z, (xz - wy) * point.x + (yz + wx) * point.y + (1F - (xx + yy)) * point.z);
 		}
 		static bool IsEqualUsingDot(float dot) => dot > 1.0f - kEpsilon;
 		public static bool operator ==(Quaternion lhs, Quaternion rhs) => IsEqualUsingDot(Dot(lhs, rhs));
 		public static bool operator !=(Quaternion lhs, Quaternion rhs) => !(lhs == rhs);
-		public static float Dot(Quaternion a, Quaternion b) => a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
+		public static float Dot(Quaternion a, Quaternion b) => CW.Port.GM.Q(a).Dot(CW.Port.GM.Q(b));
 		public static float Angle(Quaternion a, Quaternion b) { float dot = Mathf.Min(Mathf.Abs(Dot(a, b)), 1.0F); return IsEqualUsingDot(dot) ? 0.0f : Mathf.Acos(dot) * 2.0F * Mathf.Rad2Deg; }
-		public static Quaternion Normalize(Quaternion q) { float mag = Mathf.Sqrt(Dot(q, q)); if (mag < Mathf.Epsilon) return identity; return new Quaternion(q.x / mag, q.y / mag, q.z / mag, q.w / mag); }
+		public static Quaternion Normalize(Quaternion q) { var g = CW.Port.GM.Q(q); return g.Length() < Mathf.Epsilon ? identity : CW.Port.GM.U(g.Normalized()); }
 		public void Normalize() { this = Normalize(this); }
 		public Quaternion normalized => Normalize(this);
 		public static Quaternion Inverse(Quaternion rotation) { float n = Dot(rotation, rotation); if (n <= 0) return identity; float inv = 1f / n; return new Quaternion(-rotation.x * inv, -rotation.y * inv, -rotation.z * inv, rotation.w * inv); }
-		public static Quaternion AngleAxis(float angle, Vector3 axis)
+		/// Unity's AngleAxis for the game code in Godot space: the mirror reverses the sense of rotation, so the angle
+		/// changes sign (axis as given: already a Godot-space vector). AngleAxisRaw: the geometric rotation.
+		public static Quaternion AngleAxis(float angle, Vector3 axis) => AngleAxisRaw(-angle, axis);
+		internal static Quaternion AngleAxisRaw(float angle, Vector3 axis)
 		{
-			float mag = axis.magnitude; if (mag < 0.000001f) return identity;
-			Vector3 n = axis / mag; float half = angle * Mathf.Deg2Rad * 0.5f; float s = (float)Math.Sin(half);
-			return new Quaternion(n.x * s, n.y * s, n.z * s, (float)Math.Cos(half));
+			var g = CW.Port.GM.V(axis); if (g.Length() < 0.000001f) return identity;
+			return CW.Port.GM.U(new Godot.Quaternion(g.Normalized(), angle * Mathf.Deg2Rad));
 		}
 		public void ToAngleAxis(out float angle, out Vector3 axis)
 		{
@@ -226,37 +235,23 @@ namespace UnityEngine
 			angle = 2.0f * (float)Math.Acos(Mathf.Clamp(q.w, -1f, 1f)) * Mathf.Rad2Deg;
 			float den = (float)Math.Sqrt(1.0 - q.w * q.w);
 			axis = den > 0.0001f ? new Vector3(q.x / den, q.y / den, q.z / den) : new Vector3(1, 0, 0);
+			axis = -axis;   // AngleAxis(angle, axis) must give this rotation back (it negates the angle)
 		}
-		// Unity: rotation applied around z, then x, then y (intrinsic order Y * X * Z)
-		public static Quaternion Euler(float x, float y, float z) => EulerRad(x * Mathf.Deg2Rad, y * Mathf.Deg2Rad, z * Mathf.Deg2Rad);
+		/// Unity Euler angles (the game keeps them in Unity's convention: network values, clamps, mouse look) to a rotation
+		/// in Godot space: the mirror S Euler(x,y,z) S = Euler(x,-y,-z). EulerGui: Unity's own convention, no mirror (2D
+		/// GUI matrices, which are not in the 3D world).
+		public static Quaternion Euler(float x, float y, float z) => EulerRad(x * Mathf.Deg2Rad, -y * Mathf.Deg2Rad, -z * Mathf.Deg2Rad);
+		internal static Quaternion EulerGui(float x, float y, float z) => EulerRad(x * Mathf.Deg2Rad, y * Mathf.Deg2Rad, z * Mathf.Deg2Rad);
 		public static Quaternion Euler(Vector3 euler) => Euler(euler.x, euler.y, euler.z);
-		static Quaternion EulerRad(float x, float y, float z)
-		{
-			float cx = (float)Math.Cos(x * 0.5f), sx = (float)Math.Sin(x * 0.5f), cy = (float)Math.Cos(y * 0.5f), sy = (float)Math.Sin(y * 0.5f), cz = (float)Math.Cos(z * 0.5f), sz = (float)Math.Sin(z * 0.5f);
-			Quaternion qx = new Quaternion(sx, 0, 0, cx), qy = new Quaternion(0, sy, 0, cy), qz = new Quaternion(0, 0, sz, cz);
-			return qy * qx * qz;
-		}
+		/// Unity applies z, then x, then y (R = Ry * Rx * Rz): Godot's YXZ Euler order
+		static Quaternion EulerRad(float x, float y, float z) => CW.Port.GM.U(Godot.Quaternion.FromEuler(new Godot.Vector3(x, y, z)));
 		public Vector3 eulerAngles
 		{
 			get
 			{
-				// inverse of Y*X*Z composition
-				Quaternion q = this;
-				float sinx = 2f * (q.w * q.x - q.y * q.z);
-				float ex, ey, ez;
-				if (sinx >= 0.99999f || sinx <= -0.99999f)
-				{
-					// gimbal lock (cos x ~ 0): R = Ry*Rx*Rz, take z = 0, y = atan2(-m20, m00)
-					ex = Math.Sign(sinx) * (float)Math.PI / 2f;
-					ey = (float)Math.Atan2(-2f * (q.x * q.z - q.w * q.y), 1f - 2f * (q.y * q.y + q.z * q.z));
-					ez = 0f;
-				}
-				else
-				{
-					ex = (float)Math.Asin(sinx);
-					ey = (float)Math.Atan2(2f * (q.x * q.z + q.w * q.y), 1f - 2f * (q.x * q.x + q.y * q.y));
-					ez = (float)Math.Atan2(2f * (q.x * q.y + q.w * q.z), 1f - 2f * (q.x * q.x + q.z * q.z));
-				}
+				// inverse of the Y*X*Z composition: Godot's YXZ Euler decomposition (radians)
+				var e = new Godot.Basis(CW.Port.GM.Q(Normalize(this))).GetEuler(Godot.EulerOrder.Yxz);
+				float ex = e.X, ey = -e.Y, ez = -e.Z;   // Unity angles of the mirrored rotation (see Euler)
 				return new Vector3(MakePositive(ex * Mathf.Rad2Deg), MakePositive(ey * Mathf.Rad2Deg), MakePositive(ez * Mathf.Rad2Deg));
 			}
 			set { this = Euler(value); }
@@ -266,35 +261,29 @@ namespace UnityEngine
 		{
 			Vector3 f = fromDirection.normalized, t = toDirection.normalized; float d = Vector3.Dot(f, t);
 			if (d >= 1f - 1e-6f) return identity;
-			if (d <= -1f + 1e-6f) { Vector3 axis = Vector3.Cross(Vector3.right, f); if (axis.sqrMagnitude < 1e-6f) axis = Vector3.Cross(Vector3.up, f); return AngleAxis(180f, axis.normalized); }
-			Vector3 c = Vector3.Cross(f, t); float s = (float)Math.Sqrt((1f + d) * 2f); float inv = 1f / s;
-			return new Quaternion(c.x * inv, c.y * inv, c.z * inv, s * 0.5f);
+			if (d <= -1f + 1e-6f) { Vector3 axis = Vector3.CrossRaw(Vector3.right, f); if (axis.sqrMagnitude < 1e-6f) axis = Vector3.CrossRaw(Vector3.up, f); return AngleAxisRaw(180f, axis.normalized); }
+			return CW.Port.GM.U(new Godot.Quaternion(CW.Port.GM.V(f), CW.Port.GM.V(t)));   // Godot's shortest arc
 		}
 		public void SetFromToRotation(Vector3 fromDirection, Vector3 toDirection) { this = FromToRotation(fromDirection, toDirection); }
 		public static Quaternion LookRotation(Vector3 forward) => LookRotation(forward, Vector3.up);
 		public static Quaternion LookRotation(Vector3 forward, Vector3 upwards)
 		{
 			forward = forward.normalized; if (forward.sqrMagnitude < 1e-10f) return identity;
-			Vector3 right = Vector3.Cross(upwards, forward);
+			Vector3 right = Vector3.CrossRaw(upwards, forward);
 			if (right.sqrMagnitude < 1e-10f) return FromToRotation(Vector3.forward, forward);
-			right.Normalize(); Vector3 up = Vector3.Cross(forward, right);
+			right.Normalize(); Vector3 up = Vector3.CrossRaw(forward, right);
 			return FromBasis(right, up, forward);
 		}
 		public void SetLookRotation(Vector3 view) { this = LookRotation(view); }
 		public void SetLookRotation(Vector3 view, Vector3 up) { this = LookRotation(view, up); }
-		internal static Quaternion FromBasis(Vector3 r, Vector3 u, Vector3 f)
-		{
-			float m00 = r.x, m01 = u.x, m02 = f.x, m10 = r.y, m11 = u.y, m12 = f.y, m20 = r.z, m21 = u.z, m22 = f.z;
-			float trace = m00 + m11 + m22; Quaternion q;
-			if (trace > 0f) { float s = (float)Math.Sqrt(trace + 1f) * 2f; q = new Quaternion((m21 - m12) / s, (m02 - m20) / s, (m10 - m01) / s, 0.25f * s); }
-			else if (m00 > m11 && m00 > m22) { float s = (float)Math.Sqrt(1f + m00 - m11 - m22) * 2f; q = new Quaternion(0.25f * s, (m01 + m10) / s, (m02 + m20) / s, (m21 - m12) / s); }
-			else if (m11 > m22) { float s = (float)Math.Sqrt(1f + m11 - m00 - m22) * 2f; q = new Quaternion((m01 + m10) / s, 0.25f * s, (m12 + m21) / s, (m02 - m20) / s); }
-			else { float s = (float)Math.Sqrt(1f + m22 - m00 - m11) * 2f; q = new Quaternion((m02 + m20) / s, (m12 + m21) / s, 0.25f * s, (m10 - m01) / s); }
-			return Normalize(q);
-		}
+		internal static Quaternion FromBasis(Vector3 r, Vector3 u, Vector3 f) => CW.Port.GM.FromColumns(r, u, f);
 		public static Quaternion Slerp(Quaternion a, Quaternion b, float t) => SlerpUnclamped(a, b, Mathf.Clamp01(t));
+		/// Godot's slerp for unit quaternions (it rejects others); Unity's formula, which accepts any length (e.g. the
+		/// additive animation delta), otherwise
 		public static Quaternion SlerpUnclamped(Quaternion a, Quaternion b, float t)
 		{
+			var ga = CW.Port.GM.Q(a); var gb = CW.Port.GM.Q(b);
+			if (ga.IsNormalized() && gb.IsNormalized()) return CW.Port.GM.U(ga.Slerp(gb, t));
 			float dot = Dot(a, b); if (dot < 0f) { b = new Quaternion(-b.x, -b.y, -b.z, -b.w); dot = -dot; }
 			if (dot > 0.9995f) return LerpUnclamped(a, b, t);
 			float th = (float)Math.Acos(dot); float s = (float)Math.Sin(th);

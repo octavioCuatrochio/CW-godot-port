@@ -36,7 +36,7 @@ namespace UnityEngine
 		public bool useLightProbes { get; set; }
 		public Transform lightProbeAnchor { get; set; }
 		public int sortingOrder { get; set; }
-		/// world-space AABB (Unity semantics): the mesh's local bounds (Godot local = x-mirrored Unity local) through
+		/// world-space AABB (Unity semantics, Godot space): the mesh's Godot local bounds through
 		/// localToWorldMatrix; no mesh -> zero-size box at the position
 		public Bounds bounds
 		{
@@ -65,7 +65,7 @@ namespace UnityEngine
 					for (int i = 0; i < 8; i++)
 					{
 						var c = a.Position + new Godot.Vector3((i & 1) != 0 ? a.Size.X : 0, (i & 2) != 0 ? a.Size.Y : 0, (i & 4) != 0 ? a.Size.Z : 0);
-						var w = m.MultiplyPoint3x4(new Vector3(-c.X, c.Y, c.Z));
+						var w = m.MultiplyPoint3x4(new Vector3(c.X, c.Y, c.Z));   // Godot local/world (REWRITE 4.1b-2)
 						if (first) { bb = new Bounds(w, Vector3.zero); first = false; } else bb.Encapsulate(w);
 					}
 					return bb;
@@ -251,7 +251,7 @@ namespace UnityEngine
 		public bool hdr { get; set; }
 		public bool useOcclusionCulling { get; set; } = true;
 		public Matrix4x4 projectionMatrix { get => _customProjection.HasValue ? _customProjection.Value : Matrix4x4.Perspective(fieldOfView, aspect, nearClipPlane, farClipPlane); set => _customProjection = value; }
-		public Matrix4x4 worldToCameraMatrix { get { if (_customWorldToCamera.HasValue) return _customWorldToCamera.Value; var m = Matrix4x4.Scale(new Vector3(1, 1, -1)) * transform.worldToLocalMatrix; return m; } set => _customWorldToCamera = value; }
+		public Matrix4x4 worldToCameraMatrix { get { if (_customWorldToCamera.HasValue) return _customWorldToCamera.Value; var m = Matrix4x4.Scale(new Vector3(-1, 1, -1)) * transform.worldToLocalMatrix; return m; } set => _customWorldToCamera = value; }   // REWRITE 4.1b-2: Godot world -> Unity's camera space (camera local x is mirrored: Unity right = -x)
 		Matrix4x4? _customProjection;
 		Matrix4x4? _customWorldToCamera;
 		public Matrix4x4 cameraToWorldMatrix => worldToCameraMatrix.inverse;
@@ -351,7 +351,12 @@ namespace UnityEngine
 		public Material materialTemplate { get => m_MaterialTemplate; set { if (m_MaterialTemplate == value) return; m_MaterialTemplate = value; MaterialTemplateChanged?.Invoke(); } }
 		internal event Action MaterialTemplateChanged;
 		public static Terrain activeTerrain => Object.FindObjectOfType<Terrain>();
-		public float SampleHeight(Vector3 worldPosition) => terrainData?.GetInterpolatedHeight((worldPosition.x - transform.position.x) / Math.Max(1e-6f, terrainData.size.x), (worldPosition.z - transform.position.z) / Math.Max(1e-6f, terrainData.size.z)) ?? 0f;
+		/// the heightmap grid is Unity data (along Unity +x = Godot -x): positions go back to Unity space for the lookup
+		public float SampleHeight(Vector3 worldPosition)
+		{
+			var w = CW.Port.UnitySpace.Point(worldPosition); var o = CW.Port.UnitySpace.Point(transform.position);
+			return terrainData?.GetInterpolatedHeight((w.x - o.x) / Math.Max(1e-6f, terrainData.size.x), (w.z - o.z) / Math.Max(1e-6f, terrainData.size.z)) ?? 0f;
+		}
 		public void Flush() { }
 	}
 	public class TerrainCollider : Collider { public TerrainData terrainData { get; set; } }
@@ -376,17 +381,19 @@ namespace UnityEngine
 		public SplatPrototype[] splatPrototypes { get; set; } = Array.Empty<SplatPrototype>();
 		internal Texture2D[] m_Alphamaps = Array.Empty<Texture2D>();   // m_SplatDatabase.m_AlphaTextures (control maps)
 		public int alphamapLayers => splatPrototypes.Length;
-		/// Unity's heightmap normal (Heightmap::CalculateNormalSobel): 3x3 Sobel on the world heights, gradients divided by the
-		/// grid spacing, normal = normalize(-dX, 8, -dZ); samples clamped at the borders. The terrain mesh normals.
+		/// Unity's heightmap normal (CWClient.exe FUN_00575930, _reference/unity_player_decomp/terrain_details_helpers.c): 3x3
+		/// Sobel (weights -1/2, DAT_00b77870 / DAT_00b6c730) on heights raw/32766 * scale.y (_DAT_00b80408), gradients divided
+		/// by the grid spacing, normal = normalize(-dX, 5, -dZ) (DAT_00b70bd0 = 5.0, read from the executable); samples clamped
+		/// at the borders. The terrain mesh normals.
 		internal Vector3 CalculateNormalSobel(int x, int z)
 		{
 			float H(int i, int j) => GetHeight(i, j);
 			float dX = -H(x - 1, z - 1) - 2f * H(x - 1, z) - H(x - 1, z + 1) + H(x + 1, z - 1) + 2f * H(x + 1, z) + H(x + 1, z + 1);
 			float dZ = -H(x - 1, z - 1) - 2f * H(x, z - 1) - H(x + 1, z - 1) + H(x - 1, z + 1) + 2f * H(x, z + 1) + H(x + 1, z + 1);
 			dX /= heightmapScale.x; dZ /= heightmapScale.z;
-			return new Vector3(-dX, 8f, -dZ).normalized;
+			return new Vector3(-dX, 5f, -dZ).normalized;
 		}
-		public Vector3 GetInterpolatedNormal(float x, float y) { float e = 1f / Math.Max(heightmapWidth - 1, 1); float hl = GetInterpolatedHeight(x - e, y), hr = GetInterpolatedHeight(x + e, y), hd = GetInterpolatedHeight(x, y - e), hu = GetInterpolatedHeight(x, y + e); return new Vector3(hl - hr, 2f * e * size.x, hd - hu).normalized; }
+		public Vector3 GetInterpolatedNormal(float x, float y) { float e = 1f / Math.Max(heightmapWidth - 1, 1); float hl = GetInterpolatedHeight(x - e, y), hr = GetInterpolatedHeight(x + e, y), hd = GetInterpolatedHeight(x, y - e), hu = GetInterpolatedHeight(x, y + e); return CW.Port.UnitySpace.Point(new Vector3(hl - hr, 2f * e * size.x, hd - hu).normalized); }   // grid normal: Unity space -> Godot space
 		public float wavingGrassStrength { get; set; }
 		public float wavingGrassAmount { get; set; }
 		public float wavingGrassSpeed { get; set; }

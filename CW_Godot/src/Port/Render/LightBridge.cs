@@ -1,0 +1,115 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using G = Godot;
+
+namespace UnityEngine
+{
+	/// Unity realtime lights -> shader globals for the Deferred Lighting emulation (the original renders with
+	/// ProjectSettings m_RenderingPath 2; every in-game camera uses "player settings").
+	/// Per frame, every enabled Light becomes one row of `cw_lights` (RGBA32F, 4 texels per light):
+	///   texel 0: Unity world-space position xyz, w = type (0 spot, 1 directional, 2 point; Unity LightType values)
+	///   texel 1: Unity _LightColor.rgb = color * intensity (gamma values, as Unity passes them), w = 1 / range^2 (Unity _LightPos.w)
+	///   texel 2: Unity world-space transform.forward (direction the light points to), w = spotAngle (degrees)
+	/// Unity space: the transpiled Unity programs run in Unity space (the bridge's x-mirror is undone at the shader boundary).
+	///   texel 3: x = culling mask (as float bits of the Unity layer mask), y = Unity m_Lightmapping (0 realtime, 1 auto, 2 baked),
+	///            z = 1 for the directional light whose realtime shadows ShadowBridge renders
+	/// `cw_light_count` = number of rows used. `cw_atten` / `cw_spot_cookie` = Unity 4.1.5's own generated
+	/// _LightTextureB0 / _LightTexture0, captured from the original client (data/unity/builtin_textures/README.md).
+	internal static class LightBridge
+	{
+		internal const int MaxLights = 64;
+		static G.Image s_Image;
+		static G.ImageTexture s_Tex;
+		static bool s_Init;
+
+		// custom cookies: the data has 9 distinct cookies on 34 spot lights. They are packed into one 4x4 atlas (128 px
+		// cells) so a single sampler serves every light; the light table's extra texel 4 holds the atlas rect.
+		const int CookieCell = 128, CookieGrid = 4;
+		static G.Image s_CookieAtlas; static G.ImageTexture s_CookieAtlasTex;
+		static readonly Dictionary<Texture, Vector4> s_CookieRect = new();
+		static readonly HashSet<Texture> s_CookieSeen = new();
+		static Vector4 CookieSlot(Texture t)
+		{
+			if (t == null) return new Vector4(0, 0, 64f / (CookieCell * CookieGrid), 64f / (CookieCell * CookieGrid));
+			if (s_CookieRect.TryGetValue(t, out var r)) return r;
+			int i = s_CookieRect.Count + 1;   // 0 = the built-in default cookie
+			if (i >= CookieGrid * CookieGrid) return new Vector4(0, 0, 64f / (CookieCell * CookieGrid), 64f / (CookieCell * CookieGrid));
+			var gt = t.GodotTexture;
+			var img = gt?.GetImage();
+			if (img == null) { s_CookieRect[t] = Vector4.zero; return Vector4.zero; }
+			if (img.IsCompressed()) img.Decompress();
+			img.Resize(CookieCell, CookieCell, G.Image.Interpolation.Bilinear);
+			img.Convert(G.Image.Format.Rgba8);
+			int cx = (i % CookieGrid) * CookieCell, cy = (i / CookieGrid) * CookieCell;
+			s_CookieAtlas.BlitRect(img, new G.Rect2I(0, 0, CookieCell, CookieCell), new G.Vector2I(cx, cy));
+			s_CookieAtlasTex.Update(s_CookieAtlas);
+			s_CookieRect[t] = r = new Vector4((float)cx / (CookieCell * CookieGrid), (float)cy / (CookieCell * CookieGrid),
+				(float)(cx + CookieCell) / (CookieCell * CookieGrid), (float)(cy + CookieCell) / (CookieCell * CookieGrid));
+			return r;
+		}
+
+		static void Init()
+		{
+			s_Init = true;
+			s_Image = G.Image.CreateEmpty(8, MaxLights, false, G.Image.Format.Rgbaf);
+			s_Tex = G.ImageTexture.CreateFromImage(s_Image);
+			CW.Port.RenderCache.Global("cw_lights", s_Tex);
+			// 1024x1 GL_ALPHA16 (uint16 LE) -> R16 image; 64x64 GL_ALPHA (uint8) -> L8 image
+			var at = G.FileAccess.GetFileAsBytes("res://data/unity/builtin_textures/LightTextureB0_atten_1024x1_alpha16.bin");
+			var ai = G.Image.CreateFromData(1024, 1, false, G.Image.Format.Rh, ToHalf(at));
+			CW.Port.RenderCache.Global("cw_atten", G.ImageTexture.CreateFromImage(ai));
+			var ck = G.FileAccess.GetFileAsBytes("res://data/unity/builtin_textures/LightTexture0_spotcookie_64x64_alpha8.bin");
+			var ci = G.Image.CreateFromData(64, 64, false, G.Image.Format.L8, ck);
+			s_CookieAtlas = G.Image.CreateEmpty(CookieCell * CookieGrid, CookieCell * CookieGrid, false, G.Image.Format.Rgba8);
+			s_CookieAtlas.Fill(new G.Color(1, 1, 1, 1));
+			ci.Convert(G.Image.Format.Rgba8);
+			s_CookieAtlas.BlitRect(ci, new G.Rect2I(0, 0, 64, 64), new G.Vector2I(0, 0));
+			s_CookieAtlasTex = G.ImageTexture.CreateFromImage(s_CookieAtlas);
+			CW.Port.RenderCache.Global("cw_spot_cookie", s_CookieAtlasTex);
+		}
+
+		/// uint16 normalized -> half floats (Godot has no 16-bit UNORM single-channel image format)
+		static byte[] ToHalf(byte[] u16)
+		{
+			var o = new byte[u16.Length];
+			for (int i = 0; i < u16.Length / 2; i++)
+			{
+				float v = (u16[2 * i] | (u16[2 * i + 1] << 8)) / 65535f;
+				ushort h = BitConverter.HalfToUInt16Bits((Half)v);
+				o[2 * i] = (byte)(h & 0xff); o[2 * i + 1] = (byte)(h >> 8);
+			}
+			return o;
+		}
+
+		static byte[] s_Last;
+		internal static void Sync()
+		{
+			if (!s_Init) Init();
+			ShadowBridge.Light = ShadowBridge.PickLight();
+			ShadowBridge.UpdateSpotList();
+			var lights = CW.Port.RenderCache.Lights.Where(l => l.isActiveAndEnabled && l.intensity > 0f).Take(MaxLights).ToList();
+			for (int i = 0; i < lights.Count; i++)
+			{
+				var l = lights[i]; var t = l.transform;
+				var p = CW.Port.UnitySpace.Point(t.position); var d = CW.Port.UnitySpace.Point(t.forward.normalized);   // texture read by Unity-space shaders
+				float invR2 = 1f / Mathf.Max(l.range * l.range, 1e-6f);
+				s_Image.SetPixel(0, i, new G.Color(p.x, p.y, p.z, (float)(int)l.type));
+				s_Image.SetPixel(1, i, new G.Color(l.color.r * l.intensity, l.color.g * l.intensity, l.color.b * l.intensity, invR2));
+				s_Image.SetPixel(2, i, new G.Color(d.x, d.y, d.z, l.spotAngle));
+				var cr = l.type == LightType.Spot ? CookieSlot(l.cookie) : Vector4.zero;
+				s_Image.SetPixel(4, i, new G.Color(cr.x, cr.y, cr.z, cr.w));
+				s_Image.SetPixel(5, i, new G.Color(l.shadowBias, l.shadowStrength, l.range, 0f));
+				int spot = ShadowBridge.SpotSlot(l);
+				float shadowSlot = spot >= 0 ? spot + 1 : ShadowBridge.IsPointShadow(l) ? 5 : 0;
+				s_Image.SetPixel(3, i, new G.Color(BitConverter.Int32BitsToSingle(l.cullingMask), l.m_Lightmapping, l == ShadowBridge.Light ? 1f : 0f, shadowSlot));
+			}
+			// the light table goes to the GPU only when a row changed (REWRITE 2.4)
+			var data = s_Image.GetData();
+			if (s_Last == null || !System.MemoryExtensions.SequenceEqual<byte>(data, s_Last)) { s_Tex.Update(s_Image); s_Last = data; }
+			CW.Port.RenderCache.Global("cw_light_count", lights.Count);
+			// ForwardAdd pixel lights (Unity: QualitySettings.pixelLightCount per-pixel lights including the base one)
+			CW.Port.RenderCache.Global("cw_pixel_light_count", Mathf.Max(0, QualitySettings.pixelLightCount));
+		}
+	}
+}

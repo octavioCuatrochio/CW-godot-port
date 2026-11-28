@@ -1,0 +1,181 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using G = Godot;
+
+namespace CW.Port
+{
+	/// REWRITE 3.5b: Unity 4 legacy Animation blending in Godot types, written to the Transform nodes. Godot's AnimationMixer
+	/// blends differently (slerped deltas from each track's initial value, no per-layer leftover weight), so the blend rule is
+	/// Unity's, computed with Godot math; clips are sampled from their Godot Animation tracks (3.5a). Unity's own formulas are
+	/// kept where Godot's differ: Vector4.normalized (zero below 1e-5), Quaternion.Inverse (conjugate / |q|², any length), and
+	/// Slerp on non-unit input (UnityEngine.Quaternion.SlerpUnclamped). `--cw-selftest` "animation blend" compares every live
+	/// Animation against the frozen pre-3.5b implementation (AnimationRef).
+	internal static class AnimationBlend
+	{
+		internal struct Pose { public G.Vector3 pos, scl; public G.Quaternion rot; public bool hasPos, hasRot, hasScl; }
+		sealed class Acc { public G.Vector3 pos, scl; public G.Vector4 rot; public float wp, wr, ws; public G.Quaternion firstRot; public bool hasRot; }
+
+		static G.Vector4 Normalized4(G.Vector4 v) { float m = (float)Math.Sqrt(v.Dot(v)); return m > Vector4.kEpsilon ? v / m : G.Vector4.Zero; }
+		static G.Quaternion Q(G.Vector4 v) => new(v.X, v.Y, v.Z, v.W);
+		static G.Vector4 V4(Vector4 v) => new(v.x, v.y, v.z, v.w);
+		static G.Vector3 V3(G.Vector4 v) => new(v.X, v.Y, v.Z);
+		static G.Quaternion UnityInverse(G.Quaternion q) { float n = q.Dot(q); if (n <= 0) return G.Quaternion.Identity; float inv = 1f / n; return new G.Quaternion(-q.X * inv, -q.Y * inv, -q.Z * inv, q.W * inv); }
+		static G.Quaternion Slerp(G.Quaternion a, G.Quaternion b, float t)
+		{
+			t = Mathf.Clamp01(t);
+			if (a.IsNormalized() && b.IsNormalized()) return a.Slerp(b, t);
+			return GM.Q(Quaternion.SlerpUnclamped(GM.U(a), GM.U(b), t));
+		}
+
+		/// the pose the Animation's active states give, from the current local poses (`cur`); only the channels a clip drives
+		internal static Dictionary<Transform, Pose> Evaluate(Animation an, Func<Transform, Pose> cur)
+		{
+			var res = new Dictionary<Transform, Pose>();
+			var active = an.m_States.Where(s => s.m_Enabled && s.m_Weight > 0f && s.m_Clip != null).ToList();
+			if (active.Count == 0) return res;
+			Pose Now(Transform t) => res.TryGetValue(t, out var p) ? p : cur(t);
+			var acc = new Dictionary<(Transform, int), Acc>();
+			var consumed = new Dictionary<(Transform, int), float>();
+			// layers from highest to lowest; each gets the weight the higher layers left; additive states go on top afterwards
+			foreach (var layerGroup in active.Where(s => s.blendMode != AnimationBlendMode.Additive).GroupBy(s => s.layer).OrderByDescending(g => g.Key))
+			{
+				var layerAdds = new Dictionary<(Transform, int), (float wsum, List<(AnimationState s, G.Vector4 v)> vals)>();
+				foreach (var s in layerGroup)
+				{
+					float t = an.StateTime(s);
+					foreach (var tc in s.m_Clip.m_Curves)
+					{
+						var tr = an.Resolve(tc.path); if (tr == null || !an.Mixes(s, tr)) continue;
+						var v = V4(s.m_Clip.Sample(tc, t));
+						if (tc.kind == 1) v = Normalized4(v);
+						var key = (tr, tc.kind);
+						if (!layerAdds.TryGetValue(key, out var e)) e = (0f, new());
+						e.vals.Add((s, v)); e.wsum += s.m_Weight; layerAdds[key] = e;
+					}
+				}
+				foreach (var kv in layerAdds)
+				{
+					float left = 1f - (consumed.TryGetValue(kv.Key, out var c) ? c : 0f); if (left <= 0f) continue;
+					float norm = kv.Value.wsum > 1f ? 1f / kv.Value.wsum : 1f;
+					if (!acc.TryGetValue(kv.Key, out var a)) acc[kv.Key] = a = new Acc();
+					float used = 0f;
+					foreach (var (s, v) in kv.Value.vals)
+					{
+						float w = s.m_Weight * norm * left; used += w;
+						if (kv.Key.Item2 == 0) { a.pos += V3(v) * w; a.wp += w; }
+						else if (kv.Key.Item2 == 2) { a.scl += V3(v) * w; a.ws += w; }
+						else
+						{
+							var q = Q(v); var vv = v;
+							if (!a.hasRot) { a.firstRot = q; a.hasRot = true; } else if (a.firstRot.Dot(q) < 0f) vv = -v;
+							a.rot += vv * w; a.wr += w;
+						}
+					}
+					consumed[kv.Key] = (consumed.TryGetValue(kv.Key, out var c2) ? c2 : 0f) + used;
+				}
+			}
+			foreach (var kv in acc)
+			{
+				var tr = kv.Key.Item1; var a = kv.Value; var p = Now(tr);
+				switch (kv.Key.Item2)
+				{
+					case 0: p.pos = a.wp >= 1f - 1e-5f ? a.pos : a.pos + p.pos * (1f - a.wp); p.hasPos = true; break;
+					case 2: p.scl = a.ws >= 1f - 1e-5f ? a.scl : a.scl + p.scl * (1f - a.ws); p.hasScl = true; break;
+					case 1:
+					{
+						var r = a.rot;
+						if (a.wr < 1f - 1e-5f) { var cv = new G.Vector4(p.rot.X, p.rot.Y, p.rot.Z, p.rot.W); if (cv.Dot(r) < 0) cv = -cv; r += cv * (1f - a.wr); }
+						p.rot = Transform.UnitRotation(Q(Normalized4(r))); p.hasRot = true; break;
+					}
+				}
+				res[tr] = p;
+			}
+			// additive: value(t) - value(0) of the state, on top of the blended result
+			foreach (var s in active.Where(x => x.blendMode == AnimationBlendMode.Additive))
+			{
+				float t = an.StateTime(s);
+				foreach (var tc in s.m_Clip.m_Curves)
+				{
+					var tr = an.Resolve(tc.path); if (tr == null || !an.Mixes(s, tr)) continue;
+					var v0 = V4(s.m_Clip.Sample(tc, 0f)); var v = V4(s.m_Clip.Sample(tc, t));
+					var p = Now(tr);
+					if (tc.kind == 0) { p.pos += (V3(v) - V3(v0)) * s.m_Weight; p.hasPos = true; }
+					else if (tc.kind == 2) { p.scl += (V3(v) - V3(v0)) * s.m_Weight; p.hasScl = true; }
+					else
+					{
+						var d = Q(v) * UnityInverse(Q(v0));
+						if (d.W < 0f) d = -d;   // Dot(d, identity) = d.w
+						p.rot = Transform.UnitRotation(p.rot * Slerp(G.Quaternion.Identity, d, s.m_Weight)); p.hasRot = true;
+					}
+					res[tr] = p;
+				}
+			}
+			return res;
+		}
+
+		// ---- `--cw-selftest` "animation blend": every Apply of the next frames also runs the frozen reference on the same input
+		static int s_CompareFrames, s_LastFrame = -1, s_Calls, s_Channels;
+		static float s_MaxPos, s_MaxRot, s_MaxScl; static string s_Worst = "";
+		internal static void BeginCompare(int frames) { s_CompareFrames = frames; s_LastFrame = Time.frameCount; }
+		static void Compare(Animation an, Dictionary<Transform, Pose> res)
+		{
+			var refRes = AnimationRef.Evaluate(an, t => { var c = Current(t); return (Transform.FromGodot(c.pos), Transform.FromGodot(c.rot), Transform.FromGodot(c.scl)); });
+			s_Calls++;
+			foreach (var (t, p) in res)
+			{
+				if (!refRes.TryGetValue(t, out var r)) { s_MaxPos = float.PositiveInfinity; s_Worst = "missing in reference: " + t.name; continue; }
+				void Max(ref float m, float d, string what) { if (d > m) { m = d; s_Worst = $"{an.gameObject.name}/{t.name} {what}"; } }
+				if (p.hasPos) { s_Channels++; Max(ref s_MaxPos, (p.pos - Transform.ToGodot(r.pos)).Length(), "pos"); }
+				if (p.hasScl) { s_Channels++; Max(ref s_MaxScl, (p.scl - Transform.ToGodot(r.scl)).Length(), "scale"); }
+				if (p.hasRot) { s_Channels++; var q = Transform.ToGodot(r.rot); Max(ref s_MaxRot, Math.Min((p.rot - q).Length(), (p.rot + q).Length()), "rot"); }
+			}
+			if (refRes.Count != res.Count) { s_MaxPos = float.PositiveInfinity; s_Worst = $"{an.gameObject.name}: {res.Count} vs {refRes.Count} transforms"; }
+			if (Time.frameCount != s_LastFrame) { s_LastFrame = Time.frameCount; if (--s_CompareFrames == 0) Report(); }
+		}
+		static void Report()
+		{
+			bool ok = s_Calls > 0 && s_MaxPos <= 1e-5f && s_MaxRot <= 1e-5f && s_MaxScl <= 1e-5f;
+			G.GD.Print($"[selftest] {(ok ? "PASS" : "FAIL")} animation blend: {s_Calls} Animation updates, {s_Channels} channels vs the frozen Unity-API blend; max |d| pos {s_MaxPos:G3} rot {s_MaxRot:G3} scale {s_MaxScl:G3} (worst {s_Worst})");
+		}
+
+		internal static Pose Current(Transform t) => new() { pos = t.g_LocalPosition, rot = t.g_LocalRotation, scl = t.g_LocalScale };
+
+		/// blend and write the result to the Transforms (their nodes follow at once, 3.6b)
+		internal static void Apply(Animation an)
+		{
+			var res = Evaluate(an, Current);
+			if (s_CompareFrames > 0) Compare(an, res);
+			foreach (var (t, p) in res)
+				t.SetGodotLocal(p.hasPos ? p.pos : null, p.hasRot ? p.rot : null, p.hasScl ? p.scl : null);
+		}
+	}
+
+	/// REWRITE 3.5b: an Animation component's clock as a Godot node under its GameObject's node. It runs where Unity 4 ran
+	/// the Animation update (after Update, invokes and coroutines, before particles and LateUpdate: priority 550 between
+	/// FramePhase "Mid" 500 and "Particles" 600) with Unity's Time.deltaTime, so state times, fades, wrap and events keep
+	/// Unity's timing.
+	internal sealed partial class AnimationHost : G.Node
+	{
+		internal const int Priority = 550;
+		Animation m_Anim;
+		internal static void Attach(Animation an)
+		{
+			if (an.m_Host != null) return;
+			var node = an.gameObject.transform.m_Node;
+			if (node == null || !G.GodotObject.IsInstanceValid(node)) return;
+			var h = new AnimationHost { m_Anim = an, Name = "Animation", ProcessPriority = Priority };
+			h.SetMeta("cw_host", true);
+			an.m_Host = h;
+			node.AddChild(h);
+		}
+		internal static void Detach(Animation an) { if (an.m_Host != null && G.GodotObject.IsInstanceValid(an.m_Host)) an.m_Host.QueueFree(); an.m_Host = null; }
+		public override void _Process(double delta)
+		{
+			if (!UnityRuntime.FrameRunning || m_Anim == null) return;
+			try { m_Anim.HostTick(Time.deltaTime); }
+			catch (Exception ex) { Debug.LogException(ex); }
+		}
+	}
+}

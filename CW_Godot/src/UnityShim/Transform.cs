@@ -7,56 +7,120 @@ namespace UnityEngine
 {
 	public enum Space { World = 0, Self = 1 }
 
-	/// Unity Transform in UNITY space. Source of truth for game logic; pushed to the bound Godot node
-	/// (Node3D, or a Skeleton3D bone) with the x-mirror conversion  p' = (-x,y,z), q' = (x,-y,-z,w).
+	/// Unity Transform in GODOT space (REWRITE 4.1b/3.6): local position/rotation/scale are Godot values, the hierarchy's
+	/// world transforms are Godot Transform3D products, and the bound Godot node (Node3D, or a Skeleton3D bone) gets them
+	/// as they are. The game code runs in Godot space too (4.1b-2), so the API returns the same numbers.
 	public class Transform : Component, IEnumerable
 	{
-		internal Vector3 m_LocalPosition = Vector3.zero;
-		internal Quaternion m_LocalRotation = Quaternion.identity;
-		internal Vector3 m_LocalScale = Vector3.one;
+		internal Godot.Vector3 g_LocalPosition = Godot.Vector3.Zero;
+		internal Godot.Quaternion g_LocalRotation = Godot.Quaternion.Identity;
+		internal Godot.Vector3 g_LocalScale = Godot.Vector3.One;
+		/// Unity-space views of the local TRS (game-facing conversions)
+		internal Vector3 m_LocalPosition { get => FromGodot(g_LocalPosition); set { g_LocalPosition = ToGodot(value); Changed(); } }
+		internal Quaternion m_LocalRotation { get => FromGodot(g_LocalRotation); set { g_LocalRotation = ToGodot(value); Changed(); } }
+		internal Vector3 m_LocalScale { get => new Vector3(g_LocalScale.X, g_LocalScale.Y, g_LocalScale.Z); set { g_LocalScale = new Godot.Vector3(value.x, value.y, value.z); Changed(); } }
 		internal Transform m_Parent;
 		internal readonly List<Transform> m_Children = new();
-		// Godot binding
-		internal Godot.Node3D m_Node;
+		// Godot binding (REWRITE 3.6a/b): every Transform owns a Node3D from creation (a placeholder until a glb node is bound);
+		// the node tree is the Unity hierarchy and every pose change is written to the node at once (the fields are its read cache)
+		internal Godot.Node3D m_Node = new Godot.Node3D { RotationEditMode = Godot.Node3D.RotationEditModeEnum.Quaternion };
+		/// node -> Transform (REWRITE 3.6d: messages walk the node tree)
+		internal static readonly Dictionary<Godot.Node, Transform> s_ByNode = new();
+		internal static Transform OfNode(Godot.Node n) => n != null && s_ByNode.TryGetValue(n, out var t) ? t : null;
+		internal void RegisterNode() => s_ByNode[m_Node] = this;
+		internal void UnregisterNode() { if (m_Node != null && OfNode(m_Node) == this) s_ByNode.Remove(m_Node); }
+		internal bool m_NodePlaceholder = true;
 		internal Godot.Skeleton3D m_Skeleton; internal int m_Bone = -1;
-		internal bool m_DirtyGodot = true;
+		bool m_BoneDirty;   // bone Transforms: pose not yet copied to the Skeleton3D (FlushBonePoses)
 		static int s_Version;  // bumps on any change, invalidates world caches
-		int m_CacheVersion = -1; Matrix4x4 m_CacheL2W; Quaternion m_CacheRot;
+		int m_CacheVersion = -1; Godot.Transform3D m_CacheWorld; Godot.Quaternion m_CacheRot;
 
-		void Changed() { s_Version++; MarkGodotDirty(); }
-		void MarkGodotDirty() { if (!m_DirtyGodot) { m_DirtyGodot = true; UnityRuntime.MarkTransformDirty(this); } else UnityRuntime.MarkTransformDirty(this); }
+		void Changed() { s_Version++; WriteNode(); MarkBoneDirty(); }
+		static readonly System.Collections.Generic.HashSet<string> s_BadRot = new();
+		/// the pose goes to the node immediately (Godot draws/attaches from it; no end-of-frame sync)
+		void WriteNode()
+		{
+			if (m_Node == null || !Godot.GodotObject.IsInstanceValid(m_Node)) return;
+			m_Node.Position = g_LocalPosition;
+			var gq = g_LocalRotation; float l2 = gq.LengthSquared();
+			if (!(l2 > 1e-12f) || float.IsInfinity(l2))
+			{
+				// zero/NaN quaternion (e.g. default(Quaternion) set by game code): keep the node unrotated and say once which object it is
+				if (s_BadRot.Add(name)) Debug.LogWarning($"[transform] non-finite/zero rotation {m_LocalRotation} on '{name}' (drawn unrotated)");
+				gq = Godot.Quaternion.Identity;
+			}
+			m_Node.Quaternion = gq.Normalized();
+			m_Node.Scale = g_LocalScale;
+		}
+		/// engine-side writers that move the node itself (physics write-back, animation players) refresh the cache from it
+		/// a bone Transform's pose goes to its Skeleton3D bone at the end of the frame (the skeleton draws from its own bone array)
+		internal void MarkBoneDirty() { if (m_Skeleton == null || m_BoneDirty) return; m_BoneDirty = true; UnityRuntime.MarkBoneDirty(this); }
 
-		public Vector3 localPosition { get => m_LocalPosition; set { m_LocalPosition = value; Changed(); } }
-		public Quaternion localRotation { get => m_LocalRotation; set { m_LocalRotation = value; Changed(); } }
-		public Vector3 localScale { get => m_LocalScale; set { m_LocalScale = value; Changed(); } }
+		public Vector3 localPosition { get => m_LocalPosition; set { g_LocalPosition = ToGodot(value); Changed(); } }
+		public Quaternion localRotation { get => m_LocalRotation; set { g_LocalRotation = Unit(ToGodot(value)); Changed(); } }
+		public Vector3 localScale { get => m_LocalScale; set { g_LocalScale = new Godot.Vector3(value.x, value.y, value.z); Changed(); } }
 		public Vector3 localEulerAngles { get => m_LocalRotation.eulerAngles; set { m_LocalRotation = Quaternion.Euler(value); Changed(); } }
 
 		void UpdateCache()
 		{
 			if (m_CacheVersion == s_Version) return;
-			Matrix4x4 local = Matrix4x4.TRS(m_LocalPosition, m_LocalRotation, m_LocalScale);
-			if (m_Parent != null) { m_Parent.UpdateCache(); m_CacheL2W = m_Parent.m_CacheL2W * local; m_CacheRot = m_Parent.m_CacheRot * m_LocalRotation; }
-			else { m_CacheL2W = local; m_CacheRot = m_LocalRotation; }
+			var local = new Godot.Transform3D(new Godot.Basis(g_LocalRotation.Normalized()) * Godot.Basis.FromScale(g_LocalScale), g_LocalPosition);   // T * R * S
+			if (m_Parent != null) { m_Parent.UpdateCache(); m_CacheWorld = m_Parent.m_CacheWorld * local; m_CacheRot = Unit(m_Parent.m_CacheRot * g_LocalRotation); }
+			else { m_CacheWorld = local; m_CacheRot = Unit(g_LocalRotation); }
 			m_CacheVersion = s_Version;
 		}
-		public Matrix4x4 localToWorldMatrix { get { UpdateCache(); return m_CacheL2W; } }
-		public Matrix4x4 worldToLocalMatrix => localToWorldMatrix.inverse;
+		/// world transform in Godot space (engine side: bridges, nodes)
+		internal Godot.Transform3D GodotWorld { get { UpdateCache(); return m_CacheWorld; } }
+		internal Godot.Vector3 GodotPosition { get { UpdateCache(); return m_CacheWorld.Origin; } }
+		internal Godot.Quaternion GodotRotation { get { UpdateCache(); return m_CacheRot; } }
+		/// world position / rotation set in Godot space (engine side: physics write-back)
+		internal void SetGodotPosition(Godot.Vector3 g) { if (m_Parent != null) { m_Parent.UpdateCache(); g = m_Parent.m_CacheWorld.AffineInverse() * g; } g_LocalPosition = g; Changed(); }
+		internal void SetGodotRotation(Godot.Quaternion g) { g = Unit(g); if (m_Parent != null) { m_Parent.UpdateCache(); g = m_Parent.m_CacheRot.Inverse() * g; } g_LocalRotation = Unit(g); Changed(); }
+		/// the matrix of a Godot-space transform (the game runs in Godot space, REWRITE 4.1b-2: no mirror conjugation)
+		static Matrix4x4 UnityMatrix(in Godot.Transform3D t)
+		{
+			var b = t.Basis; var o = t.Origin;
+			return new Matrix4x4
+			{
+				m00 = b.X.X, m10 = b.X.Y, m20 = b.X.Z, m30 = 0f,
+				m01 = b.Y.X, m11 = b.Y.Y, m21 = b.Y.Z, m31 = 0f,
+				m02 = b.Z.X, m12 = b.Z.Y, m22 = b.Z.Z, m32 = 0f,
+				m03 = o.X, m13 = o.Y, m23 = o.Z, m33 = 1f,
+			};
+		}
+		public Matrix4x4 localToWorldMatrix { get { UpdateCache(); return UnityMatrix(m_CacheWorld); } }
+		public Matrix4x4 worldToLocalMatrix { get { UpdateCache(); return UnityMatrix(m_CacheWorld.AffineInverse()); } }
 		public Vector3 position
 		{
-			get { UpdateCache(); return new Vector3(m_CacheL2W.m03, m_CacheL2W.m13, m_CacheL2W.m23); }
-			set { m_LocalPosition = m_Parent == null ? value : m_Parent.InverseTransformPoint(value); Changed(); }
+			get { UpdateCache(); return FromGodot(m_CacheWorld.Origin); }
+			set { var g = ToGodot(value); if (m_Parent != null) { m_Parent.UpdateCache(); g = m_Parent.m_CacheWorld.AffineInverse() * g; } g_LocalPosition = g; Changed(); }
+		}
+		/// Unity's Transform keeps rotations unit length (it normalizes what it is given); Godot's quaternion ops throw on
+		/// non-unit input, so products and assigned values are normalized here (zero or non-finite -> identity)
+		static Godot.Quaternion Unit(Godot.Quaternion q) { float l = q.LengthSquared(); return float.IsFinite(l) && l > 1e-12f ? (Math.Abs(l - 1f) <= 1e-6f ? q : q.Normalized())   /* Godot C# IsNormalized: |len²-1| <= Mathf.Epsilon (1e-6) */ : Godot.Quaternion.Identity; }
+		/// the Transform's rotation normalisation (Unity keeps rotations unit length), for writers outside this class
+		internal static Godot.Quaternion UnitRotation(Godot.Quaternion q) => Unit(q);
+		internal static Quaternion UnitRotationU(Quaternion q) => FromGodot(Unit(ToGodot(q)));
+		/// engine-side local pose write in Godot types (animation blend): the given channels, one change
+		internal void SetGodotLocal(Godot.Vector3? pos, Godot.Quaternion? rot, Godot.Vector3? scl)
+		{
+			if (pos is { } p) g_LocalPosition = p;
+			if (rot is { } r) g_LocalRotation = Unit(r);
+			if (scl is { } s) g_LocalScale = s;
+			Changed();
 		}
 		public Quaternion rotation
 		{
-			get { UpdateCache(); return m_CacheRot; }
-			set { m_LocalRotation = m_Parent == null ? value : Quaternion.Inverse(m_Parent.rotation) * value; Changed(); }
+			get { UpdateCache(); return FromGodot(m_CacheRot); }
+			set { var g = Unit(ToGodot(value)); if (m_Parent != null) { m_Parent.UpdateCache(); g = m_Parent.m_CacheRot.Inverse() * g; } g_LocalRotation = Unit(g); Changed(); }
 		}
 		public Vector3 eulerAngles { get => rotation.eulerAngles; set => rotation = Quaternion.Euler(value); }
 		public Vector3 lossyScale
 		{
-			get { UpdateCache(); Vector3 s = m_LocalScale; for (var p = m_Parent; p != null; p = p.m_Parent) s = Vector3.Scale(s, p.m_LocalScale); return s; }
+			get { var s = g_LocalScale; for (var p = m_Parent; p != null; p = p.m_Parent) s *= p.g_LocalScale; return new Vector3(s.X, s.Y, s.Z); }
 		}
-		public Vector3 right { get => rotation * Vector3.right; set => rotation = Quaternion.FromToRotation(Vector3.right, value); }
+		/// Unity's right (+x in Unity) is -x in Godot space (REWRITE 4.1b-2)
+		public Vector3 right { get => rotation * new Vector3(-1f, 0f, 0f); set => rotation = Quaternion.FromToRotation(new Vector3(-1f, 0f, 0f), value); }
 		public Vector3 up { get => rotation * Vector3.up; set => rotation = Quaternion.FromToRotation(Vector3.up, value); }
 		public Vector3 forward { get => rotation * Vector3.forward; set => rotation = Quaternion.LookRotation(value); }
 
@@ -83,8 +147,21 @@ namespace UnityEngine
 		public int childCount => m_Children.Count;
 		public Transform GetChild(int index) => m_Children[index];
 		public int GetSiblingIndex() => m_Parent == null ? 0 : m_Parent.m_Children.IndexOf(this);
-		public void SetAsFirstSibling() { if (m_Parent == null) return; m_Parent.m_Children.Remove(this); m_Parent.m_Children.Insert(0, this); }
-		public void SetAsLastSibling() { if (m_Parent == null) return; m_Parent.m_Children.Remove(this); m_Parent.m_Children.Add(this); }
+		public void SetAsFirstSibling() { if (m_Parent == null) return; m_Parent.m_Children.Remove(this); m_Parent.m_Children.Insert(0, this); MoveNodeInParent(true); }
+		public void SetAsLastSibling() { if (m_Parent == null) return; m_Parent.m_Children.Remove(this); m_Parent.m_Children.Add(this); MoveNodeInParent(false); }
+		/// the node's sibling order follows the Unity order (message traversal walks the nodes)
+		/// after binding a node tree (glb scene/prefab clone): child Transforms' nodes in Unity's child order, behind the
+		/// node's own non-Transform children (meshes, skeletons, hosts)
+		internal void SortChildNodes()
+		{
+			if (m_Node == null || !Godot.GodotObject.IsInstanceValid(m_Node)) return;
+			foreach (var c in m_Children)
+			{
+				if (c.m_Node != null && c.m_Node.GetParent() == m_Node) m_Node.MoveChild(c.m_Node, -1);
+				c.SortChildNodes();
+			}
+		}
+		void MoveNodeInParent(bool first) { var p = m_Node?.GetParent(); if (p != null) p.MoveChild(m_Node, first ? 0 : -1); }
 		public void DetachChildren() { foreach (var c in m_Children.ToArray()) c.parent = null; }
 		public bool IsChildOf(Transform p) { for (var t = this; t != null; t = t.m_Parent) if (t == p) return true; return false; }
 		public IEnumerator GetEnumerator() => m_Children.ToList().GetEnumerator();
@@ -104,16 +181,16 @@ namespace UnityEngine
 		}
 		public Transform FindChild(string name) => Find(name);
 
-		public Vector3 TransformPoint(Vector3 p) => localToWorldMatrix.MultiplyPoint3x4(p);
+		public Vector3 TransformPoint(Vector3 p) => FromGodot(GodotWorld * ToGodot(p));
 		public Vector3 TransformPoint(float x, float y, float z) => TransformPoint(new Vector3(x, y, z));
-		public Vector3 InverseTransformPoint(Vector3 p) => worldToLocalMatrix.MultiplyPoint3x4(p);
+		public Vector3 InverseTransformPoint(Vector3 p) => FromGodot(GodotWorld.AffineInverse() * ToGodot(p));
 		public Vector3 InverseTransformPoint(float x, float y, float z) => InverseTransformPoint(new Vector3(x, y, z));
-		public Vector3 TransformDirection(Vector3 d) => rotation * d;
+		public Vector3 TransformDirection(Vector3 d) => FromGodot(GodotRotation.Normalized() * ToGodot(d));
 		public Vector3 TransformDirection(float x, float y, float z) => TransformDirection(new Vector3(x, y, z));
-		public Vector3 InverseTransformDirection(Vector3 d) => Quaternion.Inverse(rotation) * d;
+		public Vector3 InverseTransformDirection(Vector3 d) => FromGodot(GodotRotation.Normalized().Inverse() * ToGodot(d));
 		public Vector3 InverseTransformDirection(float x, float y, float z) => InverseTransformDirection(new Vector3(x, y, z));
-		public Vector3 TransformVector(Vector3 v) => localToWorldMatrix.MultiplyVector(v);
-		public Vector3 InverseTransformVector(Vector3 v) => worldToLocalMatrix.MultiplyVector(v);
+		public Vector3 TransformVector(Vector3 v) => FromGodot(GodotWorld.Basis * ToGodot(v));
+		public Vector3 InverseTransformVector(Vector3 v) => FromGodot(GodotWorld.AffineInverse().Basis * ToGodot(v));
 
 		public void Translate(Vector3 translation) => Translate(translation, Space.Self);
 		public void Translate(Vector3 translation, Space relativeTo) { if (relativeTo == Space.World) position += translation; else position += TransformDirection(translation); }
@@ -150,46 +227,42 @@ namespace UnityEngine
 		}
 
 		// ------------------------------------------------------------------ Godot bridge
-		internal static Godot.Vector3 ToGodot(Vector3 v) => new Godot.Vector3(-v.x, v.y, v.z);
-		internal static Godot.Quaternion ToGodot(Quaternion q) => new Godot.Quaternion(q.x, -q.y, -q.z, q.w);
-		internal static Vector3 FromGodot(Godot.Vector3 v) => new Vector3(-v.X, v.Y, v.Z);
-		internal static Quaternion FromGodot(Godot.Quaternion q) => new Quaternion(q.X, -q.Y, -q.Z, q.W);
+		/// the game runs in Godot space (REWRITE 4.1b-2): game values and Godot values are the same numbers; these are
+		/// plain type copies. Unity data and shader inputs cross the mirror in CW.Port.UnitySpace.
+		internal static Godot.Vector3 ToGodot(Vector3 v) => new Godot.Vector3(v.x, v.y, v.z);
+		internal static Godot.Quaternion ToGodot(Quaternion q) => new Godot.Quaternion(q.x, q.y, q.z, q.w);
+		internal static Vector3 FromGodot(Godot.Vector3 v) => new Vector3(v.X, v.Y, v.Z);
+		internal static Quaternion FromGodot(Godot.Quaternion q) => new Quaternion(q.X, q.Y, q.Z, q.W);
 
-		/// Bind an existing Godot node (e.g. from an imported glb) WITHOUT changing either side; Unity TRS is read from it.
+		/// Bind an existing Godot node (e.g. from an imported glb) in place of this Transform's node: what hangs under the old
+		/// node (child Transforms' nodes, audio players, particles...) moves under the new one and the placeholder is freed.
+		/// readFromNode: the node's pose becomes the Transform's; otherwise the Transform's pose is written to the node.
 		internal void BindNode(Godot.Node3D node, bool readFromNode)
 		{
-			m_Node = node;
-			if (readFromNode) { m_LocalPosition = FromGodot(node.Position); m_LocalRotation = FromGodot(node.Quaternion); m_LocalScale = new Vector3(node.Scale.X, node.Scale.Y, node.Scale.Z); Changed(); }
-			else MarkGodotDirty();
-		}
-		internal void BindBone(Godot.Skeleton3D skel, int bone) { m_Skeleton = skel; m_Bone = bone; MarkGodotDirty(); }
-
-		internal void MarkDirtyForGodot() => MarkGodotDirty();
-		static readonly System.Collections.Generic.HashSet<string> s_BadRot = new();
-		internal void PushToGodot()
-		{
-			if (!m_DirtyGodot) return;
-			m_DirtyGodot = false;
-			if (m_Node != null && Godot.GodotObject.IsInstanceValid(m_Node))
+			var old = m_Node;
+			if (old != node && old != null && Godot.GodotObject.IsInstanceValid(old))
 			{
-				m_Node.Position = ToGodot(m_LocalPosition);
-				var gq = ToGodot(m_LocalRotation);
-				float l2 = gq.LengthSquared();
-				if (!(l2 > 1e-12f) || float.IsInfinity(l2))
-				{
-					// zero/NaN quaternion (e.g. default(Quaternion) set by game code): Godot's Normalized() gives NaN and warns every
-					// frame; keep the node unrotated and say once which object it is
-					if (s_BadRot.Add(name)) Debug.LogWarning($"[transform] non-finite/zero rotation {m_LocalRotation} on '{name}' (drawn unrotated)");
-					gq = Godot.Quaternion.Identity;
-				}
-				m_Node.Quaternion = gq.Normalized();
-				m_Node.Scale = new Godot.Vector3(m_LocalScale.x, m_LocalScale.y, m_LocalScale.z);
+				foreach (var ch in old.GetChildren()) ch.Reparent(node, false);
+				if (m_NodePlaceholder) { old.GetParent()?.RemoveChild(old); old.QueueFree(); }
 			}
-			else if (m_Skeleton != null && Godot.GodotObject.IsInstanceValid(m_Skeleton))
+			UnregisterNode();
+			m_Node = node; m_NodePlaceholder = false; RegisterNode();
+			node.RotationEditMode = Godot.Node3D.RotationEditModeEnum.Quaternion;
+			if (readFromNode) { g_LocalPosition = node.Position; g_LocalRotation = node.Quaternion; g_LocalScale = node.Scale; Changed(); }
+			else WriteNode();
+		}
+		internal void BindBone(Godot.Skeleton3D skel, int bone) { m_Skeleton = skel; m_Bone = bone; MarkBoneDirty(); }
+
+		/// end of frame (UnityRuntime.FlushBonePoses): this bone's pose to its Skeleton3D
+		internal void PushBonePose()
+		{
+			if (!m_BoneDirty) return;
+			m_BoneDirty = false;
+			if (m_Skeleton != null && Godot.GodotObject.IsInstanceValid(m_Skeleton))
 			{
-				m_Skeleton.SetBonePosePosition(m_Bone, ToGodot(m_LocalPosition));
-				m_Skeleton.SetBonePoseRotation(m_Bone, ToGodot(m_LocalRotation).Normalized());
-				m_Skeleton.SetBonePoseScale(m_Bone, new Godot.Vector3(m_LocalScale.x, m_LocalScale.y, m_LocalScale.z));
+				m_Skeleton.SetBonePosePosition(m_Bone, g_LocalPosition);
+				m_Skeleton.SetBonePoseRotation(m_Bone, g_LocalRotation.Normalized());
+				m_Skeleton.SetBonePoseScale(m_Bone, g_LocalScale);
 			}
 		}
 		internal void SyncVisibility()

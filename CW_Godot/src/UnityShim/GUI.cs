@@ -8,38 +8,6 @@ namespace UnityEngine
 	public enum EventType { MouseDown = 0, MouseUp = 1, MouseMove = 2, MouseDrag = 3, KeyDown = 4, KeyUp = 5, ScrollWheel = 6, Repaint = 7, Layout = 8, DragUpdated = 9, DragPerform = 10, DragExited = 15, Ignore = 11, Used = 12, ValidateCommand = 13, ExecuteCommand = 14, ContextClick = 16 }
 	[Flags] public enum EventModifiers { None = 0, Shift = 1, Control = 2, Alt = 4, Command = 8, Numeric = 16, CapsLock = 32, FunctionKey = 64 }
 
-	public sealed class Event
-	{
-		public EventType type { get; set; }
-		public EventType rawType { get; internal set; }
-		public Vector2 mousePosition { get; set; }
-		public Vector2 delta { get; set; }
-		public int button { get; set; }
-		public EventModifiers modifiers { get; set; }
-		public int clickCount { get; set; }
-		public char character { get; set; }
-		public string commandName { get; set; } = "";
-		public KeyCode keyCode { get; set; }
-		public bool shift => (modifiers & EventModifiers.Shift) != 0;
-		public bool control => (modifiers & EventModifiers.Control) != 0;
-		public bool alt => (modifiers & EventModifiers.Alt) != 0;
-		public bool command => (modifiers & EventModifiers.Command) != 0;
-		public bool capsLock => (modifiers & EventModifiers.CapsLock) != 0;
-		public bool numeric => (modifiers & EventModifiers.Numeric) != 0;
-		public bool functionKey => (modifiers & EventModifiers.FunctionKey) != 0;
-		public bool isKey => type == EventType.KeyDown || type == EventType.KeyUp;
-		public bool isMouse => type is EventType.MouseDown or EventType.MouseUp or EventType.MouseMove or EventType.MouseDrag;
-		public static Event current { get; set; } = new Event { type = EventType.Layout };
-		public void Use() { type = EventType.Used; }
-		public EventType GetTypeForControl(int controlID) => type;
-		public static Event KeyboardEvent(string key) => new Event { type = EventType.KeyDown, keyCode = Input.KeyFromName(key) };
-		internal Vector2 m_ScreenMouse; // unscaled screen position (top-left origin)
-		static EventModifiers Mods() { var m = EventModifiers.None; if (G.Input.IsKeyPressed(G.Key.Shift)) m |= EventModifiers.Shift; if (G.Input.IsKeyPressed(G.Key.Ctrl)) m |= EventModifiers.Control; if (G.Input.IsKeyPressed(G.Key.Alt)) m |= EventModifiers.Alt; return m; }
-		internal static Event FromKey(G.InputEventKey k, KeyCode kc) => new Event { type = k.Pressed ? EventType.KeyDown : EventType.KeyUp, keyCode = kc, character = k.Pressed && k.Unicode >= 32 ? (char)k.Unicode : kc == KeyCode.Return || kc == KeyCode.KeypadEnter ? '\n' : '\0', modifiers = Mods(), m_ScreenMouse = GUIRoot.MouseScreen };
-		internal static Event FromMouse(EventType t, int button, G.Vector2 pos, int clicks, G.Vector2 delta = default) => new Event { type = t, button = button, clickCount = clicks, m_ScreenMouse = new Vector2(pos.X, pos.Y), delta = new Vector2(delta.X, delta.Y), modifiers = Mods() };
-		internal static Event Scroll(float dy) => new Event { type = EventType.ScrollWheel, delta = new Vector2(0, dy), m_ScreenMouse = GUIRoot.MouseScreen };
-	}
-
 	public class GUIContent
 	{
 		public string text { get; set; } = "";
@@ -109,7 +77,7 @@ namespace UnityEngine
 		public bool stretchWidth { get; set; } = true;
 		public bool stretchHeight { get; set; }
 		public Vector2 clipOffset { get; set; }
-		public float lineHeight => GUIRoot.LineHeight(this);
+		public float lineHeight => CW.UI.UiMeasure.LineHeight(this);
 		public bool isHeightDependantOnWidth => wordWrap;
 		public GUIStyle() { }
 		public GUIStyle(GUIStyle o)
@@ -125,18 +93,11 @@ namespace UnityEngine
 		public static GUIStyle none => s_None ??= new GUIStyle { name = "none" };
 		static GUIStyle s_None;
 		public static implicit operator GUIStyle(string str) => GUI.skin.GetStyle(str);
-		public Vector2 CalcSize(GUIContent content) { var s = GUIRoot.MeasureText(this, content?.text ?? "", -1f); float iw = content?.image != null ? content.image.width : 0, ih = content?.image != null ? content.image.height : 0; return new Vector2((fixedWidth > 0 ? fixedWidth : s.x + iw + padding.horizontal), fixedHeight > 0 ? fixedHeight : Math.Max(s.y, ih) + padding.vertical); }
-		public float CalcHeight(GUIContent content, float width) => fixedHeight > 0 ? fixedHeight : GUIRoot.MeasureText(this, content?.text ?? "", wordWrap ? width - padding.horizontal : -1f).y + padding.vertical;
+		public Vector2 CalcSize(GUIContent content) { var s = CW.UI.UiMeasure.MeasureText(this, content?.text ?? "", -1f); float iw = content?.image != null ? content.image.width : 0, ih = content?.image != null ? content.image.height : 0; return new Vector2((fixedWidth > 0 ? fixedWidth : s.x + iw + padding.horizontal), fixedHeight > 0 ? fixedHeight : Math.Max(s.y, ih) + padding.vertical); }
+		public float CalcHeight(GUIContent content, float width) => fixedHeight > 0 ? fixedHeight : CW.UI.UiMeasure.MeasureText(this, content?.text ?? "", wordWrap ? width - padding.horizontal : -1f).y + padding.vertical;
 		public void CalcMinMaxWidth(GUIContent content, out float minWidth, out float maxWidth) { minWidth = maxWidth = CalcSize(content).x; }
-		public Vector2 GetCursorPixelPosition(Rect position, GUIContent content, int cursorStringIndex) => new Vector2(position.x + padding.left + GUIRoot.MeasureText(this, (content?.text ?? "").Substring(0, Math.Min(cursorStringIndex, content?.text?.Length ?? 0)), -1).x, position.y + padding.top);
+		public Vector2 GetCursorPixelPosition(Rect position, GUIContent content, int cursorStringIndex) => new Vector2(position.x + padding.left + CW.UI.UiMeasure.MeasureText(this, (content?.text ?? "").Substring(0, Math.Min(cursorStringIndex, content?.text?.Length ?? 0)), -1).x, position.y + padding.top);
 		public int GetCursorStringIndex(Rect position, GUIContent content, Vector2 cursorPixelPosition) => content?.text?.Length ?? 0;
-		public void Draw(Rect position, bool isHover, bool isActive, bool on, bool hasKeyboardFocus) => GUIRoot.DrawStyle(this, position, GUIContent.none, isHover, isActive, on, hasKeyboardFocus);
-		public void Draw(Rect position, string text, bool isHover, bool isActive, bool on, bool hasKeyboardFocus) => GUIRoot.DrawStyle(this, position, GUIContent.Temp(text), isHover, isActive, on, hasKeyboardFocus);
-		public void Draw(Rect position, Texture image, bool isHover, bool isActive, bool on, bool hasKeyboardFocus) => GUIRoot.DrawStyle(this, position, GUIContent.Temp(image), isHover, isActive, on, hasKeyboardFocus);
-		public void Draw(Rect position, GUIContent content, bool isHover, bool isActive, bool on, bool hasKeyboardFocus) => GUIRoot.DrawStyle(this, position, content, isHover, isActive, on, hasKeyboardFocus);
-		public void Draw(Rect position, GUIContent content, int controlID, bool on = false) => GUIRoot.DrawStyle(this, position, content, position.Contains(Event.current.mousePosition), GUIUtility.hotControl == controlID, on, GUIUtility.keyboardControl == controlID);
-		public void DrawCursor(Rect position, GUIContent content, int controlID, int character) { }
-		public void DrawWithTextSelection(Rect position, GUIContent content, int controlID, int firstSelectedCharacter, int lastSelectedCharacter) => Draw(position, content, controlID);
 		public override string ToString() => $"GUIStyle '{name}'";
 	}
 
@@ -179,35 +140,22 @@ namespace UnityEngine
 		public GUIStyle GetStyle(string styleName) => FindStyle(styleName) ?? GUIStyle.none;
 	}
 
+	/// what the game still uses of GUIUtility: the clipboard (the native UI draws the controls, CW.UI)
 	public static class GUIUtility
 	{
-		static int s_NextId = 1;
-		public static int hotControl { get; set; }
-		public static int keyboardControl { get; set; }
 		public static string systemCopyBuffer { get => G.DisplayServer.ClipboardGet(); set => G.DisplayServer.ClipboardSet(value ?? ""); }
-		internal static void ResetIds() { s_NextId = 1; }
-		public static int GetControlID(FocusType focus) => s_NextId++;
-		public static int GetControlID(FocusType focus, Rect position) => s_NextId++;
-		public static int GetControlID(int hint, FocusType focus) => s_NextId++;
-		public static int GetControlID(int hint, FocusType focus, Rect position) => s_NextId++;
-		public static int GetControlID(GUIContent contents, FocusType focus) => s_NextId++;
-		public static int GetControlID(GUIContent contents, FocusType focus, Rect position) => s_NextId++;
-		public static object GetStateObject(Type t, int controlID) => Activator.CreateInstance(t);
-		public static object QueryStateObject(Type t, int controlID) => null;
-		public static void ExitGUI() => throw new ExitGUIException();
-		public static Vector2 GUIToScreenPoint(Vector2 guiPoint) => GUI.matrix.MultiplyPoint3x4(guiPoint + GUIRoot.ClipOrigin);
-		public static Vector2 ScreenToGUIPoint(Vector2 screenPoint) => (Vector2)GUI.matrix.inverse.MultiplyPoint3x4(screenPoint) - GUIRoot.ClipOrigin;
-		public static void RotateAroundPivot(float angle, Vector2 pivotPoint) { Matrix4x4 m = GUI.matrix; GUI.matrix = Matrix4x4.identity; Vector2 p = GUIToScreenPointRaw(pivotPoint, m); GUI.matrix = Matrix4x4.TRS(p, Quaternion.Euler(0, 0, angle), Vector3.one) * Matrix4x4.TRS(-p, Quaternion.identity, Vector3.one) * m; }
-		public static void ScaleAroundPivot(Vector2 scale, Vector2 pivotPoint) { Matrix4x4 m = GUI.matrix; Vector2 p = GUIToScreenPointRaw(pivotPoint, m); GUI.matrix = Matrix4x4.TRS(p, Quaternion.identity, new Vector3(scale.x, scale.y, 1)) * Matrix4x4.TRS(-p, Quaternion.identity, Vector3.one) * m; }
-		static Vector2 GUIToScreenPointRaw(Vector2 p, Matrix4x4 m) => m.MultiplyPoint3x4(p + GUIRoot.ClipOrigin);
 	}
 	public enum FocusType { Native = 0, Keyboard = 1, Passive = 2 }
 	public sealed class ExitGUIException : Exception { }
 
+	/// GUI state (skin, colour, enabled ...) the game sets and the native UI reads (CW.UI.UiDraw); the IMGUI drawing
+	/// calls were replaced by CW.UI.UiDraw (REWRITE 3.7)
 	public static class GUI
 	{
-		public delegate void WindowFunction(int id);
-		public static GUISkin skin { get => s_Skin ??= new GUISkin(); set => s_Skin = value ?? new GUISkin(); }
+		/// null = Unity's built-in game skin (CW.UI.BuiltinSkin, read from the original client)
+		public static GUISkin skin { get => s_Skin ??= Builtin; set => s_Skin = value ?? Builtin; }
+		static GUISkin s_Builtin;
+		static GUISkin Builtin => s_Builtin ??= CW.UI.BuiltinSkin.Load();
 		static GUISkin s_Skin;
 		public static Color color { get; set; } = Color.white;
 		public static Color backgroundColor { get; set; } = Color.white;
@@ -217,139 +165,19 @@ namespace UnityEngine
 		public static Matrix4x4 matrix { get; set; } = Matrix4x4.identity;
 		public static int depth { get; set; }
 		public static string tooltip { get; set; } = "";
-		internal static bool s_Bar;
+	}
 
-		public static void Label(Rect position, string text) => Label(position, GUIContent.Temp(text), skin.label);
-		public static void Label(Rect position, Texture image) => Label(position, GUIContent.Temp(image), skin.label);
-		public static void Label(Rect position, GUIContent content) => Label(position, content, skin.label);
-		public static void Label(Rect position, string text, GUIStyle style) => Label(position, GUIContent.Temp(text), style);
-		public static void Label(Rect position, Texture image, GUIStyle style) => Label(position, GUIContent.Temp(image), style);
-		public static void Label(Rect position, GUIContent content, GUIStyle style) { if (Event.current.type == EventType.Repaint) GUIRoot.DrawStyle(style, position, content, false, false, false, false); }
-		public static void Box(Rect position, string text) => Box(position, GUIContent.Temp(text), skin.box);
-		public static void Box(Rect position, Texture image) => Box(position, GUIContent.Temp(image), skin.box);
-		public static void Box(Rect position, GUIContent content) => Box(position, content, skin.box);
-		public static void Box(Rect position, string text, GUIStyle style) => Box(position, GUIContent.Temp(text), style);
-		public static void Box(Rect position, Texture image, GUIStyle style) => Box(position, GUIContent.Temp(image), style);
-		public static void Box(Rect position, GUIContent content, GUIStyle style) { GUIUtility.GetControlID(FocusType.Passive); if (Event.current.type == EventType.Repaint) GUIRoot.DrawStyle(style, position, content, false, false, false, false); }
-
-		public static void DrawTexture(Rect position, Texture image) => DrawTexture(position, image, ScaleMode.StretchToFill, true, 0f);
-		public static void DrawTexture(Rect position, Texture image, ScaleMode scaleMode) => DrawTexture(position, image, scaleMode, true, 0f);
-		public static void DrawTexture(Rect position, Texture image, ScaleMode scaleMode, bool alphaBlend) => DrawTexture(position, image, scaleMode, alphaBlend, 0f);
-		public static void DrawTexture(Rect position, Texture image, ScaleMode scaleMode, bool alphaBlend, float imageAspect)
-		{
-			if (Event.current.type != EventType.Repaint || image == null) return;
-			if (imageAspect == 0f) imageAspect = image.height > 0 ? (float)image.width / image.height : 1f;
-			Rect r = position; Rect uv = new Rect(0, 0, 1, 1); float da = position.width / Math.Max(position.height, 1e-5f);
-			switch (scaleMode)
-			{
-				case ScaleMode.ScaleToFit: if (da > imageAspect) { float w = position.height * imageAspect; r = new Rect(position.x + (position.width - w) * 0.5f, position.y, w, position.height); } else { float h = position.width / imageAspect; r = new Rect(position.x, position.y + (position.height - h) * 0.5f, position.width, h); } break;
-				case ScaleMode.ScaleAndCrop: if (da > imageAspect) { float sv = imageAspect / da; uv = new Rect(0, (1 - sv) * 0.5f, 1, sv); } else { float su = da / imageAspect; uv = new Rect((1 - su) * 0.5f, 0, su, 1); } break;
-			}
-			GUIRoot.DrawTex(r, image, uv, color);
-		}
-		public static void DrawTextureWithTexCoords(Rect position, Texture image, Rect texCoords) => DrawTextureWithTexCoords(position, image, texCoords, true);
-		public static void DrawTextureWithTexCoords(Rect position, Texture image, Rect texCoords, bool alphaBlend) { if (Event.current.type == EventType.Repaint && image != null) GUIRoot.DrawTex(position, image, texCoords, color); }
-
-		public static bool Button(Rect position, string text) => Button(position, GUIContent.Temp(text), skin.button);
-		public static bool Button(Rect position, Texture image) => Button(position, GUIContent.Temp(image), skin.button);
-		public static bool Button(Rect position, GUIContent content) => Button(position, content, skin.button);
-		public static bool Button(Rect position, string text, GUIStyle style) => Button(position, GUIContent.Temp(text), style);
-		public static bool Button(Rect position, Texture image, GUIStyle style) => Button(position, GUIContent.Temp(image), style);
-		public static bool Button(Rect position, GUIContent content, GUIStyle style) { int id = GUIUtility.GetControlID(FocusType.Native, position); return GUIRoot.ButtonBehaviour(id, position, content, style, false, out _); }
-		public static bool RepeatButton(Rect position, string text) => RepeatButton(position, GUIContent.Temp(text), skin.button);
-		public static bool RepeatButton(Rect position, Texture image) => RepeatButton(position, GUIContent.Temp(image), skin.button);
-		public static bool RepeatButton(Rect position, GUIContent content) => RepeatButton(position, content, skin.button);
-		public static bool RepeatButton(Rect position, string text, GUIStyle style) => RepeatButton(position, GUIContent.Temp(text), style);
-		public static bool RepeatButton(Rect position, Texture image, GUIStyle style) => RepeatButton(position, GUIContent.Temp(image), style);
-		public static bool RepeatButton(Rect position, GUIContent content, GUIStyle style) { int id = GUIUtility.GetControlID(FocusType.Native, position); GUIRoot.ButtonBehaviour(id, position, content, style, false, out bool held); return held; }
-		public static bool Toggle(Rect position, bool value, string text) => Toggle(position, value, GUIContent.Temp(text), skin.toggle);
-		public static bool Toggle(Rect position, bool value, Texture image) => Toggle(position, value, GUIContent.Temp(image), skin.toggle);
-		public static bool Toggle(Rect position, bool value, GUIContent content) => Toggle(position, value, content, skin.toggle);
-		public static bool Toggle(Rect position, bool value, string text, GUIStyle style) => Toggle(position, value, GUIContent.Temp(text), style);
-		public static bool Toggle(Rect position, bool value, Texture image, GUIStyle style) => Toggle(position, value, GUIContent.Temp(image), style);
-		public static bool Toggle(Rect position, bool value, GUIContent content, GUIStyle style) { int id = GUIUtility.GetControlID(FocusType.Native, position); if (GUIRoot.ButtonBehaviour(id, position, content, style, value, out _)) { changed = true; return !value; } return value; }
-		public static int Toolbar(Rect position, int selected, string[] texts) => Toolbar(position, selected, texts.Select(t => new GUIContent(t)).ToArray(), skin.button);
-		public static int Toolbar(Rect position, int selected, Texture[] images) => Toolbar(position, selected, images.Select(t => new GUIContent(t)).ToArray(), skin.button);
-		public static int Toolbar(Rect position, int selected, GUIContent[] content) => Toolbar(position, selected, content, skin.button);
-		public static int Toolbar(Rect position, int selected, string[] texts, GUIStyle style) => Toolbar(position, selected, texts.Select(t => new GUIContent(t)).ToArray(), style);
-		public static int Toolbar(Rect position, int selected, Texture[] images, GUIStyle style) => Toolbar(position, selected, images.Select(t => new GUIContent(t)).ToArray(), style);
-		public static int Toolbar(Rect position, int selected, GUIContent[] contents, GUIStyle style) => SelectionGrid(position, selected, contents, contents.Length, style);
-		public static int SelectionGrid(Rect position, int selected, string[] texts, int xCount) => SelectionGrid(position, selected, texts.Select(t => new GUIContent(t)).ToArray(), xCount, skin.button);
-		public static int SelectionGrid(Rect position, int selected, Texture[] images, int xCount) => SelectionGrid(position, selected, images.Select(t => new GUIContent(t)).ToArray(), xCount, skin.button);
-		public static int SelectionGrid(Rect position, int selected, GUIContent[] content, int xCount) => SelectionGrid(position, selected, content, xCount, skin.button);
-		public static int SelectionGrid(Rect position, int selected, string[] texts, int xCount, GUIStyle style) => SelectionGrid(position, selected, texts.Select(t => new GUIContent(t)).ToArray(), xCount, style);
-		public static int SelectionGrid(Rect position, int selected, Texture[] images, int xCount, GUIStyle style) => SelectionGrid(position, selected, images.Select(t => new GUIContent(t)).ToArray(), xCount, style);
-		public static int SelectionGrid(Rect position, int selected, GUIContent[] contents, int xCount, GUIStyle style)
-		{
-			if (contents.Length == 0) return selected;
-			int rows = (contents.Length + xCount - 1) / xCount; float w = (position.width - style.margin.horizontal * (xCount - 1)) / xCount, h = (position.height - style.margin.vertical * (rows - 1)) / rows;
-			for (int i = 0; i < contents.Length; i++)
-			{
-				var r = new Rect(position.x + (i % xCount) * (w + style.margin.horizontal), position.y + (i / xCount) * (h + style.margin.vertical), w, h);
-				int id = GUIUtility.GetControlID(FocusType.Native, r);
-				if (GUIRoot.ButtonBehaviour(id, r, contents[i], style, i == selected, out _)) { selected = i; changed = true; }
-			}
-			return selected;
-		}
-		public static float HorizontalSlider(Rect position, float value, float leftValue, float rightValue) => HorizontalSlider(position, value, leftValue, rightValue, skin.horizontalSlider, skin.horizontalSliderThumb);
-		public static float HorizontalSlider(Rect position, float value, float leftValue, float rightValue, GUIStyle slider, GUIStyle thumb) => GUIRoot.Slider(position, value, leftValue, rightValue, slider, thumb, true);
-		public static float VerticalSlider(Rect position, float value, float topValue, float bottomValue) => VerticalSlider(position, value, topValue, bottomValue, skin.verticalSlider, skin.verticalSliderThumb);
-		public static float VerticalSlider(Rect position, float value, float topValue, float bottomValue, GUIStyle slider, GUIStyle thumb) => GUIRoot.Slider(position, value, topValue, bottomValue, slider, thumb, false);
-		public static float HorizontalScrollbar(Rect position, float value, float size, float leftValue, float rightValue) => HorizontalScrollbar(position, value, size, leftValue, rightValue, skin.horizontalScrollbar);
-		public static float HorizontalScrollbar(Rect position, float value, float size, float leftValue, float rightValue, GUIStyle style) => GUIRoot.Scrollbar(position, value, size, leftValue, rightValue, style, skin.horizontalScrollbarThumb, true);
-		public static float VerticalScrollbar(Rect position, float value, float size, float topValue, float bottomValue) => VerticalScrollbar(position, value, size, topValue, bottomValue, skin.verticalScrollbar);
-		public static float VerticalScrollbar(Rect position, float value, float size, float topValue, float bottomValue, GUIStyle style) => GUIRoot.Scrollbar(position, value, size, topValue, bottomValue, style, skin.verticalScrollbarThumb, false);
-		public static string TextField(Rect position, string text) => TextField(position, text, -1, skin.textField);
-		public static string TextField(Rect position, string text, int maxLength) => TextField(position, text, maxLength, skin.textField);
-		public static string TextField(Rect position, string text, GUIStyle style) => TextField(position, text, -1, style);
-		public static string TextField(Rect position, string text, int maxLength, GUIStyle style) => GUIRoot.TextField(position, text, maxLength, style, false, false);
-		public static string PasswordField(Rect position, string password, char maskChar) => PasswordField(position, password, maskChar, -1, skin.textField);
-		public static string PasswordField(Rect position, string password, char maskChar, int maxLength) => PasswordField(position, password, maskChar, maxLength, skin.textField);
-		public static string PasswordField(Rect position, string password, char maskChar, GUIStyle style) => PasswordField(position, password, maskChar, -1, style);
-		public static string PasswordField(Rect position, string password, char maskChar, int maxLength, GUIStyle style) => GUIRoot.TextField(position, password, maxLength, style, false, true, maskChar);
-		public static string TextArea(Rect position, string text) => TextArea(position, text, -1, skin.textArea);
-		public static string TextArea(Rect position, string text, int maxLength) => TextArea(position, text, maxLength, skin.textArea);
-		public static string TextArea(Rect position, string text, GUIStyle style) => TextArea(position, text, -1, style);
-		public static string TextArea(Rect position, string text, int maxLength, GUIStyle style) => GUIRoot.TextField(position, text, maxLength, style, true, false);
-		public static void SetNextControlName(string name) => GUIRoot.NextControlName = name;
-		public static string GetNameOfFocusedControl() => GUIRoot.FocusedName;
-		public static void FocusControl(string name) => GUIRoot.FocusName(name);
-		public static void FocusWindow(int windowID) { }
-		public static void BringWindowToFront(int windowID) { }
-		public static void BringWindowToBack(int windowID) { }
-		public static void UnfocusWindow() { }
-		public static void DragWindow() { }
-		public static void DragWindow(Rect position) { }
-
-		public static void BeginGroup(Rect position) => BeginGroup(position, GUIContent.none, GUIStyle.none);
-		public static void BeginGroup(Rect position, string text) => BeginGroup(position, GUIContent.Temp(text), GUIStyle.none);
-		public static void BeginGroup(Rect position, Texture image) => BeginGroup(position, GUIContent.Temp(image), GUIStyle.none);
-		public static void BeginGroup(Rect position, GUIContent content) => BeginGroup(position, content, GUIStyle.none);
-		public static void BeginGroup(Rect position, GUIStyle style) => BeginGroup(position, GUIContent.none, style);
-		public static void BeginGroup(Rect position, string text, GUIStyle style) => BeginGroup(position, GUIContent.Temp(text), style);
-		public static void BeginGroup(Rect position, Texture image, GUIStyle style) => BeginGroup(position, GUIContent.Temp(image), style);
-		public static void BeginGroup(Rect position, GUIContent content, GUIStyle style) { if (Event.current.type == EventType.Repaint && (style != GUIStyle.none || content.text != "" || content.image != null)) GUIRoot.DrawStyle(style, position, content, false, false, false, false); GUIRoot.PushClip(position, Vector2.zero); }
-		public static void EndGroup() => GUIRoot.PopClip();
-		public static Vector2 BeginScrollView(Rect position, Vector2 scrollPosition, Rect viewRect) => BeginScrollView(position, scrollPosition, viewRect, false, false, skin.horizontalScrollbar, skin.verticalScrollbar, skin.scrollView);
-		public static Vector2 BeginScrollView(Rect position, Vector2 scrollPosition, Rect viewRect, bool alwaysShowHorizontal, bool alwaysShowVertical) => BeginScrollView(position, scrollPosition, viewRect, alwaysShowHorizontal, alwaysShowVertical, skin.horizontalScrollbar, skin.verticalScrollbar, skin.scrollView);
-		public static Vector2 BeginScrollView(Rect position, Vector2 scrollPosition, Rect viewRect, GUIStyle horizontalScrollbar, GUIStyle verticalScrollbar) => BeginScrollView(position, scrollPosition, viewRect, false, false, horizontalScrollbar, verticalScrollbar, skin.scrollView);
-		public static Vector2 BeginScrollView(Rect position, Vector2 scrollPosition, Rect viewRect, bool alwaysShowHorizontal, bool alwaysShowVertical, GUIStyle horizontalScrollbar, GUIStyle verticalScrollbar) => BeginScrollView(position, scrollPosition, viewRect, alwaysShowHorizontal, alwaysShowVertical, horizontalScrollbar, verticalScrollbar, skin.scrollView);
-		static Vector2 BeginScrollView(Rect position, Vector2 scroll, Rect view, bool alwaysH, bool alwaysV, GUIStyle hs, GUIStyle vs, GUIStyle bg) => GUIRoot.BeginScrollView(position, scroll, view, alwaysH, alwaysV, hs, vs, bg);
-		public static void EndScrollView() => GUIRoot.EndScrollView(true);
-		public static void EndScrollView(bool handleScrollWheel) => GUIRoot.EndScrollView(handleScrollWheel);
-		public static void ScrollTo(Rect position) { }
-		public static Rect Window(int id, Rect clientRect, WindowFunction func, string text) => Window(id, clientRect, func, GUIContent.Temp(text), skin.window);
-		public static Rect Window(int id, Rect clientRect, WindowFunction func, Texture image) => Window(id, clientRect, func, GUIContent.Temp(image), skin.window);
-		public static Rect Window(int id, Rect clientRect, WindowFunction func, GUIContent content) => Window(id, clientRect, func, content, skin.window);
-		public static Rect Window(int id, Rect clientRect, WindowFunction func, string text, GUIStyle style) => Window(id, clientRect, func, GUIContent.Temp(text), style);
-		public static Rect Window(int id, Rect clientRect, WindowFunction func, Texture image, GUIStyle style) => Window(id, clientRect, func, GUIContent.Temp(image), style);
-		public static Rect Window(int id, Rect clientRect, WindowFunction func, GUIContent title, GUIStyle style)
-		{
-			if (Event.current.type == EventType.Repaint) GUIRoot.DrawStyle(style, clientRect, title, false, false, false, false);
-			GUIRoot.PushClip(clientRect, Vector2.zero); try { func(id); } finally { GUIRoot.PopClip(); }
-			return clientRect;
-		}
-		public static Rect ModalWindow(int id, Rect clientRect, WindowFunction func, string text) => Window(id, clientRect, func, text);
-		public static Rect ModalWindow(int id, Rect clientRect, WindowFunction func, GUIContent content, GUIStyle style) => Window(id, clientRect, func, content, style);
+	public sealed class GUILayoutOption { internal int type; internal float value; internal GUILayoutOption(int t, float v) { type = t; value = v; } }
+	/// the GUILayout option factories (the layout itself is CW.UI.UiLayout)
+	public static class GUILayout
+	{
+		public static GUILayoutOption Width(float w) => new(0, w);
+		public static GUILayoutOption Height(float h) => new(1, h);
+		public static GUILayoutOption MinWidth(float w) => new(2, w);
+		public static GUILayoutOption MinHeight(float h) => new(3, h);
+		public static GUILayoutOption MaxWidth(float w) => new(4, w);
+		public static GUILayoutOption MaxHeight(float h) => new(5, h);
+		public static GUILayoutOption ExpandWidth(bool e) => new(6, e ? 1 : 0);
+		public static GUILayoutOption ExpandHeight(bool e) => new(7, e ? 1 : 0);
 	}
 }

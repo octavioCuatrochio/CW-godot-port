@@ -49,6 +49,8 @@ def shader_sources():
     # SubPrograms, so a source with programs replaces one without.
     roots += sorted((ROOT / "Unity/_maps").glob("*/glb/Assets"))
     roots += sorted((ROOT / "Unity/_entities").glob("*/glb/Assets"))
+    # ShaderLab the game compiles from strings at run time (new Material(string)): copied from the game code, see each file
+    roots += [ROOT / "_tools/runtime_shaders"]
     for r in roots:
         for f in sorted(list(r.rglob("*.shader")) + list(r.rglob("*.bytes"))):
             t = f.read_text(errors="ignore")
@@ -480,7 +482,8 @@ def finish_deferred(L, P, ctx, props, sname, lightmapped):
 
 
 GLSL_ENGINE = {
-    "_Object2World": "U_O2W", "_World2Object": "U_W2O", "_WorldSpaceCameraPos": "U_CAMPOS",
+    # Unity's GLSL declares _WorldSpaceCameraPos as vec3 (U_CAMPOS is the vec4 register the ARB programs read)
+    "_Object2World": "U_O2W", "_World2Object": "U_W2O", "_WorldSpaceCameraPos": "U_CAMPOS.xyz",
     "_ProjectionParams": "cw_proj_params", "_Time": "U_TIME", "unity_Scale": "U_SCALE",
     "_ScreenParams": "cw_screen_params", "_ZBufferParams": "U_ZBUF",
     "gl_ModelViewProjectionMatrix": "U_MVP", "gl_ModelViewMatrix": "U_MV", "gl_ProjectionMatrix": "U_P",
@@ -663,6 +666,14 @@ def pass_state(block):
     return st
 
 
+def alpha_stmt(st, expr):
+    """the ALPHA write for a blended pass. Godot's spatial blend_add is GL (SRC_ALPHA, ONE) (tests/blend_add_alpha.gd), so
+    Unity's Blend One One needs ALPHA = 1 to add the source unweighted; other blends keep the pass's alpha."""
+    b = st["blend"]
+    if b and (b[0].lower(), b[1].lower()) == ("one", "one"): return "\tALPHA = 1.0;   // Blend One One (blend_add is SRC_ALPHA, ONE)"
+    return f"\tALPHA = {expr};"
+
+
 def render_mode(st):
     modes = ["unshaded", "fog_disabled"]
     modes.append({"off": "cull_disabled", "front": "cull_front"}.get(st["cull"], "cull_back"))
@@ -739,7 +750,7 @@ def gen_always(sname, text, soft=False, block=None, want=None, lod=0):
         # Blend One OneMinusSrcColor = src + dst*(1-src): pass 1 (this shader, blend_mul) writes 1-src, pass 2 (next_pass,
         # blend_add, alpha 1) adds src. Exact per draw; src is the fogged, [0,1]-clamped output like the GL blend input.
         L.append("\tALBEDO = OUTPUT_IS_SRGB ? vec3(1.0) - ALBEDO : to_linear(vec3(1.0) - (OUTPUT_IS_SRGB ? ALBEDO : pow(ALBEDO, vec3(1.0 / 2.2))));")
-    elif st["blend"]: L.append("\tALPHA = clamp(a_out.a, 0.0, 1.0);")
+    elif st["blend"]: L.append(alpha_stmt(st, "clamp(a_out.a, 0.0, 1.0)"))
     L.append("\tCW_SHADOW_SKIP" if st["blend"] else "\tCW_SHADOW_CASTER")
     L.append("}")
     meta = {"shader": sname, "lightmapped": False, "uniforms": {u: {"kind": k, "unity": n} for u, (k, n) in ctx.unis.items()},
@@ -798,7 +809,7 @@ def gen_forward(sname, text, lightmapped):
     L.append("\tvec4 a_out = vec4(0.0); " + " ".join(f"vec4 a_{t} = vec4(0.0);" for t in sorted(p.temps)))
     for x in p.stmts: L.append("\t" + x)
     L.append("\tUNITY_OUTPUT(a_out)")
-    if st["blend"]: L.append("\tALPHA = clamp(a_out.a, 0.0, 1.0);")
+    if st["blend"]: L.append(alpha_stmt(st, "clamp(a_out.a, 0.0, 1.0)"))
     L.append("\tCW_SHADOW_SKIP" if st["blend"] else "\tCW_SHADOW_CASTER")
     L.append("}")
     meta = {"shader": sname, "lightmapped": lightmapped, "queue": queue_of(text), "uniforms": {u: {"kind": k, "unity": n} for u, (k, n) in ctx.unis.items()},
@@ -940,7 +951,7 @@ def gen_ff(sname, text):
         fc = [float(x) for x in re.findall(r'-?[\d.]+', fogc.group(1))][:3]
         body_f.append(f"\tUNITY_OUTPUT_PASSFOG(a_out, vec3({fc[0]}, {fc[1]}, {fc[2]}))")
     else: body_f.append("\tUNITY_OUTPUT(a_out)")
-    if st["blend"]: body_f.append("\tALPHA = a_out.a;")
+    if st["blend"]: body_f.append(alpha_stmt(st, "a_out.a"))
     body_f.append("\tCW_SHADOW_SKIP" if st["blend"] else "\tCW_SHADOW_CASTER")
     body_f.append("}")
     for u, (kind, name) in sorted(unis.items()):

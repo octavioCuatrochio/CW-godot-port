@@ -1,0 +1,128 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://src/Port/UI/LoadingView.cs" id="1"]
+[ext_resource type="Theme" path="res://ui/cw_theme.tres" id="2"]
+[ext_resource type="Texture2D" path="res://assets/textures/close_button_idle.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/textures/close_button_over.png" id="4"]
+[ext_resource type="Texture2D" path="res://assets/textures/black.png" id="5"]
+[ext_resource type="Texture2D" path="res://assets/textures/mouse_icon.png" id="6"]
+[ext_resource type="FontFile" path="res://assets/fonts/korataki_0.ttf" id="7"]
+[ext_resource type="Texture2D" path="res://assets/textures/krutilka_0.png" id="8"]
+
+[node name="LoadingGUI" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme = ExtResource("2")
+script = ExtResource("1")
+CancelIdle = ExtResource("3")
+CancelOver = ExtResource("4")
+
+[node name="Black" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = 0
+offset_top = 0
+offset_right = 0
+offset_bottom = 0
+texture = ExtResource("5")
+expand_mode = 1
+mouse_filter = 2
+
+[node name="LevelSplash" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = 0
+offset_top = 0
+offset_right = 0
+offset_bottom = 0
+expand_mode = 1
+mouse_filter = 2
+visible = false
+
+[node name="Group" type="Control" parent="."]
+layout_mode = 0
+offset_left = 0
+offset_top = 0
+offset_right = 800
+offset_bottom = 600
+clip_contents = true
+mouse_filter = 2
+
+[node name="Mouse" type="TextureRect" parent="Group"]
+layout_mode = 0
+offset_left = 649
+offset_top = 506
+offset_right = 792
+offset_bottom = 560
+texture = ExtResource("6")
+expand_mode = 1
+mouse_filter = 2
+
+[node name="ReadyBg" type="Label" parent="Group"]
+layout_mode = 0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.3254902, 0.07058824, 0, 1)
+theme_override_font_sizes/font_size = 15
+metadata/pad = Vector4(-4, 0, 0, 0)
+metadata/anchor = 4
+metadata/wrap = false
+theme_override_fonts/font = ExtResource("7")
+
+[node name="Ready" type="Label" parent="Group"]
+layout_mode = 0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 15
+metadata/pad = Vector4(-4, 0, 0, 0)
+metadata/anchor = 4
+metadata/wrap = false
+theme_override_fonts/font = ExtResource("7")
+
+[node name="Spinner" type="TextureRect" parent="Group"]
+layout_mode = 0
+offset_left = 670
+offset_top = 505
+offset_right = 723
+offset_bottom = 558
+texture = ExtResource("8")
+expand_mode = 1
+mouse_filter = 2
+pivot_offset = Vector2(26.5, 26.5)
+
+[node name="Percent" type="Label" parent="Group"]
+layout_mode = 0
+offset_left = 0
+offset_top = 0
+offset_right = 0
+offset_bottom = 0
+mouse_filter = 2
+autowrap_mode = 2
+
+[node name="Kb" type="Label" parent="Group"]
+layout_mode = 0
+offset_left = 0
+offset_top = 0
+offset_right = 0
+offset_bottom = 0
+mouse_filter = 2
+autowrap_mode = 2
+
+[node name="Hint" type="Label" parent="Group"]
+layout_mode = 0
+offset_left = 0
+offset_top = 0
+offset_right = 0
+offset_bottom = 0
+mouse_filter = 2
+autowrap_mode = 2
+
+[node name="Debug" type="Control" parent="Group"]
+layout_mode = 0
+offset_left = 0
+offset_top = 0
+offset_right = 800
+offset_bottom = 600
+mouse_filter = 2

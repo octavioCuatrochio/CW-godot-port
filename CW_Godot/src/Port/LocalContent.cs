@@ -169,7 +169,7 @@ namespace CW.Port
 		static readonly Dictionary<string, AssetBundle> s_Cache = new();
 		internal static AssetBundle Load(string sha1, byte[] bytes)
 		{
-			if (s_Cache.TryGetValue(sha1, out var b)) return b;
+			if (s_Cache.TryGetValue(sha1, out var b)) { UnityEngine.LoadTiming.Note("CDN bundle load (cache hit)"); return b; }
 			string dir = "res://data/webbundles/" + sha1.ToLowerInvariant() + "/";
 			if (!Godot.FileAccess.FileExists(dir + "index.json"))
 			{
@@ -184,8 +184,20 @@ namespace CW.Port
 				UnityEngine.Object o = null;
 				if (kind == "texture")
 				{
-					var img = Godot.Image.LoadFromFile(Godot.ProjectSettings.GlobalizePath(dir + file));
-					o = new Texture2D(Godot.ImageTexture.CreateFromImage(img), aname);
+					long t0 = UnityEngine.LoadTiming.Start();
+					// NATIVE_PLAN 1.3: the imported copy (_tools/import_cdn_textures.py) when present
+					string imported = "res://assets/cdn/" + sha1.ToLowerInvariant() + "/" + file;
+					if (Godot.ResourceLoader.Exists(imported))
+					{
+						o = new Texture2D(Godot.GD.Load<Godot.Texture2D>(imported), aname);
+						UnityEngine.LoadTiming.Stop("CDN texture load (imported res://)", t0);
+					}
+					else
+					{
+						var img = Godot.Image.LoadFromFile(Godot.ProjectSettings.GlobalizePath(dir + file));
+						o = new Texture2D(Godot.ImageTexture.CreateFromImage(img), aname);
+						UnityEngine.LoadTiming.Stop("CDN texture load (Image.LoadFromFile, no import)", t0);
+					}
 				}
 				if (o == null) continue;
 				b.m_Assets[aname] = o;

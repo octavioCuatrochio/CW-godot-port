@@ -27,6 +27,7 @@ won't build or run by itself. These paths are left out (see `.gitignore`):
 | `CW_Godot/src/Game/` | The game's decompiled C# (Assembly-CSharp, firstpass) | Decompile your copy of the client |
 | `CW_Godot/src/Lib/` (all but `cygwin_compat`) | Decompiled libraries: Ionic.Zip, JsonFx, zlib.net, DecalSystem, ImageEffects, UnityScript | Decompile your copy of the client |
 | `CW_Godot/shaders/gen/` | Godot shaders generated from the game's compiled shaders | `_tools/arb2gd.py` |
+| `_tools/runtime_shaders/` | ShaderLab strings the game builds at run time (SunOnGlass, Thermal) | Copy the strings from the decompiled `SunOnGlass.cs`/`Thermal.cs` |
 | `CW_Godot/levels/bay7/`, `assets/`, `data/` | Maps, textures, sounds, scene data | AssetRipper export, then `_tools/unity_to_json.py` and `_tools/import_map.py` |
 
 You need your own copy of the original Contract Wars client.

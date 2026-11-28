@@ -1,0 +1,175 @@
+using System;
+using System.Collections.Generic;
+using G = Godot;
+
+namespace CW.UI
+{
+	/// MainGUI.TextLabel / GetSettings on a Godot Label: the colour string picks colour and font ("#rrggbb" + optional
+	/// font code at [8]: D = DNC57, T = Tahoma, M = Micra, A = the skin font). Colour = hex / 256 (as the game).
+	/// The label's padding, wrap and line spacing come from ui/cw_theme.tres (GUIskin label: padding 0/0/3/3, wordWrap).
+	public static class UiText
+	{
+		// MainGUI serialized fonts (ui_refs.py MainGUI): fontDNC57, fontMicra; fontTahoma is a Unity font asset without a
+		// font file (the IMGUI path draws it with Godot's fallback font); skin font = GUIskin m_Font
+		static readonly G.Font s_DNC57 = G.GD.Load<G.Font>("res://assets/fonts/DNC57_0.otf");
+		static readonly G.Font s_Micra = G.GD.Load<G.Font>("res://assets/fonts/korataki_0.ttf");
+		static readonly G.Font s_Skin = G.GD.Load<G.Font>("res://assets/fonts/DNC57_0.otf");
+		public static G.Font DNC57 => s_DNC57;
+		public static G.Font Micra => s_Micra;
+		public static G.Font Tahoma => G.ThemeDB.FallbackFont;
+
+		/// the Godot font the IMGUI path drew a Unity font with (null = the skin font; a font asset without a file = fallback)
+		public static G.Font FontOf(UnityEngine.Font f) => f == null ? s_Skin : f.m_Godot ?? G.ThemeDB.FallbackFont;
+
+		struct Setting { public G.Font Font; public G.Color Color; }
+		static readonly Dictionary<string, Setting> s_Settings = new();
+
+		static Setting Settings(string textColor)
+		{
+			if (s_Settings.TryGetValue(textColor, out var v)) return v;
+			v.Font = s_DNC57;
+			if (textColor.Length > 7)
+				switch (textColor[8])
+				{
+					case 'D': v.Font = s_DNC57; break;
+					case 'T': v.Font = Tahoma; break;
+					case 'M': v.Font = s_Micra; break;
+					case 'A': v.Font = s_Skin; break;
+				}
+			float r = Convert.ToInt32(textColor.Substring(1, 2), 16), g = Convert.ToInt32(textColor.Substring(3, 2), 16), b = Convert.ToInt32(textColor.Substring(5, 2), 16);
+			v.Color = new G.Color(r / 256f, g / 256f, b / 256f);
+			s_Settings[textColor] = v;
+			return v;
+		}
+
+		/// the colour GetSettings gives a colour string (hex / 256)
+		public static G.Color SettingsColor(string textColor) => Settings(textColor == null || textColor.Length < 7 ? "#FFFFFF" : textColor).Color;
+
+		/// TextLabel(rect, content, textSize, textColor, alignment, wordWrap) drawn under GUI.color = tint
+		public static void Set(G.Label l, string text, int textSize, string textColor, G.Color tint)
+		{
+			if (textColor == null || textColor.Length < 7) textColor = "#FFFFFF";
+			var s = Settings(textColor);
+			if (l.Text != text) l.Text = text;
+			l.AddThemeFontOverride("font", s.Font);
+			l.AddThemeFontSizeOverride("font_size", textSize);
+			l.AddThemeColorOverride("font_color", new G.Color(s.Color.R * tint.R, s.Color.G * tint.G, s.Color.B * tint.B, tint.A));
+		}
+
+		/// MainGUI.TextField (not editable): optional "[#rrggbb]" prefix overrides the colour; invalid hex = black;
+		/// wrap/clipping are whatever skin.label holds (TextLabel leaves wordWrap = its argument, default true)
+		public static void Field(G.Label l, string text, int textSize, string textColor, G.Color tint)
+		{
+			if (text.Length > 2 && text[0] == '[' && text[1] == '#' && text.Length > 9) { textColor = text.Substring(1, 7); text = text.Remove(0, 9); }
+			textColor = textColor.Trim();
+			if (textColor.Length < 7) textColor = "#FFFFFF";
+			var font = s_DNC57;
+			if (textColor.Length > 7)
+				switch (textColor[8]) { case 'D': font = s_DNC57; break; case 'T': font = Tahoma; break; case 'M': font = s_Micra; break; case 'A': font = s_Skin; break; }
+			float r = 0, g = 0, b = 0;
+			if (System.Text.RegularExpressions.Regex.IsMatch(textColor.Substring(1, 6), "^[0-9,A-F,a-f]+$"))
+			{ r = Convert.ToInt32(textColor.Substring(1, 2), 16); g = Convert.ToInt32(textColor.Substring(3, 2), 16); b = Convert.ToInt32(textColor.Substring(5, 2), 16); }
+			if (l.Text != text) l.Text = text;
+			l.AddThemeFontOverride("font", font);
+			l.AddThemeFontSizeOverride("font_size", textSize);
+			l.AddThemeColorOverride("font_color", new G.Color(r / 256f * tint.R, g / 256f * tint.G, b / 256f * tint.B, tint.A));
+		}
+
+		/// MainGUI.CalcWidth: skin.textArea CalcMinMaxWidth = unwrapped text width + textArea padding (3 + 3)
+		public static float CalcWidth(string text, G.Font font, int fontSize)
+		{
+			if (string.IsNullOrEmpty(text)) return 0f;
+			if (text.Length > 9 && text[0] == '[' && text[1] == '#') text = text.Remove(0, 9);
+			return font.GetMultilineStringSize(text, G.HorizontalAlignment.Left, -1, fontSize).X + 6f;
+		}
+
+		/// TextAnchor (UpperLeft 0 … LowerRight 8) on a Label
+		public static void Align(G.Label l, UnityEngine.TextAnchor a)
+		{
+			l.HorizontalAlignment = (G.HorizontalAlignment)((int)a % 3);
+			l.VerticalAlignment = (G.VerticalAlignment)((int)a / 3);
+		}
+
+		/// Puts the label where the IMGUI path drew the text (GUIRoot.DrawTextCmd): inner = rect minus the style padding,
+		/// block = the font's multiline size (wrapped at inner width when wordWrap), aligned in inner by the anchor; text
+		/// may overflow (TextClipping.Overflow). Godot never sizes a Label below its text, so the label gets the block's
+		/// height at the computed top and grows sideways the way the alignment overflows. Call after Set/Field.
+		public static void Place(G.Label l, float x, float y, float w, float h, UnityEngine.TextAnchor a, bool wordWrap,
+			float padLeft = 0f, float padRight = 0f, float padTop = 3f, float padBottom = 3f)
+		{
+			float ix = x + padLeft, iy = y + padTop, iw = w - padLeft - padRight, ih = h - padTop - padBottom;
+			var font = l.GetThemeFont("font"); int fs = l.GetThemeFontSize("font_size");
+			var size = wordWrap
+				? font.GetMultilineStringSize(l.Text, G.HorizontalAlignment.Left, iw, fs, -1, G.TextServer.LineBreakFlag.WordBound | G.TextServer.LineBreakFlag.Mandatory)
+				: font.GetMultilineStringSize(l.Text, G.HorizontalAlignment.Left, -1, fs);
+			int hA = (int)a % 3, vA = (int)a / 3;
+			float top = vA == 0 ? iy : vA == 1 ? iy + (ih - size.Y) * 0.5f : iy + ih - size.Y;
+			l.AddThemeStyleboxOverride("normal", s_NoPad);
+			l.AddThemeConstantOverride("line_spacing", 0);
+			l.AutowrapMode = wordWrap ? G.TextServer.AutowrapMode.Word : G.TextServer.AutowrapMode.Off;
+			l.HorizontalAlignment = (G.HorizontalAlignment)hA;
+			l.VerticalAlignment = G.VerticalAlignment.Top;
+			l.GrowHorizontal = hA == 0 ? G.Control.GrowDirection.End : hA == 1 ? G.Control.GrowDirection.Both : G.Control.GrowDirection.Begin;
+			l.Position = new G.Vector2(ix, top);
+			l.Size = new G.Vector2(iw, size.Y);
+			if (!wordWrap && hA != 0 && size.X > iw)
+				l.Position = new G.Vector2(hA == 1 ? ix + (iw - size.X) * 0.5f : ix + iw - size.X, top);
+		}
+		static readonly G.StyleBoxEmpty s_NoPad = new();
+
+		/// GUI.Label(rect, text, style) for a label generated by ui_scenes.style_label (padding/anchor/wrap in metadata)
+		public static void PlaceStyled(G.Label l, string text, float x, float y, float w, float h, G.Color? tint = null)
+		{
+			if (l.Text != text) l.Text = text;
+			if (tint is { } t) l.Modulate = t;
+			var p = (G.Vector4)l.GetMeta("pad");
+			Place(l, x, y, w, h, (UnityEngine.TextAnchor)(int)l.GetMeta("anchor"), (bool)l.GetMeta("wrap"), p.X, p.Y, p.Z, p.W);
+		}
+
+		static readonly System.Text.RegularExpressions.Regex s_Tags = new(@"</?(b|i|color|size)(=[^>]*)?>", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+		static readonly System.Text.RegularExpressions.Regex s_Rich = new(@"<(/?)(b|i|color|size)(?:=([^>]*))?>", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+		/// the IMGUI path drew a rich-text label entirely in its first <color=…> (GUIRoot.DrawTextCmd)
+		public static G.Color? FirstColorTag(string t)
+		{
+			var m = System.Text.RegularExpressions.Regex.Match(t ?? "", @"<color=([^>]*)>", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+			if (!m.Success) return null;
+			var v = m.Groups[1].Value.Trim('"', '\'');
+			if (v.StartsWith("#")) { var h = v.Substring(1); if (h.Length == 6) h += "ff"; if (h.Length == 8 && uint.TryParse(h, System.Globalization.NumberStyles.HexNumber, null, out uint u)) return new G.Color((u >> 24 & 255) / 255f, (u >> 16 & 255) / 255f, (u >> 8 & 255) / 255f, (u & 255) / 255f); return null; }
+			return v.ToLowerInvariant() switch { "red" => new G.Color(1, 0, 0), "green" => new G.Color(0, 0.5f, 0), "blue" => new G.Color(0, 0, 1), "white" => G.Colors.White, "black" => G.Colors.Black, "yellow" => new G.Color(1, 1, 0), "orange" => new G.Color(1, 0.65f, 0), "grey" or "gray" => new G.Color(0.5f, 0.5f, 0.5f), _ => null };
+		}
+
+		/// a richText style measures without its tags (GUIRoot.Strip)
+		public static string Strip(string t) => s_Tags.Replace(t ?? "", "");
+
+		/// Unity rich text (<b> <i> <color=…> <size=…>) as RichTextLabel BBCode
+		public static string ToBBCode(string t)
+		{
+			t = (t ?? "").Replace("[", "[lb]");
+			return s_Rich.Replace(t, m =>
+			{
+				bool close = m.Groups[1].Value == "/"; string tag = m.Groups[2].Value.ToLowerInvariant(), arg = m.Groups[3].Value.Trim('"', '\'');
+				return tag switch
+				{
+					"b" => close ? "[/b]" : "[b]", "i" => close ? "[/i]" : "[i]",
+					"color" => close ? "[/color]" : $"[color={arg}]",
+					_ => close ? "[/font_size]" : $"[font_size={arg}]",
+				};
+			});
+		}
+
+		/// MainGUI.CalcHeight: skin.textArea (padding 3/3/3/3, wordWrap, richText) CalcHeight at width
+		/// (an empty string is one line high in Unity; Godot measures it as 0)
+		public static float CalcHeight(string text, float width, G.Font font, int fontSize)
+		{
+			text = Strip(text);
+			float h = text.Length == 0 ? font.GetHeight(fontSize)
+				: font.GetMultilineStringSize(text, G.HorizontalAlignment.Left, width - 6f, fontSize, -1, G.TextServer.LineBreakFlag.WordBound | G.TextServer.LineBreakFlag.Mandatory).Y;
+			return h + 6f;
+		}
+
+		/// the Unity KeyCode of a Godot key event (as the shim's Input bridge maps it)
+		public static UnityEngine.KeyCode KeyCodeOf(G.InputEventKey k) => UnityEngine.Input.FromGodot(k.PhysicalKeycode != G.Key.None ? k.PhysicalKeycode : k.Keycode);
+
+		public static G.Color ToGodot(this UnityEngine.Color c) => new(G.Mathf.Clamp(c.r, 0f, 1f), G.Mathf.Clamp(c.g, 0f, 1f), G.Mathf.Clamp(c.b, 0f, 1f), G.Mathf.Clamp(c.a, 0f, 1f));   // GUI Color32
+	}
+}

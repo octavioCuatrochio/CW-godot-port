@@ -61,17 +61,16 @@ namespace CW.Port
 		/// server mode: the request as the game's own client would send it (method, body, Host, session cookies), to server/
 		static Entry ToServer(string method, Uri uri, byte[] body)
 		{
-			using var msg = new System.Net.Http.HttpRequestMessage(new System.Net.Http.HttpMethod(method), s_ServerBase + uri.PathAndQuery);
-			msg.Headers.Host = uri.Host;
-			lock (HtmlLayer.Cookies) foreach (var c in HtmlLayer.Cookies) msg.Headers.TryAddWithoutValidation("Cookie", c);
-			if (body != null && body.Length > 0) msg.Content = new System.Net.Http.ByteArrayContent(body);
-			using var resp = s_Http.Send(msg);
-			var data = resp.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult();
-			var headers = resp.Headers.Concat(resp.Content.Headers).SelectMany(h => h.Value.Select(v => new[] { h.Key, v })).ToList();
+			// REWRITE 3.2: Godot's HTTP client (GodotHttp); the Host header names the game's server, the connection goes to server/
+			var hdr = new List<string> { "Host: " + uri.Host };
+			lock (HtmlLayer.Cookies) foreach (var c in HtmlLayer.Cookies) hdr.Add("Cookie: " + c);
+			var resp = GodotHttp.Send(method, s_ServerBase + uri.PathAndQuery, hdr, body != null && body.Length > 0 ? body : null);
+			var data = resp.Body;
+			var headers = resp.Headers;
 			// Request.SendCallback: the first Set-Cookie becomes the session cookie
 			var set = headers.Where(h => h[0].Equals("Set-Cookie", StringComparison.OrdinalIgnoreCase)).Select(h => h[1]).ToList();
 			if (set.Count > 0) lock (HtmlLayer.Cookies) if (HtmlLayer.Cookies.Count == 0) HtmlLayer.Cookies = set;
-			return Make(method, uri.AbsoluteUri, "", (int)resp.StatusCode, resp.ReasonPhrase ?? "", headers, data);
+			return Make(method, uri.AbsoluteUri, "", resp.Status, resp.Reason, headers, data);
 		}
 
 		internal static bool Intercept(Request req)
@@ -88,7 +87,7 @@ namespace CW.Port
 						var body = req.bytes != null && req.bytes.Length > 0 && !(req.bytes.Length == 1 && req.bytes[0] == 0) ? req.bytes : null;
 						Entry e;
 						try { e = ToServer(req.method, req.uri, body); }
-						catch (System.Net.Http.HttpRequestException) { e = ToServer(req.method, req.uri, body); }   // a dropped keep-alive connection: once more
+						catch (IOException) { e = ToServer(req.method, req.uri, body); }   // a failed connection: once more
 						req.response = new Response(new MemoryStream(Serialize(e)), string.Empty);
 					}
 					catch (Exception ex) { req.exception = ex; }
@@ -169,14 +168,15 @@ namespace CW.Port
 			var sb = new StringBuilder();
 			sb.Append("HTTP/1.1 ").Append(e.Status).Append(' ').Append(e.Message).Append("\r\n");
 			foreach (var h in e.Headers)
-				if (h[0] != "transfer-encoding" && h[0] != "content-length") sb.Append(h[0]).Append(": ").Append(h[1]).Append("\r\n");
+				if (!h[0].Equals("transfer-encoding", StringComparison.OrdinalIgnoreCase) && !h[0].Equals("content-length", StringComparison.OrdinalIgnoreCase)) sb.Append(h[0]).Append(": ").Append(h[1]).Append("\r\n");
 			sb.Append("content-length: ").Append(e.Data.Length).Append("\r\n\r\n");
 			var head = Encoding.UTF8.GetBytes(sb.ToString());
 			return head.Concat(e.Data).ToArray();
 		}
 
 		// ------------------------------------------------------------------ Unity WWW
-		static readonly System.Net.Http.HttpClient s_Http = new() { Timeout = TimeSpan.FromSeconds(30) };
+		/// a WWW whose answer comes over the network (server mode web API, record mode): Unity completes those asynchronously
+		internal static bool IsRemote(string url) => (url.StartsWith("http://") || url.StartsWith("https://")) && (Current == Mode.Record || (Current == Mode.Server && !IsCdn(new Uri(url))));
 		static bool ResolveWWW(string url, byte[] post, out byte[] data, out string error)
 		{
 			data = null; error = null;
@@ -199,13 +199,11 @@ namespace CW.Port
 			{
 				try
 				{
-					using var msg = new System.Net.Http.HttpRequestMessage(new System.Net.Http.HttpMethod(method), url);
-					if (post != null) msg.Content = new System.Net.Http.ByteArrayContent(post) { Headers = { { "Content-Type", "application/x-www-form-urlencoded" } } };
-					using var resp = s_Http.Send(msg);
-					data = resp.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult();
-					int code = (int)resp.StatusCode;
-					Save(method, url, body, code, resp.ReasonPhrase ?? "", new List<string[]>(), data);
-					if (code >= 400) error = code + " " + resp.ReasonPhrase;
+					var resp = GodotHttp.Send(method, url, post != null ? new[] { "Content-Type: application/x-www-form-urlencoded" } : null, post);
+					data = resp.Body;
+					int code = resp.Status;
+					Save(method, url, body, code, resp.Reason, new List<string[]>(), data);
+					if (code >= 400) error = code + " " + resp.Reason;
 				}
 				catch (Exception ex) { error = ex.Message; }
 				return true;

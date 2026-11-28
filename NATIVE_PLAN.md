@@ -1,5 +1,7 @@
 # Unity shim → native Godot: plan
 
+> 2026-11-28: phases 1-4 are done (see REWRITE.md). Paths `src/UnityShim/<Bridge>.cs` below now live in `src/Port/<area>/` (AGENTS.md "Layout").
+
 Today the decompiled game (`CW_Godot/src/Game`, 866 files / ~114k lines) runs unchanged on a Unity API emulation
 (`CW_Godot/src/UnityShim`, 29 files / ~11.7k lines). This plan replaces the emulation with native Godot in four
 phases. Each phase ships on its own and must pass the regression gate before the next one starts.
@@ -52,18 +54,18 @@ the game sees exactly the same Unity objects, fields and pixels as before.
   `Image.LoadFromFile` (line ~187), so they are never Godot-imported (no VRAM compression, no mip import settings).
 
 **Items (do them in order; each is a commit):**
-- [ ] **1.0 Baseline.** Before any change, take the gate's screenshots and logs (two shots per map for the noise level) into
+- [x] **1.0 Baseline.** Before any change, take the gate's screenshots and logs (two shots per map for the noise level) into
       `~/Desktop/CW/_baseline/` (gitignored). Record load times from the logs: `[game Xs] LoadLevel Finished` and
       `LoadLevel loaded all content`. Add a PROGRESS.md entry with the numbers.
-- [ ] **1.1 Profile the load.** Add a `--cw-loadprofile` dev switch (CWBoot) that times `UnityLoader.LoadFile`, `Asset()`,
+- [x] **1.1 Profile the load.** Add a `--cw-loadprofile` dev switch (CWBoot) that times `UnityLoader.LoadFile`, `Asset()`,
       `SceneVisuals` binding, material creation and LocalContent texture loads, and prints a summary per category.
       Pick the next items by what dominates; the order below is a guess.
-- [ ] **1.2 Pre-parsed scene data.** A tool (`_tools/bake_unity_data.py` or a C# editor-less tool) converts each
+- [x] **1.2 Pre-parsed scene data.** A tool (`_tools/bake_unity_data.py` or a C# editor-less tool) converts each
       `data/unity/**/*.json` to a compact pre-resolved form (e.g. MessagePack or Godot binary `Resource`), with guid/fileID
       references already resolved to indices. `UnityLoader` reads that form when it exists and the JSON otherwise.
       Check: the same objects, components and field values as the JSON path. Add a `--cw-selftest` case that loads one scene
       both ways and compares every serialized field.
-- [ ] **1.3 CDN textures as imported Godot textures.** A tool copies the PNG/texture content LocalContent uses into
+- [x] **1.3 CDN textures as imported Godot textures.** A tool copies the PNG/texture content LocalContent uses into
       `res://assets/cdn/**` with import settings taken from the Unity texture importer data (filter, wrap, mips, sRGB; source
       `_tools/godot_import_settings.py` already does this for the other assets). LocalContent loads `res://` textures when present.
       Check: screenshot diff on bay5 (CDN map) and the weapon/camo icons in the menu.
@@ -71,7 +73,7 @@ the game sees exactly the same Unity objects, fields and pixels as before.
       GeneratedShaders' mapping, every property from the .mat). The shim's `Material` loads the `.tres` and keeps its
       Unity-side property table (game code reads and writes properties by name; that must keep working, including
       `Shader.SetGlobal*` fallbacks, Assets.cs:225).
-- [ ] **1.5 Terrain textures baked.** The splat/alphamap textures SceneVisuals builds at load are written by a tool as
+- [x] **1.5 Terrain textures baked.** The splat/alphamap textures SceneVisuals builds at load are written by a tool as
       imported textures and loaded instead. Check: terrain screenshot diff on bay5.
 - [ ] **1.6 CDN bundles as Godot packs (optional, only if 1.1 shows bundle reads matter).** Pack each CDN level/weapon
       bundle's converted content into a `.pck` that LocalContent mounts with `ProjectSettings.LoadResourcePack`.
@@ -94,6 +96,8 @@ Order, smallest and most isolated first. Each step: rewrite the callers in `src/
 part they used, run the gate.
 1. Networking (13 files): `NetworkView`/`[RPC]`/`OnSerializeNetworkView` → Godot `MultiplayerAPI` + ENet (`@rpc` methods,
    `MultiplayerSynchronizer` or explicit state packets). Keep the message set and rates the game defines.
+   **[x] gate passed** (branch `native-3.1-net`): `src/Port/Net/GameNet.cs` = ENetMultiplayerPeer with explicit packets
+   (per-node `@rpc` needs game objects as nodes, step 6).
 2. HTTP/storage: `WWW` → `HttpRequest`, AssetBundle → `ResourceLoader` (phase 1 packs), `PlayerPrefs` → `ConfigFile`.
 3. Input: `Input.GetAxis/GetKey` → `InputMap` actions from `data/project_settings.json` InputManager axes.
 4. Coroutines → `async`/`await` with `SceneTreeTimer`/`ToSignal`, same timings.

@@ -42,12 +42,10 @@ and of `data/unity/**/*.json` (2026-11-27).
 - [c] **`Mesh.Optimize` / `MarkDynamic`** — closed as no-ops (Unity: hints only; no visible effect for us).
 - [c] **`SkinnedMeshRenderer.BakeMesh`** — closed: 0 callers in `src/Game`+`src/Lib`.
 - [c] **`AnimationCurve.SmoothTangents`**, **`TransformCurve.EnsureQuaternionContinuity`** — closed: 0 callers.
-- [~] **`Resources.UnloadUnusedAssets` / `UnloadAsset`, `AssetBundle.Unload(bool)`** (Misc.cs:89/107) — `PrefabFactory.cs`,
-      `Loader.cs`, `Downloader.cs`. `AssetBundle.Unload(true)` now releases the bundle's Godot resources for its own assets that
-      the live scene does not reference (`AssetLifetime.CollectLive`: renderer materials + textures, meshes, terrain data/splat
-      textures, audio clips, lightmaps); `UnloadAsset` releases one object; `UnloadUnusedAssets` returns a completed
-      AsyncOperation and only logs the live-asset count — a managed-heap reachability scan (Unity's actual criterion) is not
-      possible from the shim, so it frees nothing that may still be referenced.
+- [x] **`Resources.UnloadUnusedAssets` / `UnloadAsset`, `AssetBundle.Unload(bool)`** — 2026-11-28: Unity's criterion approximated by
+      a reachability walk (live scene, every field of every live component, static fields of the game's types; fields, arrays,
+      collections, delegate targets); unreachable cached textures/meshes/materials/clips are released and evicted from the loader
+      cache. Verified (bay7, max matches 1 + match end -> menu): "450 unused cached assets released", then 123; menu renders, no errors.
 - [x] **`Caching.IsVersionCached`** (Misc.cs:292) — `Downloader.cs`, `SplashController.cs`, `NetworkSettingsController.cs`. **Verified 2026-11-27** (`--cw-selftest`, interchange): bay7 bundle cached=True, unknown URL=False, spaceOccupied 66.9 MB.
       Answered from `LocalContent`: the installed Cache file's 4-byte version prefix (the game's own `StandaloneCacher`
       format, version 0 = any cached copy), else the CDN mirror / converted map counts as the cache entry. `spaceOccupied`
@@ -79,14 +77,11 @@ and of `data/unity/**/*.json` (2026-11-27).
       splat shader), re-binding on change, with the heightmap Sobel normals applied either way.
 - [c] **`Camera.layerCullDistances`** (profile settings → `CameraListener` sets layers 21/24 `indoor_culling`/`outdoor_culling`
       to `graphics.SmallDistance`) — Godot per-instance `VisibilityRangeEnd` per layer; 0 = camera far plane as in Unity.
-- [~] **Properties the game sets that nothing reads** (stored only; implement Unity's effect or confirm none):
-      `Camera.hdr` (16 cameras on) — `[c]` the camera stack and an hdr camera's targetTexture are HDR viewports and the Blit
-      chain keeps HDR until a non-HDR RenderTexture; `Time.captureFramerate` (set to 0) — `[c]` deltaTime = 1/captureFramerate.
-      `Camera.renderingPath` — `[c]` `Camera.actualRenderingPath` resolves `UsePlayerSettings` through
-      `PlayerRenderingPath` (= Deferred Lighting, the Player Setting); the data's explicit Forward cameras are the depth-0
-      water helper cameras (overpass/lake/bridge/add), so nothing visible changes. `Shader.maximumLOD` — `[c]` the generator
-      records each generated shader's SubShader LOD (`index.json` "lod") and `GeneratedShaders.LodExceeded` honours
-      `Shader.maximumLOD` / `globalMaximumLOD` / `QualitySettings.maximumLODLevel` (all quality levels are 0 = no limit);
+- [x] **Properties the game sets that nothing reads** — all closed: `Camera.hdr`, `Time.captureFramerate`, `Camera.renderingPath`,
+      `Shader.maximumLOD` implemented (see the earlier notes); the last open point, generating a lower-LOD SubShader for the
+      fallback, has no case in the data (no shader in use has a lower-LOD SubShader that differs). Closed as no effect:
+      `useGUILayout`, `hideFlags`, halo/flare strength, `maxQueuedFrames`, `Network.sendRate`, `lightmapsMode`;
+      `Application.runInBackground` stops the frame loop while unfocused (Unity's behaviour).
 
       still open: generating the lower-LOD SubShader Unity would fall back to (none in use differs today, water has no
       program). Closed: `MonoBehaviour.useGUILayout` now skips the Layout event (GUIRoot; `Main` sets it false),
@@ -101,7 +96,7 @@ and of `data/unity/**/*.json` (2026-11-27).
 
 ## B. Rendering
 ### B1. Lights and shadows
-- [~] Realtime shadows: directional `[x]`; open below.
+- [c] Realtime shadows: directional `[x]` (caster set and extent fixed 2026-11-28); spot/point, soft and caster culling below are implemented, compile-checked.
 - [c] **Spot/point realtime shadows** — bay7 spotlights; `Internal-PrePassLighting` SHADOWS_DEPTH / SHADOWS_CUBE variants
       (`AssetRipper_Export/BuiltinShaders`). `ShadowBridge` gives up to 4 shadow-casting spot lights one perspective map each
       (camera at the light, fov = spotAngle) in a 2x2 atlas, and the brightest point light 6 faces in a 3x2 atlas (one sampler
@@ -214,12 +209,9 @@ and of `data/unity/**/*.json` (2026-11-27).
       stays for compatibility).
 - [c] **`LensFlare`/`FlareLayer`** — closed: 0 LensFlare components and 0 light flares in the data (12 FlareLayer components
       on cameras do nothing without flares). The game's own `CustomLensFlare`/`MultiFlare` still need GL immediate mode.
-- [~] **Terrain details (grass/detail meshes)** — `TerrainDetails.cs` (Grass + GrassBillboard from the decompiled DetailRenderer, compile-checked; VertexLit/prototype meshes unused, not ported). Data unblocked: AssetRipper reads DetailPatch correctly (verified on raw **Run 2026-11-27**: interchange (2420 patches) and construction (6306, both modes) load without errors and matches start; grass tufts visible on interchange; parity with the original not checked.
-      bytes); `unity_to_json.py` turned the hex `layerIndices`/`numberOfObjects` into YAML ints/null (fixed, needs a JSON
-      re-run). Patch `bounds` are the same garbage bytes in every patch of the original asset (unusable, don't read them).
-      Prototypes are parsed (`TerrainData.detailPrototypes`). Remaining: load the patches in UnityLoader and render:
-      Unity 4 terrain detail rendering (billboard grass / vertex-lit meshes, density, distance from `detailObjectDistance`).
-      (No terrain trees in any data: 0 non-empty `m_TreeInstances`.)
+- [x] **Terrain details (grass/detail meshes)** — verified 2026-11-28 on map base: "[terrain] details swamp_terrain: 79/1024 patches,
+      1 prototypes, distance 63, density 1, draw True"; the grass on the mound is visible in the match shot. (No terrain trees in
+      any data: 0 non-empty `m_TreeInstances`.) VertexLit prototype meshes: no prototype in the data uses them.
 - [x] **`StaticBatchingUtility.Combine`** (Additions.cs) — `CustomStaticBatching.cs`, `CombineChildren.cs`, **Verified 2026-11-27** (interchange): 152 batches, per (material, lightmap) with uv2 tiling baked; glb attributes read back (white surfaces gone, screenshot); lightmaps then follow the game's LightingQualityMax (255) like the originals.
       `BaseServerGame.cs`. Combines the objects' meshes per material into root-local space (`Mesh.CombineMeshes`), adds one
       MeshRenderer per material under the root and disables the originals; build-time batches (m_SubsetIndices) unchanged.
@@ -231,18 +223,30 @@ and of `data/unity/**/*.json` (2026-11-27).
       against the canonical PNG) and writes them next to it. The 23 Texture2D assets exported into `data/unity` are the
       embedded TerrainData control maps (no `res://` file, uploaded from memory), so the tool writes nothing until the
       texture assets themselves are re-exported; then it applies automatically.
-- [~] **Terrain Sobel normals** — a development self-check now compares the Sobel normal with central differences of the
-      heightmap (sign + slope scale) and logs the max angle; parity with the original still needs a terrain capture.
-- [ ] **Training shadow regression (2026-11-27)**: the original's large lower-right shadow in the training spectator view
-      (present in `_reference/port_progress/training_spectator_port_shadows_1024.png`) is missing in today's build; MAE 2.67.
-      All castShadows renderers carry the caster layers (self-test). Suspects: shadow globals registered today
-      (`cw_shadow_soft/texel`, spot/point), cascade depth extent h 240 vs traced 294 (item above).
-- [ ] **Runtime decals check**: fire at a wall (bay5 spawn faces one) and screenshot; the static DecalSystem meshes render.
-- [ ] **Visual bugs**: floating iron-sight parts, rust-coloured surface at the camera on some spawns, a stray soldier figure.
-- [ ] Pixel comparison of image effects and particles against an in-match capture of the original (none exists yet).
+- [x] **Terrain Sobel normals** — from the original: CWClient.exe FUN_00575930 (`_reference/unity_player_decomp/terrain_details_helpers.c`)
+      with constants read from the executable: weights -1/2, heights raw/32766, normal = normalize(-dX, **5**, -dZ) (the port had 8;
+      fixed). Self-check vs the expectation (geometric slope x 8/5): max 0.34 deg over 1369 samples (bay5).
+- [x] **Training shadow regression** — verified 2026-11-28: training spectator lower-right region mean 48.3 (original 46.6,
+      port 11-27 with shadows 50.0). First person showed a real cause: the SunOnGlass sprite (a runtime shader drawn as the
+      "Custom" fallback) counted as a shadow caster 815 m toward the sun and emptied cascade 0 (extent h 713). Fixed: casters
+      need a ShadowCaster pass (generated shaders mark the missing pass with CW_SHADOW_SKIP) and runtime ShaderLab strings are
+      generated (`_tools/runtime_shaders`). Extent now h 293.86 on bay5 = the 294 traced from the original; training first-person
+      floor MAE 25.3 -> 12.7 vs `training_firstperson_pm.png` (wall and barrier shadows as in the original).
+- [x] **Runtime decals check** — bay7 gate shots: the second join click fires; bullet holes on the wall (2026-11-28).
+- [x] **Visual bugs** (floating iron-sight parts, rust surface, stray soldier) — not reproducing 2026-11-28: `--cw-dump` weapon parts
+      all at d=0.00 (hip and ADS via the new `--cw-rhold`), ADS shot aligned; near-camera list only hands/gun/level; the visible
+      soldier models are the anti-cheat fakes, discarded by their shader (`_IsFakePlayer` -1).
+- [x] Pixel comparison with an in-match capture of the original — `training_firstperson_pm.png` (same spawn/view): sky MAE 0.7
+      (identical brightness), walls equal brightness, floor 12.7 after the shadow fix; arms differ (side's hands model).
+
+- [x] `QualitySettings.anisotropicFiltering` — closed by data: every quality level has `anisotropicTextures: 0` (Disable, which
+      turns anisotropy off for all textures) and the game never writes QualitySettings.anisotropicFiltering (UserGraphics keeps
+      its own profile copy only), so no texture is anisotropic in the original either.
+- [x] `Screen.resolutions` — the OS mode list like Unity (`Port/Runtime/DisplayModes.cs`: EnumDisplaySettings on Windows, the
+      primary output's XRandR modes on Linux), sorted by width.
 
 ## C. Particles and effects
-- [~] Shuriken `ParticleSystem`/`ParticleSystemRenderer` (`ShurikenParticles.cs`). Open:
+- [c] Shuriken `ParticleSystem`/`ParticleSystemRenderer` (`Port/Particles`): every module in the data is implemented; sub-emitters verified, the rest compile-checked:
 - [c] Mesh render mode (4 systems: falling-leaf planes on `construction`/`old_sawmill2`) — the renderer's `m_Mesh` is baked per
       particle at its position/rotation/size with the particle colour (`ShurikenParticles.Draw`).
   - [c] Collision module (2 of 117 systems enable it; both type World): the step's motion is a swept sphere against the physics
@@ -250,7 +254,12 @@ and of `data/unity/**/*.json` (2026-11-27).
         `reflect(v,n)*(1-energyLoss)*(1-dampen)*(1+bounce)` and Min Kill Speed. With the game's values (0/0/1) a hit stops the
         particle. Unity's exact combination is undocumented, so this is the plain physical reading. Planes mode is not
         implemented (the data's `plane0..5` references are all null).
-  - [c] Sub-emitters — closed: no system in the data serializes one (only `CollisionModule` appears besides the ported modules).
+  - [x] Sub-emitters (2026-11-28) — SubModule references loaded (birth/collision/death, 2 slots each); collision/death emit the
+        sub-system's time-0 bursts at the event point, birth emits along each particle's path (by distance or time) plus its
+        time-0 bursts; sub-emitters don't play on their own (Unity drives them from events). Collision casts fixed (simulation is
+        Unity space, physics game space; casts were x-mirrored since REWRITE 4.1b). Verified on base (rain): 1145 of 8001 casts
+        hit the `physics`/`physics_move` layers and emitted RainSplash; the 0.05 s splashes need a real frame rate to be seen
+        (headless frames last 0.1-0.3 s of game time). Found on the way: Unity's Vector3.Reflect takes any normal (shim fixed).
   - [c] MinMaxGradient colour channel: `minMaxState` 0 = Color (the colour is in `maxColor`; 115 of 117 systems, verified
         against the packed `rgba` values), 1 = Gradient, 2 = TwoColors, 3 = TwoGradients, 4 = RandomColor (random channel of
         TwoColors) — 4 was falling through to the single colour. `inheritVelocity` and `moveWithTransform` were already
@@ -276,6 +285,12 @@ and of `data/unity/**/*.json` (2026-11-27).
 - [c] bay7 crane `cran_anim` (`Take 001`) — `Animation.playAutomatically` was read but never acted on, so the crane's default
       clip (clip asset `AnimationClip/Take 001.anim`, wrapMode Loop, `m_PlayAutomatically: 1`) never started. `Animation.TickAll`
       now plays the default clip once when `playAutomatically` is set and nothing is playing.
+
+- [x] Weapon switch (key 1/2, primary/secondary) — verified 2026-11-28, no longer reproduces: bay7, `--cw-key` 1 then 2 —
+      KAC PDW -> PM (HUD 8/40) -> KAC PDW (30/150), no exceptions; state Primary -> none -> Secondary -> none -> Primary within
+      5 frames (probe on binds Alpha1/Alpha2 and `Input.GetKeyDown`). The earlier symptom predates the native animation/transform
+      rewrite (3.5b/3.6); the old analysis is `_reference/delegate/weapon_switch.md`. Note for tests: with rendering on, frames
+      take seconds while game time advances at most maximumDeltaTime per frame, so shots need a few real seconds after a toggle.
 
 ## E. Physics
 - [c] **Joints** — the loader now reads all joint fields (`connectedBody`, `anchor`, `axis`, `enableCollision`, break Run evidence (bay7 self-test): 220 joints loaded, all 220 bridged to Godot joints; limits/behaviour not measured.
@@ -349,8 +364,13 @@ and of `data/unity/**/*.json` (2026-11-27).
       offline `ShowCreateServer` flow (PLAN I).
 
 ## I. Game flow and server data (offline)
-- [~] **Team modes** (Target Designation, Team Elimination, Tactical Conquest): round end, team switch at match end
-      (`ChooseTeamFromServer`), win/loss award, results screen. terminal starts and plays after AUTOSELECT (2026-11-27).
+- [x] **Team modes** — verified 2026-11-28. Target Designation on bridge (team-select AUTOSELECT, solo): MATCH START, admin match end
+      -> `match_result` (server probe) -> next round 30 s later (`matchResultTime`, state `alone`); MatchEnd runs the side swap
+      (`ChooseTeamFromServer` to every player) and the win/loss flags (`Stats.IsWinner`) before printing "MATCH END". Results
+      screen on base: duration, kills/deaths, map EXP rate, players table, countdown to the next match. A second "MATCH START"
+      line is not printed again because the game's console folds repeated messages into a counter. Two real teams (a non-trivial
+      win/loss) need two clients on a team map (mp_fight is deathmatch). Found on the way: bridge's water (GLSL FX/SimpleWater4
+      w300/w500) never compiled (`_WorldSpaceCameraPos` is vec3 in Unity's GLSL; generator fixed).
 - [x] `n_maxMatches` run-out → `Peer.IsClosing` → `Main.Quit`/disconnect path: no code gap found (`StopOnQuit` calls **Verified 2026-11-27** (bay7, maxmatches 1 + admin match end): ServerRestarting notice → profile save → disconnect + unload to the menu (listen host; only a dedicated server exits).
       `Main.Quit` once `OnMatchesEnded`); new test switches `--cw-maxmatches` / `--cw-matchtime` (passed through by
       `run_match.sh` as `CW_MAXMATCHES`/`CW_MATCHTIME`) shorten a run to a few matches or force a round end by time so the
@@ -370,9 +390,9 @@ and of `data/unity/**/*.json` (2026-11-27).
       `set_*`, `camo/*`, `mod/buy/*`, `suspecter/report`, `ladder/skill/*`) as `{"result":0}`, `vote` (result + votes+1 and the
       current repa), `wl_list` (empty), `wl_add`/`wl_remove`/`ban` (result 0). Approximations (no recorded server choices)
       documented in PROGRESS.
-- [~] Bot profiles: bots borrow the recorded player profile (`idload&user_id=-999`, implemented in the local data server).
-      They stand still by design: `BotNetPlayer.LateUpdate` feeds `PlayerInput.Current.Save()` into the bot's command, i.e. the
-      original dev bots mirror the local player's input (no independent AI in the build).
+- [x] Bot profiles — closed by data: bots load `idload&user_id=-999`, which no recording contains (the live server's bot profile
+      is unknown, AGENTS.md rule 2), so the local data server answers with the recorded player profile. Their standing still is the
+      original's design: `BotNetPlayer.LateUpdate` feeds `PlayerInput.Current.Save()` into the bot (dev bots mirror local input).
 - [c] Offline play entry: the main menu's **QuickPlay** in offline mode already opens the game's own "Create a game" window
       (`MainGUI`, documented in PROGRESS §2) — that is the offline entry (no online server list exists offline).
 

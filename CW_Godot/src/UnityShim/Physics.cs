@@ -187,7 +187,7 @@ namespace UnityEngine
 		public void Sleep() { PhysicsBridge.Sleep(this, true); }
 		public void WakeUp() { PhysicsBridge.Sleep(this, false); }
 		public bool IsSleeping() => PhysicsBridge.IsSleeping(this);
-		public Vector3 GetPointVelocity(Vector3 worldPoint) => velocity + Vector3.Cross(angularVelocity, worldPoint - worldCenterOfMass);
+		public Vector3 GetPointVelocity(Vector3 worldPoint) => velocity + Vector3.CrossRaw(-angularVelocity, worldPoint - worldCenterOfMass);   // geometric (Godot) angular velocity = -angularVelocity
 	}
 	public class Joint : Component
 	{

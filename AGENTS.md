@@ -2,16 +2,18 @@
 
 Goal: the whole game playable offline in Godot 4.7 .NET (`CW_Godot/`), visually matching the Unity 4.1.5 original.
 Native-Godot migration: **`NATIVE_PLAN.md`** (phases 1-4, regression gate; phase 1 has step-by-step instructions).
+Rewrite: **`REWRITE.md`** (status by area at the top; the rewrite list is complete; the pre-rewrite shim is tag `shim-checkpoint`).
 Work list: **`PLAN.md`** (the complete to-do list; markers `[ ]` open, `[c]` compiles, `[x]` verified in a run). Log: **`PROGRESS.md`** (add a short entry per change).
 Old asset notes: `ASSET_NOTES.md`.
+Helper agents: **`DELEGATE.md`** (current delegated tasks, their context and strict limits; read it before starting).
 
 **Be as brief as possible to save tokens.** No preambles, recaps or narration. Read only the lines you need (grep, `sed -n`),
 not whole files. Show only error lines from builds. PROGRESS.md entries: 1-3 lines. Final reports: a few lines
 (what changed, build result, what's left).
 
 ## Hard rules
-1. **Never edit the game code** in `CW_Godot/src/Game/` (exception: NATIVE_PLAN.md phase 3, only the subsystem being ported) (decompiled Assembly-CSharp). Make Unity APIs work in the shim
-   `CW_Godot/src/UnityShim/` instead. The only exception is a decompiler bug; document it in PROGRESS.md §2.
+1. **Never edit the game code** in `CW_Godot/src/Game/` (exception: NATIVE_PLAN.md phase 3, only the subsystem being ported) (decompiled Assembly-CSharp). Make Unity APIs work in
+   `CW_Godot/src/UnityShim/` (the API surface) and `CW_Godot/src/Port/` (the Godot side) instead. The only exception is a decompiler bug; document it in PROGRESS.md §2.
 2. **Invent nothing.** Every number, formula and default comes from the decompiled C# (`src/Game`,
    `Unity/decomp/Assembly-UnityScript-firstpass/`), the Unity data (`CW_Godot/data/unity/*.json`, `Unity/AssetRipper_Export/`), the compiled
    shaders, or captures of the original (`_reference/traces/*.trace`, read with `apitrace dump`). If a value is unknown, say so; don't guess.
@@ -23,9 +25,16 @@ not whole files. Show only error lines from builds. PROGRESS.md entries: 1-3 lin
 ## Layout
 - Top level: `CW_Godot/` (the Godot port), `Unity/` (original game: `decomp/` = decompiled assemblies, launcher, DecalSystem;
   `AssetRipper_Export/`, `_cdn/`, `_maps/`, `_entities/`, `_bundles_web/` = extracted/mirrored assets), `_tools/`, `_reference/`, `server/` (offline backend for both clients; see `server/README.md`, `server/ACTIONS.md`).
-- `src/UnityShim/*.cs`: the `UnityEngine` namespace. Game logic runs in Unity space (left-handed); conversion to Godot (x mirrored)
-  happens only in the bridges (`Transform.ToGodot`, `PhysicsBridge`, `CameraBridge`, `SceneVisuals`, `LightBridge`, `ImageEffects`).
-- `UnityRuntime.cs`: the player loop. `CWBoot.cs`: the frame driver and the dev switches. `UnityLoader.cs`: scenes and prefabs from JSON.
+- `src/UnityShim/*.cs`: the `UnityEngine` API surface the game calls (Objects, Components, Transform, math, Physics/Audio/Input API,
+  Animation, Assets/Material/Mesh/Textures, GUI data types, Core, Misc). Objects are Godot nodes, the game runs in Godot space;
+  Unity space remains only at load (`Port/Space/UnitySpace.cs`, `Port/Loading`), at the shader edge (generated shaders are Unity
+  programs) and inside the Shuriken simulation.
+- `src/Port/`: the Godot side. `Runtime/` (CWBoot = game root and frame phases, UnityRuntime = lifecycle/messages/coroutines,
+  BehaviourNode/AnimationHost hosts, component hooks), `Loading/` (UnityLoader: scenes/prefabs from baked data or JSON, JVal,
+  Levels), `Render/` (SceneVisuals, Camera/Light/Shadow/Depth bridges, RenderLayers, ImageEffects, GeneratedShaders, TerrainDetails,
+  RenderCache), `Physics/`, `Audio/` (AudioBridge), `Particles/` (Shuriken CPU simulation), `Animation/`, `Net/` (ENet/RPC,
+  Godot HTTP), `Input/`, `UI/` (native forms), `Math/`, `Space/`, `Dev/` (DevHarness = every test switch, DevFlags = `CW_*`
+  diagnostic env switches, SelfTest, LoadTiming).
 - `_tools/arb2gd.py`: Unity compiled shaders (ARB/GLSL) → `CW_Godot/shaders/gen/**` + `index.json`/`blit_index.json`.
   Run it with `_tools/venv/bin/python -I _tools/arb2gd.py`. Never hand-edit `shaders/gen`.
 - `_tools/unity_to_json.py`: Unity YAML → `data/unity` JSON + `guid_index.json`.
@@ -45,10 +54,14 @@ cd ~/Desktop/CW/CW_Godot && dotnet build 2>&1 | grep -E ' error |Error\(s\)'    
   `sudo _tools/chroot_run.sh 'cd ~/Desktop/CW/CW_Godot && dotnet build'`, then `sudo _tools/chroot_run.sh --umount`.
   Compare `/proc/mounts` before and after: an earlier version of this script unmounted the host's /dev/pts and /dev/shm.
 
+Regression gate (after each rewrite/refactor item): `_tools/gate.sh [quick] [outdir]` — bay7+bay5 shots vs `_baseline/` (MAE and
+the distinct ERROR lines), then `mp_fight.sh` (kill, MatchEnd both, 3 profiles) and `mp_test.sh` (spawn, idsave). Never run two
+test runs at once (they share ports and displays).
+
 Verification runs (only when the user asks):
 ```sh
 cd ~/Desktop/CW/CW_Godot && dotnet build 2>&1 | grep -E ' error |Error\(s\)'
-CW_MAP=bay7 ~/Desktop/CW/_tools/run_match.sh --cw-render-from "@MATCH START+3" \
+CW_MAP=bay7 ~/Desktop/CW/_tools/run_match.sh --cw-render-from "@MATCH START+5" \
   --cw-shot "@MATCH START+9:/path/shot.png" --cw-dump "@MATCH START+9.5" --cw-quit "@MATCH START+10" > run.log 2>&1
 grep -E 'ERROR|Exception' run.log | sort | uniq -c | sort -rn | head
 ```
@@ -60,11 +73,11 @@ Compare screenshots with `_reference/original_client/` and `_reference/original_
 `_tools/original_sandbox.sh --moder` runs the original under Wine in a network-less namespace with `_tools/replay_server.py`
 standing in for the dead servers (nothing reaches the internet). Drive it with xdotool on display :77 (focus the "Contract Wars"
 window; hold Return ~0.4 s). Console (backquote) `tutorial` hosts a match on the training map. Back up `~/.wine/user.reg` first.
-Capture GL with `apitrace trace` around `wine CWClient.exe -force-opengl` (see PROGRESS.md "Reference harness").
+Capture GL with `apitrace trace` around `wine CWClient.exe -force-opengl` (see PROGRESS_ARCHIVE.md "Reference harness").
 
 ## How to port each open PLAN.md item
 **General recipe:** (1) `grep -rn` the API in `src/Game` to see how the game uses it. (2) Find the shim stub
-(`grep -n '{ }' src/UnityShim/*.cs`). (3) Implement Unity's documented behavior with the original's data. (4) Compile
+(`grep -rn '{ }' src/UnityShim src/Port`). (3) Implement Unity's documented behavior with the original's data. (4) Compile
 check (`dotnet build`, 0 errors). (5) Mark `[c]` in PLAN.md and log it in PROGRESS.md. Screenshots and comparisons
 only in a verification run the user asked for.
 
@@ -76,7 +89,7 @@ only in a verification run the user asked for.
   `GL.ClearWithSkybox`. The effect scripts are in `CW_Godot/src/Lib` / `Unity/decomp/Assembly-UnityScript-firstpass`: run them, never rewrite them.
 - **Depth texture:** scene shaders already read Godot's depth texture as `_CameraDepthTexture` (bottom-up, no v flip). Image
   effects that need it (DoF, GlobalFog) need the Screen viewport's depth passed into the Blit chain.
-- **Realtime shadows:** the Unity values are in the quality level (pixelLightCount 3, hard shadows, distance 40; PROGRESS §5c).
+- **Realtime shadows:** the Unity values are in the quality level (pixelLightCount 3, hard shadows, distance 40; PROGRESS_ARCHIVE.md §5c).
   Get shadow-map behavior from the `Internal-PrePassLighting` SHADOWS_* variants in `Unity/AssetRipper_Export/BuiltinShaders`.
 - **Shuriken `ParticleSystem` (class 198/199, Components.cs stubs):** CPU simulation of the modules the CW prefabs enable
   (read them from the serialized JSON: InitialModule, ShapeModule, EmissionModule, ColorModule, SizeModule, VelocityModule,
