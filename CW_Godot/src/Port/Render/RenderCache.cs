@@ -1,5 +1,6 @@
 using System.Collections.Generic;
-using UnityEngine;
+using CW.Port;
+using CW.UI;
 using G = Godot;
 
 namespace CW.Port
@@ -24,7 +25,7 @@ namespace CW.Port
 		{
 			get
 			{
-				if (s_Lights == null || s_LightsFrame != Time.frameCount) { s_Lights = Object.FindObjectsOfType<Light>(); s_LightsFrame = Time.frameCount; }
+				if (s_Lights == null || s_LightsFrame != CW.Port.GameTime.frameCount) { s_Lights = Object.FindObjectsOfType<Light>(); s_LightsFrame = CW.Port.GameTime.frameCount; }
 				return s_Lights;
 			}
 		}

@@ -1,84 +1,14 @@
+using CW.Port;
+using CW.UI;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using G = Godot;
 
-namespace UnityEngine
+namespace CW.Port
 {
-	/// WWW: local content only. URLs are mapped by ContentResolver (asset bundles / data shipped with the port);
-	/// anything that needed the (defunct) game servers fails like an unreachable host.
-	public sealed class WWW : IDisposable
-	{
-		readonly string m_Url; byte[] m_Bytes; string m_Error;
-		public WWW(string url) { m_Url = url; Resolve(null); }
-		public WWW(string url, WWWForm form) { m_Url = url; Resolve(form?.data); }
-		public WWW(string url, byte[] postData) { m_Url = url; Resolve(postData); }
-		public WWW(string url, byte[] postData, Dictionary<string, string> headers) { m_Url = url; Resolve(postData); }
-		public WWW(string url, byte[] postData, System.Collections.Hashtable headers) { m_Url = url; Resolve(postData); }
-		volatile bool m_Done;
-		void Resolve(byte[] post)
-		{
-			// REWRITE 3.2: a request that really goes over the network completes later, like Unity's WWW (coroutines wait on
-			// isDone); answers from local content and the replay archive are immediate as before
-			if (CW.Port.WebArchive.IsRemote(m_Url)) { System.Threading.ThreadPool.QueueUserWorkItem(_ => { Get(post); m_Done = true; }); return; }
-			Get(post); m_Done = true;
-		}
-		void Get(byte[] post)
-		{
-			if (ContentResolver.TryGet(m_Url, post, out var data, out var err)) { m_Bytes = data; m_Error = err; } else m_Error = err ?? "Couldn't resolve host";
-		}
-		public string url => m_Url;
-		public bool isDone => m_Done;
-		public float progress => m_Done ? 1f : 0f;
-		public float uploadProgress => m_Done ? 1f : 0f;
-		public int bytesDownloaded => m_Bytes?.Length ?? 0;
-		public string error => m_Error;
-		public byte[] bytes => m_Bytes ?? Array.Empty<byte>();
-		public int size => bytes.Length;
-		public string text => m_Bytes == null ? "" : Encoding.UTF8.GetString(m_Bytes);
-		public Texture2D texture { get { var t = new Texture2D(2, 2); if (m_Bytes != null) t.LoadImage(m_Bytes); return t; } }
-		public Texture2D textureNonReadable => texture;
-		public AudioClip audioClip => GetAudioClip(true);
-		public AudioClip GetAudioClip(bool threeD) => GetAudioClip(threeD, false);
-		public AudioClip GetAudioClip(bool threeD, bool stream) => m_Bytes == null ? null : new AudioClip(G.AudioStreamOggVorbis.LoadFromBuffer(m_Bytes), m_Url);
-		public AudioClip GetAudioClip(bool threeD, bool stream, AudioType audioType) => GetAudioClip(threeD, stream);
-		// downloaded bytes are identified by content (same bytes = same bundle); local installs by name
-		public AssetBundle assetBundle => (m_Bytes != null && m_Bytes.Length > 8 ? AssetBundle.MemoryLoader?.Invoke(m_Bytes) : null) ?? AssetBundle.FromUrl(m_Url);
-		public Dictionary<string, string> responseHeaders { get; } = new();
-		public ThreadPriority threadPriority { get; set; }
-		public void LoadImageIntoTexture(Texture2D tex) { if (m_Bytes != null) tex.LoadImage(m_Bytes); }
-		public void Dispose() { }
-		public static string EscapeURL(string s) => Uri.EscapeDataString(s ?? "");
-		public static string EscapeURL(string s, Encoding e) => EscapeURL(s);
-		public static string UnEscapeURL(string s) => Uri.UnescapeDataString(s ?? "");
-		public static string UnEscapeURL(string s, Encoding e) => UnEscapeURL(s);
-		public static WWW LoadFromCacheOrDownload(string url, int version) => new WWW(url);
-		public static WWW LoadFromCacheOrDownload(string url, int version, uint crc) => new WWW(url);
-	}
 	public enum AudioType { UNKNOWN = 0, ACC = 1, AIFF = 2, IT = 10, MOD = 12, MPEG = 13, OGGVORBIS = 14, S3M = 17, WAV = 20, XM = 21 }
-	public sealed class WWWForm
-	{
-		readonly List<(string k, string v)> m_Fields = new();
-		public void AddField(string fieldName, string value) => m_Fields.Add((fieldName, value ?? ""));
-		public void AddField(string fieldName, string value, Encoding e) => AddField(fieldName, value);
-		public void AddField(string fieldName, int i) => AddField(fieldName, i.ToString());
-		public void AddBinaryData(string fieldName, byte[] contents, string fileName = null, string mimeType = null) => m_Fields.Add((fieldName, Convert.ToBase64String(contents ?? Array.Empty<byte>())));
-		public Dictionary<string, string> headers => new() { ["Content-Type"] = "application/x-www-form-urlencoded" };
-		public byte[] data => Encoding.UTF8.GetBytes(string.Join("&", m_Fields.Select(f => WWW.EscapeURL(f.k) + "=" + WWW.EscapeURL(f.v))));
-	}
-	/// Maps content URLs to files shipped with the port. Populated at boot (see CWBoot).
-	public static class ContentResolver
-	{
-		public delegate bool Handler(string url, byte[] post, out byte[] data, out string error);
-		public static readonly List<Handler> Handlers = new();
-		internal static bool TryGet(string url, byte[] post, out byte[] data, out string error)
-		{
-			foreach (var h in Handlers) if (h(url, post, out data, out error)) return true;
-			data = null; error = "Couldn't resolve host '" + url + "'"; return false;
-		}
-	}
-
 	public sealed class AssetBundle : Object
 	{
 		internal string m_Key;
@@ -215,7 +145,7 @@ namespace UnityEngine
 				if (!(a is Texture || a is Mesh || a is Material || a is AudioClip) || s_Live.Contains(a)) continue;
 				ReleaseObject(a); UnityLoader.Evict(key); freed++;
 			}
-			Debug.Log($"[assets] UnloadUnusedAssets: {s_Live.Count} reachable, {freed} unused cached assets released");
+			Log.Info($"[assets] UnloadUnusedAssets: {s_Live.Count} reachable, {freed} unused cached assets released");
 		}
 	}
 
@@ -351,7 +281,7 @@ namespace UnityEngine
 			var mm = GeneratedShaders.Build(material, null, false, null);
 			if (gm == null || mm == null)
 			{
-				if (s_DrawMeshWarned.Add(material.shader?.m_Name ?? "")) Debug.LogWarning($"Graphics.DrawMesh: no generated material for '{material.shader?.m_Name}'");
+				if (s_DrawMeshWarned.Add(material.shader?.m_Name ?? "")) Log.Warning($"Graphics.DrawMesh: no generated material for '{material.shader?.m_Name}'");
 				return;
 			}
 			// a draw for one camera must live in that camera's target viewport; until the viewport exists (first frame) skip it
@@ -377,9 +307,9 @@ namespace UnityEngine
 			if (entry.cam == null) n.Layers |= RenderLayers.CasterBits;   // no single camera: visible like any renderer
 			n.Mesh = gm; n.MaterialOverride = mm;
 			n.CastShadow = castShadows ? G.GeometryInstance3D.ShadowCastingSetting.On : G.GeometryInstance3D.ShadowCastingSetting.Off;
-			n.Visible = true; entry.frame = Time.frameCount;
+			n.Visible = true; entry.frame = CW.Port.GameTime.frameCount;
 		}
-		internal static void EndFrameDrawn() { foreach (var d in s_Drawn) if (d.frame != Time.frameCount && d.node != null && G.GodotObject.IsInstanceValid(d.node)) d.node.Visible = false; }
+		internal static void EndFrameDrawn() { foreach (var d in s_Drawn) if (d.frame != CW.Port.GameTime.frameCount && d.node != null && G.GodotObject.IsInstanceValid(d.node)) d.node.Visible = false; }
 		public static void SetRenderTarget(RenderTexture rt) => RenderTexture.active = rt;
 		/// Unity: draws the mesh immediately, with the pass last selected by Material.SetPass, in the current GL matrices
 		/// (identity after GL.LoadIdentity -> mesh vertices are clip space, as Quads builds them for DepthOfField34).
@@ -419,7 +349,7 @@ namespace UnityEngine
 		static int s_Mode = -1;
 		static readonly List<ImageEffects.GLVertex> s_Verts = new();
 		static Vector4 s_Tc0, s_Tc1;
-		static UnityEngine.Color s_Color = UnityEngine.Color.white;
+		static CW.Port.Color s_Color = CW.Port.Color.white;
 
 		/// current clip-space position of a Unity vertex (GL.LoadOrtho maps 0..1 to [-1,1] like glOrtho(0,1,0,1,-1,100))
 		internal static Vector3 Project(Vector3 p)
@@ -440,11 +370,11 @@ namespace UnityEngine
 		public static void LoadOrtho() { s_Modelview = Matrix4x4.identity; s_Projection = Matrix4x4.Ortho(0f, 1f, 0f, 1f, -1f, 100f); }
 		public static void LoadIdentity() => s_Modelview = Matrix4x4.identity;
 		/// Unity: ortho 0..pixelWidth, 0..pixelHeight with the origin top-left (y down)
-		public static void LoadPixelMatrix() => LoadPixelMatrix(0f, Screen.width, Screen.height, 0f);
+		public static void LoadPixelMatrix() => LoadPixelMatrix(0f, Display.width, Display.height, 0f);
 		public static void LoadPixelMatrix(float left, float right, float bottom, float top) { s_Modelview = Matrix4x4.identity; s_Projection = Matrix4x4.Ortho(left, right, bottom, top, -1f, 100f); }
 		public static void LoadProjectionMatrix(Matrix4x4 mat) => s_Projection = mat;
 		public static void MultMatrix(Matrix4x4 mat) => s_Modelview = s_Modelview * mat;
-		public static void Begin(int mode) { s_Mode = mode; s_Verts.Clear(); s_Tc0 = s_Tc1 = new Vector4(0f, 0f, 0f, 1f); s_Color = UnityEngine.Color.white; }
+		public static void Begin(int mode) { s_Mode = mode; s_Verts.Clear(); s_Tc0 = s_Tc1 = new Vector4(0f, 0f, 0f, 1f); s_Color = CW.Port.Color.white; }
 		public static void End()
 		{
 			if (s_Mode < 0) return;
@@ -460,7 +390,7 @@ namespace UnityEngine
 		public static void TexCoord2(float x, float y) { s_Tc0 = new Vector4(x, y, 0f, 1f); }
 		public static void TexCoord(Vector3 v) { s_Tc0 = new Vector4(v.x, v.y, v.z, 1f); }
 		public static void MultiTexCoord2(int unit, float x, float y) { if (unit == 0) s_Tc0 = new Vector4(x, y, 0f, 1f); else s_Tc1 = new Vector4(x, y, 0f, 1f); }
-		public static void Color(UnityEngine.Color c) => s_Color = c;
+		public static void Color(CW.Port.Color c) => s_Color = c;
 		public static void Viewport(Rect pixelRect) { }
 		public static void Flush() { }
 		public static bool wireframe { get; set; }
@@ -469,21 +399,6 @@ namespace UnityEngine
 		/// generated pass whose culling is fixed at generation time, so the state is recorded only.
 		public static bool revertBackfacing { get; private set; }
 		public static void SetRevertBackfacing(bool revertBackFaces) => revertBackfacing = revertBackFaces;
-	}
-	public static class Gizmos
-	{
-		public static Color color { get; set; }
-		public static Matrix4x4 matrix { get; set; }
-		public static void DrawLine(Vector3 from, Vector3 to) { }
-		public static void DrawWireSphere(Vector3 center, float radius) { }
-		public static void DrawSphere(Vector3 center, float radius) { }
-		public static void DrawWireCube(Vector3 center, Vector3 size) { }
-		public static void DrawCube(Vector3 center, Vector3 size) { }
-		public static void DrawIcon(Vector3 center, string name) { }
-		public static void DrawIcon(Vector3 center, string name, bool allowScaling) { }
-		public static void DrawRay(Vector3 from, Vector3 direction) { }
-		public static void DrawRay(Ray r) { }
-		public static void DrawGUITexture(Rect screenRect, Texture texture) { }
 	}
 	public static class GeometryUtility
 	{

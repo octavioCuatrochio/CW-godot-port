@@ -1,3 +1,5 @@
+using CW.Port;
+using CW.UI;
 using System.Collections.Generic;
 using G = Godot;
 
@@ -47,7 +49,7 @@ namespace CW.UI
 
 			var kills = f.Kills;
 			float bw = Background.GetWidth(), bh = Background.GetHeight();
-			float now = UnityEngine.Time.realtimeSinceStartup;
+			float now = CW.Port.GameTime.realtimeSinceStartup;
 			for (int i = 0; i < m_Rows.Count; i++)
 			{
 				var row = m_Rows[i];
@@ -84,9 +86,9 @@ namespace CW.UI
 				}
 				else { killerColor = k.killerColor; victimColor = k.beefColor; }
 				UiText.Set(row.Killer, k.killer, 14, killerColor, tc);
-				UiText.Place(row.Killer, 155f, 13f, 200f, 25f, UnityEngine.TextAnchor.UpperRight, true);
+				UiText.Place(row.Killer, 155f, 13f, 200f, 25f, CW.UI.TextAnchor.UpperRight, true);
 				UiText.Set(row.Victim, k.beef, 14, victimColor, tc);
-				UiText.Place(row.Victim, 418f, 13f, 200f, 25f, UnityEngine.TextAnchor.UpperLeft, true);
+				UiText.Place(row.Victim, 418f, 13f, 200f, 25f, CW.UI.TextAnchor.UpperLeft, true);
 			}
 		}
 	}

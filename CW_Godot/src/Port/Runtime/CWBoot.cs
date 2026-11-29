@@ -1,7 +1,8 @@
 using System;
 using System.Linq;
 using G = Godot;
-using UnityEngine;
+using CW.Port;
+using CW.UI;
 
 namespace CW
 {
@@ -20,7 +21,7 @@ namespace CW
 			UnityRuntime.WorldRoot = world;
 			AddChild(new CW.Net.NetNode { Name = "Net" });   // the network endpoint (REWRITE 3.6e): same path on every peer
 			AddChild(new CW.Port.FramePhase { Name = "FrameMid", ProcessPriority = 500, Step = UnityRuntime.FrameMid });
-			AddChild(new CW.Port.FramePhase { Name = "FrameAnimCatchUp", ProcessPriority = 551, Step = UnityEngine.Animation.CatchUp });
+			AddChild(new CW.Port.FramePhase { Name = "FrameAnimCatchUp", ProcessPriority = 551, Step = CW.Port.Animation.CatchUp });
 			AddChild(new CW.Port.FramePhase { Name = "FrameParticles", ProcessPriority = 600, Step = UnityRuntime.FrameParticles });   // after the AnimationHosts (550)
 			AddChild(new CW.Port.FramePhase { Name = "FrameEnd", ProcessPriority = 2000, Step = AfterFrame });
 			var layer = new G.CanvasLayer { Name = "UnityGUI", Layer = 100 };
@@ -41,7 +42,7 @@ namespace CW
 			{
 				var eargs = G.OS.GetCmdlineArgs(); int ri = System.Array.IndexOf(eargs, "--resolution");
 				var wh = (ri >= 0 && ri + 1 < eargs.Length ? eargs[ri + 1] : "1366x768").Split('x');
-				UnityEngine.Screen.HeadlessSize = new G.Vector2I(int.Parse(wh[0]), int.Parse(wh[1]));
+				CW.Port.Display.HeadlessSize = new G.Vector2I(int.Parse(wh[0]), int.Parse(wh[1]));
 			}
 			// game run modes: --cw-dedicated (the original's dedicated-server path) and --cw-game-args "<args>" (the game's own
 			// command-line switches); test tooling goes to the dev harness (Port/Dev), added only when a test switch is given
@@ -62,20 +63,20 @@ namespace CW
 				// game code catches and routes most exceptions to its in-game console; surface them in the Godot log
 				System.AppDomain.CurrentDomain.FirstChanceException += (_, e) =>
 				{
-					if (e.Exception is System.Reflection.TargetInvocationException || e.Exception is ExitGUIException) return;
+					if (e.Exception is System.Reflection.TargetInvocationException || e.Exception is UiExitException) return;
 					G.GD.PrintErr("[first-chance] " + e.Exception.GetType().Name + ": " + e.Exception.Message + "\n" + new System.Diagnostics.StackTrace(1, true).ToString().Split('\n').Take(6).Aggregate((a, b) => a + "\n" + b));
 				};
 			} // the game's own switch: log caught exceptions
 			int i = System.Array.IndexOf(args, "--cw-scene");
 			string level = i >= 0 && i + 1 < args.Length ? args[i + 1] : "splash";
-			UnityEngine.Application.LoadLevel(level);
+			SceneManagerShim.LoadLevel(level, false);
 			CW.Dev.DevHarness.Instance?.Parse(args);
 		}
 		/// game console lines seen so far (text -> real time first seen): the game root mirrors the in-game console; the dev
 		/// harness's "@<text>+<s>" triggers and the dedicated path read it. Other shim code reports moments with Event().
 		internal static readonly System.Collections.Generic.Dictionary<string, float> ConsoleSeen = new();
 		internal static bool AnyConsole;
-		public static void Event(string text) => ConsoleSeen.TryAdd(text, UnityEngine.Time.realtimeSinceStartup);
+		public static void Event(string text) => ConsoleSeen.TryAdd(text, CW.Port.GameTime.realtimeSinceStartup);
 		static bool s_Dedicated, s_DedicatedSet;
 		static readonly System.Reflection.FieldInfo s_FormsField = typeof(Forms).GetField("forms", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
 		static string s_GameArgs;
@@ -90,15 +91,15 @@ namespace CW
 			var dh = CW.Dev.DevHarness.Instance;
 			dh?.TickA();
 			// --cw-debug: mirror the game's own in-game console (Console.Entries) into the Godot log
-			if ((DebugMode || AnyConsole) && UnityEngine.Object.FindObjectOfType(typeof(Console)) != null && SingletoneForm<Console>.Instance != null)
+			if ((DebugMode || AnyConsole) && CW.Port.Object.FindObjectOfType(typeof(Console)) != null && SingletoneForm<Console>.Instance != null)
 				try
 				{
 					foreach (var le in Console.Entries)
 						if (m_SeenLog.Add(le))
 						{
 							string line = le.text.Split('\n')[0];
-							ConsoleSeen.TryAdd(line.Trim(), UnityEngine.Time.realtimeSinceStartup);
-							if (DebugMode) G.GD.Print($"[game {UnityEngine.Time.realtimeSinceStartup:F1}s] " + line);
+							ConsoleSeen.TryAdd(line.Trim(), CW.Port.GameTime.realtimeSinceStartup);
+							if (DebugMode) G.GD.Print($"[game {CW.Port.GameTime.realtimeSinceStartup:F1}s] " + line);
 						}
 				}
 				catch (System.NullReferenceException) { }   // console form not created yet
@@ -110,19 +111,19 @@ namespace CW
 			if (s_LoginEmail != null && !Main.StandaloneLogined && Main.StandaloneMail != s_LoginEmail) Main.StandaloneMail = s_LoginEmail;
 			if (s_LoginPass != null && !Main.StandaloneLogined)
 			{
-				var pg = UnityEngine.Object.FindObjectOfType<PopupGUI>();
+				var pg = CW.Port.Object.FindObjectOfType<PopupGUI>();
 				if (pg != null) { Main.PassHashed = false; s_PassField.SetValue(pg, s_LoginPass); s_UseHashed.SetValue(pg, false); }
 			}
 			// set after the login (Main.Init must still build the GUI for the login popup) and before Login.OnInitUserSuccess,
 			// which then runs LoadProfile.ServerInit instead of the player's menu
-			if (s_Dedicated && !s_DedicatedSet && ConsoleSeen.ContainsKey("Login Finished") && UnityEngine.Object.FindObjectOfType<Peer>() != null) { Peer.Dedicated = true; s_DedicatedSet = true; G.GD.Print("[cw] dedicated server mode"); }
+			if (s_Dedicated && !s_DedicatedSet && ConsoleSeen.ContainsKey("Login Finished") && CW.Port.Object.FindObjectOfType<Peer>() != null) { Peer.Dedicated = true; s_DedicatedSet = true; G.GD.Print("[cw] dedicated server mode"); }
 			// dedicated: no player GUI (MainGUI reads Peer.ClientGame.LocalPlayer, which a dedicated server never has)
-			if (s_DedicatedSet && UnityEngine.Object.FindObjectOfType<Forms>() is { } fs && s_FormsField.GetValue(fs) is MonoEvented[] all)
+			if (s_DedicatedSet && CW.Port.Object.FindObjectOfType<Forms>() is { } fs && s_FormsField.GetValue(fs) is MonoEvented[] all)
 				foreach (var f in all)
 					if (f != null && f.GetType().Name.Contains("GUI") && f.isUpdating) { f.isUpdating = false; if (f is Form ff) ff.isRendering = false; }
 			if (s_GameArgs != null)
 			{
-				foreach (var host in new UnityEngine.MonoBehaviour[] { UnityEngine.Object.FindObjectOfType<Main>(), UnityEngine.Object.FindObjectOfType<SplashController>() })
+				foreach (var host in new CW.Port.MonoBehaviour[] { CW.Port.Object.FindObjectOfType<Main>(), CW.Port.Object.FindObjectOfType<SplashController>() })
 				{
 					var cla = host switch { Main m => m.commandLineArgs, SplashController sc => sc.commandLineArgs, _ => null };
 					if (cla == null || cla.CmdLine.Contains(s_GameArgs)) continue;
@@ -132,13 +133,13 @@ namespace CW
 			}
 			dh?.TickC();
 		}
-		public override void _Input(G.InputEvent e) => UnityEngine.Input.HandleGodotEvent(e);
+		public override void _Input(G.InputEvent e) => CW.Port.GameInput.HandleGodotEvent(e);
 		bool m_Focused = true;
 		public override void _Process(double delta)
 		{
 			// Application.runInBackground == false: Unity stops updating/rendering while the window is not focused
-			if (!UnityEngine.Application.runInBackground && UnityEngine.Application.isPlaying && !m_Focused) return;
-			UnityEngine.Input.BeginFrame();
+			if (!CW.Port.App.runInBackground && !m_Focused) return;
+			CW.Port.GameInput.BeginFrame();
 			UnityRuntime.FrameRunning = true;
 			UnityRuntime.FrameBegin(delta);   // Update / Mid / LateUpdate / End follow in Godot's process order (REWRITE 3.6c)
 		}
@@ -157,7 +158,7 @@ namespace CW
 			SceneVisuals.FitPending();
 			CW.Port.LocalDataServer.Tick();
 			FrameDriver();
-			if (UnityRuntime.QuitRequested) { UnityEngine.LoadTiming.Print("quit"); UnityRuntime.ApplicationQuit(); GetTree().Quit(); }
+			if (UnityRuntime.QuitRequested) { CW.Port.LoadTiming.Print("quit"); UnityRuntime.ApplicationQuit(); GetTree().Quit(); }
 		}
 		public override void _Notification(int what)
 		{

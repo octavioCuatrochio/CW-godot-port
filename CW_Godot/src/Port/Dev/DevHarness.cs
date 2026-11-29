@@ -1,7 +1,8 @@
 using System;
 using System.Linq;
 using G = Godot;
-using UnityEngine;
+using CW.Port;
+using CW.UI;
 
 namespace CW.Dev
 {
@@ -11,6 +12,12 @@ namespace CW.Dev
 	/// where CWBoot's driver ran them, in the same order (TickA, game console mirror, TickB, game login/dedicated, TickC).
 	public partial class DevHarness : G.Node
 	{
+		/// Peer.ServerGame, or null before the Peer singleton exists (Peer.ServerGame dereferences it)
+		/// (reads the protected singleton field: the Instance getter logs "Peer instance not found." on every miss)
+		static readonly System.Reflection.FieldInfo s_PeerField = typeof(SingletoneForm<Peer>).GetField("instance", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+		static BaseServerGame ServerGameOrNull => s_PeerField.GetValue(null) is Peer p && p ? Peer.ServerGame : null;
+		static BaseClientGame ClientGameOrNull => s_PeerField.GetValue(null) is Peer p && p ? Peer.ClientGame : null;
+
 		internal static DevHarness Instance;
 		/// the switches that are run modes of the game itself, not test tooling (handled by CWBoot)
 		static readonly string[] s_GameSwitches = { "--cw-debug", "--cw-scene", "--cw-dedicated", "--cw-game-args", "--cw-net" };
@@ -19,7 +26,7 @@ namespace CW.Dev
 		internal void ParseEarly(string[] args)
 		{
 			if (System.Array.IndexOf(args, "--cw-httpdebug") >= 0) CVars.n_httpDebug = true;
-			if (System.Array.IndexOf(args, "--cw-loadprofile") >= 0) { UnityEngine.LoadTiming.On = true; G.GD.Print("[cw-loadprofile] on"); }   // NATIVE_PLAN 1.1
+			if (System.Array.IndexOf(args, "--cw-loadprofile") >= 0) { CW.Port.LoadTiming.On = true; G.GD.Print("[cw-loadprofile] on"); }   // NATIVE_PLAN 1.1
 			// test switches for the server flow: shorten the run to a few matches / force a round end by time
 			{ int mi = System.Array.IndexOf(args, "--cw-maxmatches"); if (mi >= 0 && mi + 1 < args.Length && int.TryParse(args[mi + 1], out var mm)) CVars.n_maxMatches = mm; }
 			{ int mt = System.Array.IndexOf(args, "--cw-matchtime"); if (mt >= 0 && mt + 1 < args.Length && float.TryParse(args[mt + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var mv)) CVars.g_matchMaxTime = mv; }
@@ -74,7 +81,7 @@ namespace CW.Dev
 		/// a moment other shim code reports (e.g. "rpc SpawnFromServer"), usable as an "@<text>+<s>" trigger
 		void AimFire()
 		{
-			var cg = Peer.ClientGame; var me = cg?.LocalPlayer; var cam = UnityEngine.Camera.main;
+			var cg = ClientGameOrNull; var me = cg?.LocalPlayer; var cam = CW.Port.Camera.main;
 			if (me == null || !me.IsAlive || me.Controller == null || cam == null) return;
 			// real other players only: BaseClientGame.AddPlayers adds decoy entities; only EntityNetPlayer.Init (decoys) sets
 			// _fakeUserId != 0 (_prototype is no marker: every entity gets it at spawn, EntityNetPlayer.cs:560)
@@ -92,9 +99,9 @@ namespace CW.Dev
 			var target = enemies.OrderBy(e => (e.Position - from).sqrMagnitude).First();
 			var dir = (target.NeckPosition - from).normalized; var fwd = cam.transform.forward;
 			// feedback on the camera's actual forward: yaw (about world up) and pitch errors in degrees
-			float yawErr = UnityEngine.Vector3.Angle(new UnityEngine.Vector3(fwd.x, 0, fwd.z), new UnityEngine.Vector3(dir.x, 0, dir.z))
-				* System.Math.Sign(UnityEngine.Vector3.Cross(new UnityEngine.Vector3(fwd.x, 0, fwd.z), new UnityEngine.Vector3(dir.x, 0, dir.z)).y);
-			float pitchErr = UnityEngine.Mathf.Asin(dir.y) * UnityEngine.Mathf.Rad2Deg - UnityEngine.Mathf.Asin(UnityEngine.Mathf.Clamp(fwd.y, -1, 1)) * UnityEngine.Mathf.Rad2Deg;
+			float yawErr = CW.Port.Vector3.Angle(new CW.Port.Vector3(fwd.x, 0, fwd.z), new CW.Port.Vector3(dir.x, 0, dir.z))
+				* System.Math.Sign(CW.Port.Vector3.Cross(new CW.Port.Vector3(fwd.x, 0, fwd.z), new CW.Port.Vector3(dir.x, 0, dir.z)).y);
+			float pitchErr = CW.Port.Mathf.Asin(dir.y) * CW.Port.Mathf.Rad2Deg - CW.Port.Mathf.Asin(CW.Port.Mathf.Clamp(fwd.y, -1, 1)) * CW.Port.Mathf.Rad2Deg;
 			var st = me.Controller.state;
 			st.euler.y += yawErr; st.euler.x -= pitchErr;   // ClientMoveController: mouse up lowers euler.x
 			bool onTarget = System.Math.Abs(yawErr) < 3f && System.Math.Abs(pitchErr) < 3f;
@@ -130,8 +137,8 @@ namespace CW.Dev
 			internal bool Due(int frame)
 			{
 				if (m_Fired) return false;
-				bool due = m_After != null ? Seen.TryGetValue(m_After, out float at) && UnityEngine.Time.realtimeSinceStartup >= at + m_Delay
-					: m_Sec >= 0f ? UnityEngine.Time.realtimeSinceStartup >= m_Sec : frame >= m_FrameAt;
+				bool due = m_After != null ? Seen.TryGetValue(m_After, out float at) && CW.Port.GameTime.realtimeSinceStartup >= at + m_Delay
+					: m_Sec >= 0f ? CW.Port.GameTime.realtimeSinceStartup >= m_Sec : frame >= m_FrameAt;
 				if (due) { m_Fired = true; FiredFrame = frame; }
 				return due;
 			}
@@ -181,15 +188,15 @@ namespace CW.Dev
 		static int s_Cam = -1; static bool s_NoFog;   // --cw-nofog: diagnostics only   // --cw-cam <i>: enable the i-th camera of the scene (map viewing without a match)
 		void Dump()
 		{
-			G.GD.Print($"[cw-dump] frame {m_Frame} t={UnityEngine.Time.realtimeSinceStartup:F1}s level={UnityEngine.Application.loadedLevelName} screen={UnityEngine.Screen.width}x{UnityEngine.Screen.height}");
-			foreach (var mr in UnityEngine.Object.FindObjectsOfType<UnityEngine.MeshRenderer>()) if (mr.gameObject.name is "USEC_LOD0" or "Bear_LOD0") foreach (var mm in mr.m_Materials) G.GD.Print($"[cw-dump] char {mr.gameObject.name} active={mr.gameObject.activeInHierarchy} mat={mm?.name} sh={mm?.shader?.m_Name} detail={(mm?.GetTexture("_DetailTex") as UnityEngine.Texture)?.name ?? "null"} godot={(mm?.GetTexture("_DetailTex") as UnityEngine.Texture)?.GodotTexture != null}");
-			foreach (var rr in UnityEngine.Object.FindObjectsOfType<UnityEngine.Renderer>()) { string pp = ""; for (var t = rr.transform; t != null; t = t.parent) pp = t.name + (pp == "" ? "" : "/" + pp); if (!pp.Contains("client_weapon") && !pp.Contains("weapon_wv") && !pp.Contains("WeaponView") && !pp.Contains("pm_")) continue; G.GD.Print($"[cw-dump] wpn {pp} en={rr.enabled} act={rr.gameObject.activeInHierarchy} vis={(rr.m_Godot as G.Node3D)?.IsVisibleInTree()} layer={rr.gameObject.layer} mats={string.Join(",", rr.m_Materials.Select(m => m?.name + "/" + m?.shader?.m_Name))}"); }
-			foreach (var l in UnityEngine.Object.FindObjectsOfType<UnityEngine.Light>()) G.GD.Print($"[cw-dump] light {l.gameObject.name} enabled={l.isActiveAndEnabled} type={l.type} pos={l.transform.position} fwd={l.transform.forward} col={l.color} int={l.intensity} range={l.range} mask={l.cullingMask:X}");
-			foreach (var c in UnityEngine.Object.FindObjectsOfType<UnityEngine.Camera>())
+			G.GD.Print($"[cw-dump] frame {m_Frame} t={CW.Port.GameTime.realtimeSinceStartup:F1}s level={CW.Port.App.loadedLevelName} screen={CW.Port.Display.width}x{CW.Port.Display.height}");
+			foreach (var mr in CW.Port.Object.FindObjectsOfType<CW.Port.MeshRenderer>()) if (mr.gameObject.name is "USEC_LOD0" or "Bear_LOD0") foreach (var mm in mr.m_Materials) G.GD.Print($"[cw-dump] char {mr.gameObject.name} active={mr.gameObject.activeInHierarchy} mat={mm?.name} sh={mm?.shader?.m_Name} detail={(mm?.GetTexture("_DetailTex") as CW.Port.Texture)?.name ?? "null"} godot={(mm?.GetTexture("_DetailTex") as CW.Port.Texture)?.GodotTexture != null}");
+			foreach (var rr in CW.Port.Object.FindObjectsOfType<CW.Port.Renderer>()) { string pp = ""; for (var t = rr.transform; t != null; t = t.parent) pp = t.name + (pp == "" ? "" : "/" + pp); if (!pp.Contains("client_weapon") && !pp.Contains("weapon_wv") && !pp.Contains("WeaponView") && !pp.Contains("pm_")) continue; G.GD.Print($"[cw-dump] wpn {pp} en={rr.enabled} act={rr.gameObject.activeInHierarchy} vis={(rr.m_Godot as G.Node3D)?.IsVisibleInTree()} layer={rr.gameObject.layer} mats={string.Join(",", rr.m_Materials.Select(m => m?.name + "/" + m?.shader?.m_Name))}"); }
+			foreach (var l in CW.Port.Object.FindObjectsOfType<CW.Port.Light>()) G.GD.Print($"[cw-dump] light {l.gameObject.name} enabled={l.isActiveAndEnabled} type={l.type} pos={l.transform.position} fwd={l.transform.forward} col={l.color} int={l.intensity} range={l.range} mask={l.cullingMask:X}");
+			foreach (var c in CW.Port.Object.FindObjectsOfType<CW.Port.Camera>())
 				G.GD.Print($"[cw-dump] camera {c.gameObject.name} active={c.gameObject.activeInHierarchy} enabled={c.enabled} depth={c.depth} clear={c.clearFlags} mask={c.cullingMask:X} pos={c.transform.position} euler={c.transform.eulerAngles} rt={(c.targetTexture != null)}");
 			try
 			{
-				var lp = Peer.ClientGame?.LocalPlayer; var w = lp?.Ammo?.CurrentWeapon;
+				var lp = ClientGameOrNull?.LocalPlayer; var w = lp?.Ammo?.CurrentWeapon;
 				if (lp?.Ammo is { } am)
 				{
 					const System.Reflection.BindingFlags bf = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
@@ -200,23 +207,23 @@ namespace CW.Dev
 						if (bw is ClientWeapon cw)
 							G.GD.Print($"[cw-dump] {tag} {cw.GetInstanceID()} visible={cw.Visible} renderers={cw.RenderersCurrent.Count}: {string.Join(", ", cw.RenderersCurrent.Where(r => r != null).Take(6).Select(r => r.gameObject.name + "/" + r.GetType().Name + " en=" + r.enabled + " godot=" + (r.m_Godot == null ? "null" : ((r.m_Godot as G.Node3D)?.IsVisibleInTree().ToString() ?? "?"))))}");
 				}
-				if (Peer.ClientGame != null) G.GD.Print($"[cw-dump] players: {string.Join(", ", Peer.ClientGame.AllPlayers.Select(pl => pl.playerInfo.Nick + (pl.IsDeadOrSpectactor ? "(dead/spec)" : " @" + pl.Position + " hp=" + pl.playerInfo.Health + " ar=" + pl.playerInfo.armor)))}");
+				if (ClientGameOrNull != null) G.GD.Print($"[cw-dump] players: {string.Join(", ", ClientGameOrNull.AllPlayers.Select(pl => pl.playerInfo.Nick + (pl.IsDeadOrSpectactor ? "(dead/spec)" : " @" + pl.Position + " hp=" + pl.playerInfo.Health + " ar=" + pl.playerInfo.armor)))}");
 				int nmc = 0;
-				foreach (var mcx in UnityEngine.Object.FindObjectsOfType<UnityEngine.MeshCollider>())
+				foreach (var mcx in CW.Port.Object.FindObjectsOfType<CW.Port.MeshCollider>())
 				{
 					if ((mcx.gameObject.name != "zabor" && mcx.gameObject.name != "Fura") || nmc++ >= 4) continue;
-					var bshape = mcx.m_Shape?.Shape as G.ConcavePolygonShape3D; var mr = mcx.gameObject.GetComponent<UnityEngine.MeshRenderer>();
+					var bshape = mcx.m_Shape?.Shape as G.ConcavePolygonShape3D; var mr = mcx.gameObject.GetComponent<CW.Port.MeshRenderer>();
 					G.Aabb ca = default; bool first = true;
 					if (bshape != null) foreach (var pnt in bshape.Data) { var wp = mcx.m_Shape.GlobalTransform * pnt; if (first) { ca = new G.Aabb(wp, G.Vector3.Zero); first = false; } else ca = ca.Expand(wp); }
 					var vis = mr?.m_Godot is G.MeshInstance3D mi ? mi.GlobalTransform * mi.GetAabb() : default;
 					G.GD.Print($"[cw-dump] collider {mcx.gameObject.name}: shape {ca.Position}+{ca.Size} | visual {vis.Position}+{vis.Size}");
 				}
-				foreach (var ccx in UnityEngine.Object.FindObjectsOfType<UnityEngine.CharacterController>().Where(c => c.gameObject.activeInHierarchy))
+				foreach (var ccx in CW.Port.Object.FindObjectsOfType<CW.Port.CharacterController>().Where(c => c.gameObject.activeInHierarchy))
 					G.GD.Print($"[cw-dump] cct '{ccx.gameObject.name}' root='{ccx.transform.root.name}' layer={ccx.gameObject.layer} grounded={ccx.isGrounded} flags={ccx.collisionFlags} vel={ccx.velocity} pos={ccx.transform.position} r={ccx.radius} h={ccx.height} center={ccx.center} lossy={ccx.transform.lossyScale} gshape={(ccx.m_Shape?.Shape is G.CapsuleShape3D cs ? "capsule r=" + cs.Radius + " h=" + cs.Height : ccx.m_Shape?.Shape?.GetClass())} body={(ccx.m_Body == null ? "null" : ccx.m_Body.Name + " " + ccx.m_Body.GetClass() + " shapeDisabled=" + ccx.m_Shape?.Disabled + " at " + ((G.Node3D)ccx.m_Body).GlobalPosition)}");
 				try { G.GD.Print($"[cw-dump] cmd buttons=0x{eCache.PlayerCmd.buttons:X} cheat=0x{eCache.PlayerCmd.CheatButtons:X}"); } catch { }
-				G.GD.Print($"[cw-dump] input: H={UnityEngine.Input.GetAxis("Horizontal"):F2} V={UnityEngine.Input.GetAxis("Vertical"):F2} jump={UnityEngine.Input.GetButton("Jump")} mouse=({UnityEngine.Input.GetAxis("Mouse X"):F2},{UnityEngine.Input.GetAxis("Mouse Y"):F2}) anyKey={UnityEngine.Input.anyKey}");
-				if (lp != null && Peer.ServerGame != null)
-					foreach (var sp in Peer.ServerGame.ServerNetPlayers)
+				G.GD.Print($"[cw-dump] input: H={CW.Port.GameInput.GetAxis("Horizontal"):F2} V={CW.Port.GameInput.GetAxis("Vertical"):F2} jump={CW.Port.GameInput.GetButton("Jump")} mouse=({CW.Port.GameInput.GetAxis("Mouse X"):F2},{CW.Port.GameInput.GetAxis("Mouse Y"):F2}) anyKey={CW.Port.GameInput.anyKey}");
+				if (lp != null && ServerGameOrNull != null)
+					foreach (var sp in ServerGameOrNull.ServerNetPlayers)
 						G.GD.Print($"[cw-dump] server player {sp.playerInfo.Nick}: pos={sp.Position} | client pos={lp.Position} target={lp.Prediction.Target} instantly={lp.Prediction.Instantly}");
 				if (lp != null) G.GD.Print($"[cw-dump] local player: dead/spec={lp.IsDeadOrSpectactor} weapon={(w == null ? "none" : w.name + " clip=" + w.state.clips + " bag=" + w.state.bagSize)}");
 			}
@@ -230,9 +237,9 @@ namespace CW.Dev
 					foreach (var ch in n.GetChildren()) A(ch);
 				}
 				A(GetTree().Root);
-				G.GD.Print($"[cw-dump] audio players {players}, playing {playing}: {string.Join(", ", names.Take(12))}; Play calls {UnityEngine.AudioBridge.Plays}, null clips {UnityEngine.AudioBridge.NullClips}: {string.Join(", ", UnityEngine.AudioBridge.NullNames.Take(10))}");
+				G.GD.Print($"[cw-dump] audio players {players}, playing {playing}: {string.Join(", ", names.Take(12))}; Play calls {CW.Port.AudioBridge.Plays}, null clips {CW.Port.AudioBridge.NullClips}: {string.Join(", ", CW.Port.AudioBridge.NullNames.Take(10))}");
 			}
-			foreach (var an in UnityEngine.Object.FindObjectsOfType<UnityEngine.Animation>())
+			foreach (var an in CW.Port.Object.FindObjectsOfType<CW.Port.Animation>())
 			{
 				if (!an.gameObject.activeInHierarchy || an.transform.root.name != "client_dm_game" && !an.transform.root.name.StartsWith("client_")) continue;
 				var on = an.m_States.Where(st => st.m_Enabled).Select(st => $"{st.m_Name}@{st.time:F2}w{st.weight:F2}").ToList();
@@ -273,28 +280,28 @@ namespace CW.Dev
 					foreach (var a3 in alphaList.Take(30)) G.GD.Print($"[cw-dump] alpha {a3}");
 					{
 						var hist = new System.Collections.Generic.Dictionary<string, int>();
-						foreach (var mr in UnityEngine.Object.FindObjectsOfType<UnityEngine.MeshRenderer>())
+						foreach (var mr in CW.Port.Object.FindObjectsOfType<CW.Port.MeshRenderer>())
 						{
 							if (mr.m_Godot is not G.MeshInstance3D gmi || !gmi.IsVisibleInTree()) continue;
 							var m0 = gmi.GetSurfaceOverrideMaterialCount() > 0 ? gmi.GetActiveMaterial(0) : null;
-							string k = $"lmIdx={(mr.lightmapIndex is >= 0 and < 254 ? "in" : mr.lightmapIndex.ToString())} lmCount={UnityEngine.SceneVisuals.Lightmaps.Count} mat={(m0 is G.ShaderMaterial q ? System.IO.Path.GetFileNameWithoutExtension(q.Shader.ResourcePath) + ":lm=" + q.GetShaderParameter("use_lightmap") : m0?.GetType().Name ?? "none")}";
+							string k = $"lmIdx={(mr.lightmapIndex is >= 0 and < 254 ? "in" : mr.lightmapIndex.ToString())} lmCount={CW.Port.SceneVisuals.Lightmaps.Count} mat={(m0 is G.ShaderMaterial q ? System.IO.Path.GetFileNameWithoutExtension(q.Shader.ResourcePath) + ":lm=" + q.GetShaderParameter("use_lightmap") : m0?.GetType().Name ?? "none")}";
 							hist[k] = (hist.TryGetValue(k, out var hv) ? hv : 0) + 1;
 							if (m0 is G.ShaderMaterial q2 && q2.Shader?.ResourcePath?.Contains("/gen/") != true && hist[k] <= 3) G.GD.Print($"[cw-dump] legacy {mr.gameObject.name} {string.Join(",", mr.m_Materials.Select(x => x?.name + "/" + x?.shader?.m_Name))}");
 							if (m0 is G.StandardMaterial3D && hist[k] <= 6) { string pp = ""; for (var t = mr.transform; t != null; t = t.parent) pp = t.name + (pp == "" ? "" : "/" + pp); G.GD.Print($"[cw-dump] stdmat {pp} mats={mr.m_Materials.Length}:{string.Join(",", mr.m_Materials.Select(x => x == null ? "null" : x.name + "/" + x.shader?.m_Name))} lmIdx={mr.lightmapIndex}"); }
 						}
 						foreach (var kv in hist.OrderByDescending(x => x.Value)) G.GD.Print($"[cw-dump] lmhist {kv.Value} {kv.Key}");
 					}
-					G.GD.Print($"[cw-dump] env: ambient={UnityEngine.RenderSettings.ambientLight} lightmaps={UnityEngine.LightmapSettings.lightmaps?.Length}");
+					G.GD.Print($"[cw-dump] env: ambient={CW.Port.RenderSettings.ambientLight} lightmaps={CW.Port.LightmapSettings.lightmaps?.Length}");
 				}
 			}
-			foreach (var mr in UnityEngine.Object.FindObjectsOfType<UnityEngine.MeshRenderer>())
+			foreach (var mr in CW.Port.Object.FindObjectsOfType<CW.Port.MeshRenderer>())
 			{
 				if (!mr.gameObject.activeInHierarchy || mr.m_Godot == null || !mr.m_Godot.IsVisibleInTree()) continue;
 				string pth = ""; bool underWeapon = false;
 				for (var t = mr.transform; t != null; t = t.parent) { pth = t.name + (pth == "" ? "" : "/" + pth); if (t.name == "Arms_Weapons_Bone") underWeapon = true; }
 				if (!underWeapon) continue;
 				var gp = Transform.FromGodot(mr.m_Godot.GlobalPosition);
-				G.GD.Print($"[cw-dump] weapon part {pth.Substring(Math.Max(0, pth.Length - 90))}: unity {mr.transform.position} godot {gp} d={(gp - mr.transform.position).magnitude:F2} localAabb={((G.MeshInstance3D)mr.m_Godot).GetAabb()} scale={((G.Node3D)mr.m_Godot).GlobalBasis.Scale} mesh={(mr.GetComponent<UnityEngine.MeshFilter>()?.sharedMesh?.name)}");
+				G.GD.Print($"[cw-dump] weapon part {pth.Substring(Math.Max(0, pth.Length - 90))}: unity {mr.transform.position} godot {gp} d={(gp - mr.transform.position).magnitude:F2} localAabb={((G.MeshInstance3D)mr.m_Godot).GetAabb()} scale={((G.Node3D)mr.m_Godot).GlobalBasis.Scale} mesh={(mr.GetComponent<CW.Port.MeshFilter>()?.sharedMesh?.name)}");
 			}
 			var gc = CameraBridge.MainCamera;
 			G.GD.Print($"[cw-dump] godot camera: {(gc == null ? "none" : gc.GetPath() + " " + gc.GlobalPosition)}");
@@ -324,11 +331,11 @@ namespace CW.Dev
 			Mat(GetTree().Root);
 			G.GD.Print($"[cw-dump] surfaces: lightmapped {lm} (no tex {lmNoTex}, no lightmap {lmNoLm}, no UV2 {noUv2}); standard {std} (no tex {stdNoTex}); no override {none}; lightmaps loaded {SceneVisuals.Lightmaps.Count} [{string.Join(",", SceneVisuals.Lightmaps.Select(l => l == null ? "null" : l.width + "x" + l.height))}]");
 			{
-				var rs = UnityEngine.Object.FindObjectsOfType<UnityEngine.Renderer>();
+				var rs = CW.Port.Object.FindObjectsOfType<CW.Port.Renderer>();
 				var unbound = rs.Where(r => r.m_Godot == null).ToList();
 				G.GD.Print($"[cw-dump] renderers {rs.Length}, unbound {unbound.Count}");
 				// shadow-distance study: view-space depth range of the visible renderers' world AABBs (Unity space)
-				var mc = UnityEngine.Camera.allCameras.Where(c => c.isActiveAndEnabled && c.targetTexture == null && c.clearFlags != UnityEngine.CameraClearFlags.Depth).OrderBy(c => c.depth).ThenBy(c => c.m_EnableSeq).LastOrDefault();
+				var mc = CW.Port.Camera.allCameras.Where(c => c.isActiveAndEnabled && c.targetTexture == null && c.clearFlags != CW.Port.CameraClearFlags.Depth).OrderBy(c => c.depth).ThenBy(c => c.m_EnableSeq).LastOrDefault();
 				if (mc != null)
 				{
 					var w2c = mc.transform.worldToLocalMatrix; float tanY = Mathf.Tan(mc.fieldOfView * 0.5f * Mathf.Deg2Rad), tanX = tanY * mc.aspect;
@@ -356,26 +363,26 @@ namespace CW.Dev
 					G.GD.Print($"[cw-dump]   unbound {r.GetType().Name} '{r.gameObject.name}' node={(n == null ? "null" : n.GetType().Name + " children=[" + string.Join(",", n.GetChildren().Select(c => c.GetType().Name + ":" + c.Name)) + "]")}");
 				}
 			}
-			foreach (var r in UnityEngine.Object.FindObjectsOfType<UnityEngine.SkinnedMeshRenderer>().Where(r => r.gameObject.activeInHierarchy && r.m_Godot != null && r.m_Godot.IsVisibleInTree()).Take(12))
+			foreach (var r in CW.Port.Object.FindObjectsOfType<CW.Port.SkinnedMeshRenderer>().Where(r => r.gameObject.activeInHierarchy && r.m_Godot != null && r.m_Godot.IsVisibleInTree()).Take(12))
 			{
 				var acl = r.transform.parent?.GetComponent<AutoCustomLod>();
 				string pathx = ""; for (var t = r.transform; t != null; t = t.parent) pathx = t.name + (pathx == "" ? "" : "/" + pathx);
 				G.GD.Print($"[cw-dump] VISIBLE skinned {pathx} unityEnabled={r.enabled} acl={(acl == null ? "none" : "locked=" + acl.locked)} ent={(r.transform.root.GetComponentInChildren<EntityNetPlayer>()?.playerInfo.Nick ?? "-")} mats=[{string.Join(",", r.sharedMaterials.Select(m => m == null ? "null" : $"{m.name}/{m.shader?.name}/fk={(m.m_Props.TryGetValue("_IsFakePlayer", out var fv) ? fv + ":" + fv?.GetType().Name : "none")}"))}] godotMat=[{string.Join(",", Enumerable.Range(0, ((G.MeshInstance3D)r.m_Godot).GetSurfaceOverrideMaterialCount()).Select(i => ((G.MeshInstance3D)r.m_Godot).GetActiveMaterial(i) is G.ShaderMaterial sm ? sm.Shader?.ResourcePath + ":clip=" + sm.GetShaderParameter("fake_player_clip") : ((G.MeshInstance3D)r.m_Godot).GetActiveMaterial(i)?.GetType().Name))}]");
 			}
-			foreach (var r in UnityEngine.Object.FindObjectsOfType<UnityEngine.SkinnedMeshRenderer>().Where(r => r.gameObject.activeInHierarchy).Take(0))
+			foreach (var r in CW.Port.Object.FindObjectsOfType<CW.Port.SkinnedMeshRenderer>().Where(r => r.gameObject.activeInHierarchy).Take(0))
 			{
 				var gi = r.m_Godot;
 				if (gi == null)
 				{
-					var bones = r.bones ?? new UnityEngine.Transform[0];
+					var bones = r.bones ?? new CW.Port.Transform[0];
 					var n = r.transform.m_Node;
 					G.GD.Print($"[cw-dump]     bones {bones.Length}, null {bones.Count(b => b == null)}, on skeleton {bones.Count(b => b != null && b.m_Skeleton != null)}, with node {bones.Count(b => b != null && b.m_Node != null)}; first bone '{bones.FirstOrDefault(b => b != null)?.name}' node={(bones.FirstOrDefault(b => b != null)?.m_Node?.GetType().Name ?? "-")}; smr node={(n == null ? "null" : n.GetType().Name + " " + n.Name + " parent " + n.GetParent()?.Name)}");
 				}
 				if (gi != null && !gi.IsVisibleInTree() && r.gameObject.name == "Arms")
 				{
 					var chain = new System.Collections.Generic.List<string>();
-					var byNode = new System.Collections.Generic.Dictionary<G.Node, UnityEngine.Transform>();
-					foreach (var tr in UnityEngine.Object.FindObjectsOfTypeAll(typeof(UnityEngine.Transform)).OfType<UnityEngine.Transform>()) if (tr.m_Node != null) byNode[tr.m_Node] = tr;
+					var byNode = new System.Collections.Generic.Dictionary<G.Node, CW.Port.Transform>();
+					foreach (var tr in CW.Port.Object.FindObjectsOfTypeAll(typeof(CW.Port.Transform)).OfType<CW.Port.Transform>()) if (tr.m_Node != null) byNode[tr.m_Node] = tr;
 					for (G.Node a = gi; a != null; a = a.GetParent()) if (a is G.Node3D n3)
 						chain.Add(n3.Name + (n3.Visible ? "" : "(HIDDEN)") + (byNode.TryGetValue(n3, out var ut) ? $"[{ut.gameObject.name} self={ut.gameObject.activeSelf}]" : "[unbound]"));
 					G.GD.Print("[cw-dump]     godot chain: " + string.Join(" < ", chain));
@@ -383,34 +390,34 @@ namespace CW.Dev
 				G.GD.Print($"[cw-dump] skinned '{r.gameObject.name}' under '{r.transform.root.name}' layer={r.gameObject.layer} enabled={r.enabled} godot={(gi == null ? "unbound" : (gi.IsVisibleInTree() ? "visible" : "hidden") + " layers=" + gi.Layers + " at " + gi.GlobalPosition)} unity pos={r.transform.position}");
 			}
 			foreach (var we in GetTree().Root.FindChildren("*", "WorldEnvironment", true, false).OfType<G.WorldEnvironment>())
-				G.GD.Print($"[cw-dump] env: sky={(we.Environment.Sky != null)} skybox={UnityEngine.RenderSettings.skybox?.name}/{UnityEngine.RenderSettings.skybox?.shader?.m_Name} bg={we.Environment.BackgroundMode} fog={we.Environment.FogEnabled} density={we.Environment.FogDensity} fogcol={we.Environment.FogLightColor} ambient={we.Environment.AmbientLightColor} tonemap={we.Environment.TonemapMode}");
+				G.GD.Print($"[cw-dump] env: sky={(we.Environment.Sky != null)} skybox={CW.Port.RenderSettings.skybox?.name}/{CW.Port.RenderSettings.skybox?.shader?.m_Name} bg={we.Environment.BackgroundMode} fog={we.Environment.FogEnabled} density={we.Environment.FogDensity} fogcol={we.Environment.FogLightColor} ambient={we.Environment.AmbientLightColor} tonemap={we.Environment.TonemapMode}");
 		}
 		/// test aid: turn the local player's view (MoveState.euler, what mouse look accumulates into) to the nearest live
 		/// other player's chest; the camera follows next frame like after a mouse move
 		static void AimAtNearest()
 		{
-			var lp = Peer.ClientGame?.LocalPlayer; var cam = UnityEngine.Camera.main;
+			var lp = ClientGameOrNull?.LocalPlayer; var cam = CW.Port.Camera.main;
 			if (lp?.Controller == null || cam == null) { G.GD.Print($"[cw-aim] not ready: local player {(lp == null ? "none" : lp.IsDeadOrSpectactor ? "dead/spectator" : "ok")}, controller {(lp?.Controller != null)}, main camera {cam?.gameObject.name}"); return; }
 			// targets = the server's real players (the client list also holds non-player fakes)
 			ServerNetPlayer best = null; float bd = float.MaxValue;
-			if (Peer.ServerGame != null)
-				foreach (var pl in Peer.ServerGame.ServerNetPlayers)
+			if (ServerGameOrNull != null)
+				foreach (var pl in ServerGameOrNull.ServerNetPlayers)
 					if (pl != null && pl.playerInfo.playerID != lp.playerInfo.playerID && !pl.IsDeadOrSpectactor && (pl.Position - cam.transform.position).sqrMagnitude < bd
-						&& !UnityEngine.Physics.Linecast(cam.transform.position, pl.Position + new UnityEngine.Vector3(0, 0.3f, 0), PhysicsUtility.level_layers))   // in clear sight
+						&& !CW.Port.Physics.Linecast(cam.transform.position, pl.Position + new CW.Port.Vector3(0, 0.3f, 0), PhysicsUtility.level_layers))   // in clear sight
 					{ bd = (pl.Position - cam.transform.position).sqrMagnitude; best = pl; }
 			if (best == null)
 			{
-				foreach (var pl in Peer.ServerGame?.ServerNetPlayers ?? new System.Collections.Generic.List<ServerNetPlayer>())
-					if (pl.playerInfo.playerID != lp.playerInfo.playerID && UnityEngine.Physics.Linecast(cam.transform.position, pl.Position + new UnityEngine.Vector3(0, 0.3f, 0), out var bh, PhysicsUtility.level_layers))
+				foreach (var pl in ServerGameOrNull?.ServerNetPlayers ?? new System.Collections.Generic.List<ServerNetPlayer>())
+					if (pl.playerInfo.playerID != lp.playerInfo.playerID && CW.Port.Physics.Linecast(cam.transform.position, pl.Position + new CW.Port.Vector3(0, 0.3f, 0), out var bh, PhysicsUtility.level_layers))
 						G.GD.Print($"[cw-aim] {pl.playerInfo.Nick} at {pl.Position} blocked by '{bh.collider?.gameObject.name}' (layer {bh.collider?.gameObject.layer}) at {bh.point}, cam {cam.transform.position} alive={pl.IsAlive}");
 				G.GD.Print("[cw-aim] no target in clear sight"); return;
 			}
-			var want = UnityEngine.Quaternion.LookRotation(best.Position + new UnityEngine.Vector3(0, 0.3f, 0) - cam.transform.position).eulerAngles;
+			var want = CW.Port.Quaternion.LookRotation(best.Position + new CW.Port.Vector3(0, 0.3f, 0) - cam.transform.position).eulerAngles;
 			var have = cam.transform.eulerAngles;
 			float D(float a) { a %= 360f; return a > 180f ? a - 360f : a < -180f ? a + 360f : a; }
 			lp.Controller.state.euler.y += D(want.y - have.y);
 			lp.Controller.state.euler.x += D(want.x - have.x);
-			G.GD.Print($"[cw-aim] target {best.playerInfo.Nick} at {best.Position} dist {UnityEngine.Mathf.Sqrt(bd):F1}; delta yaw {D(want.y - have.y):F1} pitch {D(want.x - have.x):F1}");
+			G.GD.Print($"[cw-aim] target {best.playerInfo.Nick} at {best.Position} dist {CW.Port.Mathf.Sqrt(bd):F1}; delta yaw {D(want.y - have.y):F1} pitch {D(want.x - have.x):F1}");
 		}
 		static string s_HostMap; bool m_Hosted; int m_ProfileFrame = -1;
 		bool m_LoadProfiled;   // --cw-loadprofile: the level-load summary has been printed
@@ -418,13 +425,13 @@ namespace CW.Dev
 		{
 			m_Frame++;
 			foreach (var d in s_Dumps) if (d.Due(m_Frame)) Dump();
-			foreach (var st in s_SelfTest) if (st.Due(m_Frame)) UnityEngine.SelfTest.Start(m_Frame);
-			UnityEngine.SelfTest.Tick(m_Frame);
+			foreach (var st in s_SelfTest) if (st.Due(m_Frame)) CW.Port.SelfTest.Start(m_Frame);
+			CW.Port.SelfTest.Tick(m_Frame);
 			foreach (var ta in s_Aim) if (ta.Due(m_Frame)) AimAtNearest();
 			foreach (var tb in s_Bring)
-				if (tb.Due(m_Frame) && Peer.ServerGame != null && Peer.ClientGame?.LocalPlayer is { } me && UnityEngine.Camera.main is { } mc)
+				if (tb.Due(m_Frame) && ServerGameOrNull != null && ClientGameOrNull?.LocalPlayer is { } me && CW.Port.Camera.main is { } mc)
 				{
-					var bot = Peer.ServerGame.ServerNetPlayers.FirstOrDefault(sp => sp.IsAlive && sp.playerInfo.playerID != me.playerInfo.playerID);
+					var bot = ServerGameOrNull.ServerNetPlayers.FirstOrDefault(sp => sp.IsAlive && sp.playerInfo.playerID != me.playerInfo.playerID);
 					if (bot?.Controller != null)
 					{
 						var fwd = mc.transform.forward; fwd.y = 0; fwd = fwd.normalized;
@@ -432,21 +439,21 @@ namespace CW.Dev
 						G.GD.Print($"[cw-bring] {bot.playerInfo.Nick} -> {bot.Controller.Position}");
 					}
 				}
-			if (s_BringTo != null && m_Frame % 60 == 0 && Peer.ServerGame != null)
+			if (s_BringTo != null && m_Frame % 60 == 0 && ServerGameOrNull != null)
 			{
-				var shooter = Peer.ServerGame.ServerNetPlayers.FirstOrDefault(sp => sp.IsAlive && sp.playerInfo?.Nick == s_BringTo);
+				var shooter = ServerGameOrNull.ServerNetPlayers.FirstOrDefault(sp => sp.IsAlive && sp.playerInfo?.Nick == s_BringTo);
 				if (shooter?.Controller != null)
 				{
 					// first of 8 directions (from the shooter's view yaw) with >= 4 m of open level geometry at eye height
-					var eye = shooter.Controller.rootCamera != null ? shooter.Controller.rootCamera.position : shooter.Position + UnityEngine.Vector3.up * 1.5f;
-					UnityEngine.Vector3? spot = null;
+					var eye = shooter.Controller.rootCamera != null ? shooter.Controller.rootCamera.position : shooter.Position + CW.Port.Vector3.up * 1.5f;
+					CW.Port.Vector3? spot = null;
 					for (int d = 0; d < 8 && spot == null; d++)
 					{
-						var dir = UnityEngine.Quaternion.Euler(0, shooter.Euler.y + 45f * d, 0) * UnityEngine.Vector3.forward;
-						float clear = UnityEngine.Physics.Raycast(eye, dir, out var hit, 6f, PhysicsUtility.level_layers) ? hit.distance : 6f;
+						var dir = CW.Port.Quaternion.Euler(0, shooter.Euler.y + 45f * d, 0) * CW.Port.Vector3.forward;
+						float clear = CW.Port.Physics.Raycast(eye, dir, out var hit, 6f, PhysicsUtility.level_layers) ? hit.distance : 6f;
 						if (clear >= 4f) spot = shooter.Position + dir * (clear - 1f);
 					}
-					foreach (var sp in Peer.ServerGame.ServerNetPlayers)
+					foreach (var sp in ServerGameOrNull.ServerNetPlayers)
 						if (spot != null && sp != shooter && sp.IsAlive && sp.Controller != null && (sp.Position - shooter.Position).magnitude > 8f)
 						{
 							sp.Controller.Position = spot.Value;
@@ -455,59 +462,64 @@ namespace CW.Dev
 				}
 			}
 			foreach (var th in s_HitTest)
-				if (th.Due(m_Frame) && Peer.ServerGame != null)
-					foreach (var sp in Peer.ServerGame.ServerNetPlayers)
+				if (th.Due(m_Frame) && ServerGameOrNull != null)
+					foreach (var sp in ServerGameOrNull.ServerNetPlayers)
 					{
 						if (!sp.IsAlive) continue;
-						var target = sp.Position + new UnityEngine.Vector3(0, 0.3f, 0);
-						var ray = new UnityEngine.Ray(target + new UnityEngine.Vector3(3f, 0, 0), UnityEngine.Vector3.left);
+						var target = sp.Position + new CW.Port.Vector3(0, 0.3f, 0);
+						var ray = new CW.Port.Ray(target + new CW.Port.Vector3(3f, 0, 0), CW.Port.Vector3.left);
 						var hits = new System.Collections.Generic.List<eRaycastHit>();
-						Peer.ServerGame.RaycastAll(ray, 0f, hits);
+						ServerGameOrNull.RaycastAll(ray, 0f, hits);
 						G.GD.Print($"[cw-hittest] {sp.playerInfo.Nick} at {sp.Position}: {hits.Count} hits");
 					}
 			foreach (var t in s_RenderFrom) if (t.Due(m_Frame)) { G.RenderingServer.RenderLoopEnabled = true; G.GD.Print("[cw-render] on"); }
 			foreach (var t in s_RenderUntil) if (t.Due(m_Frame)) { G.RenderingServer.RenderLoopEnabled = false; G.GD.Print("[cw-render] off"); }
 			if (s_Quit != null && s_Quit.Due(m_Frame)) { G.GD.Print("[cw-quit]"); UnityRuntime.QuitRequested = true; }
 			// Main.GameModeInfo needs Peer and its HostInfo (after login)
-			if (s_MatchPoints >= 0 && m_Frame % 30 == 0 && UnityEngine.Object.FindObjectOfType<Peer>() != null)
-				try { var gm = Main.GameModeInfo; if (gm != null && gm.matchNeededPoints != s_MatchPoints) { gm.matchNeededPoints = s_MatchPoints; G.GD.Print($"[cw-match-points] {s_MatchPoints}"); } }
-				catch (System.NullReferenceException) { }
-			if (s_AimFire != null && (s_Aiming || s_AimFire.Due(m_Frame))) { s_Aiming = true; AimFire(); }
-			if (s_NetLog && UnityEngine.Time.realtimeSinceStartup >= s_NextBeat)
+			if (s_MatchPoints >= 0 && m_Frame % 30 == 0 && CW.Port.Object.FindObjectOfType<Peer>() != null)
 			{
-				s_NextBeat = UnityEngine.Time.realtimeSinceStartup + 5f; G.GD.Print($"[beat] {UnityEngine.Time.realtimeSinceStartup:F0}s frame {m_Frame}");
+				// Main.GameModeInfo = Globals.I.maps[HostInfo.MapIndex].GameModes[GameMode], each link checked (no NRE before login)
+				var gl = CW.Port.Object.FindObjectOfType<Globals>(); var hi = Peer.Info;
+				if (gl != null && gl.maps != null && hi != null && hi.MapIndex >= 0 && hi.MapIndex < gl.maps.Length && gl.maps[hi.MapIndex].GameModes != null
+					&& gl.maps[hi.MapIndex].GameModes.TryGetValue(hi.GameMode, out var gm) && gm != null && gm.matchNeededPoints != s_MatchPoints)
+				{ gm.matchNeededPoints = s_MatchPoints; G.GD.Print($"[cw-match-points] {s_MatchPoints}"); }
+			}
+			if (s_AimFire != null && (s_Aiming || s_AimFire.Due(m_Frame))) { s_Aiming = true; AimFire(); }
+			if (s_NetLog && CW.Port.GameTime.realtimeSinceStartup >= s_NextBeat)
+			{
+				s_NextBeat = CW.Port.GameTime.realtimeSinceStartup + 5f; G.GD.Print($"[beat] {CW.Port.GameTime.realtimeSinceStartup:F0}s frame {m_Frame}");
 				// server view of each player + the hit test a centred shot along its view would get (ServerAmmunitions.SingleAttack ray, no spread)
-				if (Peer.ServerGame != null)
-					foreach (var sp in Peer.ServerGame.ServerNetPlayers)
+				if (ServerGameOrNull != null)
+					foreach (var sp in ServerGameOrNull.ServerNetPlayers)
 					{
 						string shot = "";
 						if (sp.IsAlive && sp.Controller?.rootCamera != null)
 						{
 							var e = sp.Euler;
-							var ray = new UnityEngine.Ray(sp.Controller.rootCamera.position, UnityEngine.Quaternion.Euler(e.x + 90f, e.y, e.z) * new UnityEngine.Vector3(0, 0, 1));
+							var ray = new CW.Port.Ray(sp.Controller.rootCamera.position, CW.Port.Quaternion.Euler(e.x + 90f, e.y, e.z) * new CW.Port.Vector3(0, 0, 1));
 							var hits = new System.Collections.Generic.List<eRaycastHit>();
-							Peer.ServerGame.RaycastAll(ray, sp.playerInfo.packetLatency, hits);
-							foreach (var h in UnityEngine.Physics.RaycastAll(ray, 200f, PhysicsUtility.level_layers)) hits.Add(new eRaycastHit(h));
+							ServerGameOrNull.RaycastAll(ray, sp.playerInfo.packetLatency, hits);
+							foreach (var h in CW.Port.Physics.RaycastAll(ray, 200f, PhysicsUtility.level_layers)) hits.Add(new eRaycastHit(h));
 							hits.Sort(new eRaycastSorter());
 							shot = $" ray {ray.origin}->{ray.direction} hits {hits.Count}: " + string.Join(", ", hits.Take(3).Select(h => $"{h.transform?.name}@{h.distance:F1}"));
 						}
 						G.GD.Print($"[cw-srv] {sp.playerInfo?.Nick} id {(int)sp.ID} alive {sp.IsAlive} hp {sp.Health:F0} pos {sp.Position} euler {sp.Euler} lat {sp.playerInfo?.packetLatency:F3}{shot}");
 					}
 			}
-			if (s_NoFog && UnityEngine.RenderSettings.Env != null) UnityEngine.RenderSettings.Env.FogEnabled = false;
+			if (s_NoFog && CW.Port.RenderSettings.Env != null) CW.Port.RenderSettings.Env.FogEnabled = false;
 			if (s_Cam >= 0 && m_Frame == 2)
 			{
-				var cams = UnityEngine.Object.FindObjectsOfType<UnityEngine.Camera>();
+				var cams = CW.Port.Object.FindObjectsOfType<CW.Port.Camera>();
 				if (s_Cam < cams.Length) { cams[s_Cam].enabled = true; G.GD.Print("[cw-cam] " + cams[s_Cam].gameObject.name + " " + cams[s_Cam].transform.position); }
 			}
 		}
 		internal void TickB()
 		{
 			// --cw-loadprofile: Loader.cs prints these once a level's content has been built (NATIVE_PLAN 1.1)
-			if (UnityEngine.LoadTiming.On && !m_LoadProfiled && SingletoneForm<Console>.Instance != null)
+			if (CW.Port.LoadTiming.On && !m_LoadProfiled && SingletoneForm<Console>.Instance != null)
 				try
 				{
-					if (Console.Entries.Any(e => e.text.StartsWith("LoadLevel loaded all content"))) { m_LoadProfiled = true; UnityEngine.LoadTiming.Print("level load"); }
+					if (Console.Entries.Any(e => e.text.StartsWith("LoadLevel loaded all content"))) { m_LoadProfiled = true; CW.Port.LoadTiming.Print("level load"); }
 				}
 				catch (System.NullReferenceException) { }
 			// --cw-host <map>: once the profile is loaded, host a match with the game's own "Create hidden server" (CVars.hidden)
@@ -536,7 +548,7 @@ namespace CW.Dev
 			}
 			// the body of the game's own "addbot" console command (CVars.addbot, Admin only): AddBot RPC to the server
 			foreach (var t in s_MatchEnd)
-				if (t.Due(m_Frame) && Peer.ServerGame != null) { G.GD.Print("[cw-matchend]"); Peer.ServerGame.RoundEnd(); Peer.ServerGame.MatchEnd(); }
+				if (t.Due(m_Frame) && ServerGameOrNull != null) { G.GD.Print("[cw-matchend]"); ServerGameOrNull.RoundEnd(); ServerGameOrNull.MatchEnd(); }
 			foreach (var (t, sec) in s_RoundTime)
 				if (t.Due(m_Frame)) { G.GD.Print($"[cw-roundtime] {Main.GameModeInfo.matchRoundTime} -> {sec}"); Main.GameModeInfo.matchRoundTime = sec; }
 			foreach (var (t, n) in s_Bots)
@@ -613,9 +625,9 @@ namespace CW.Dev
 				{
 					var c = new G.Vector2(683, 384);
 					G.Input.ParseInputEvent(new G.InputEventMouseButton { ButtonIndex = G.MouseButton.Right, Pressed = true, Position = c, GlobalPosition = c });
-					s_RReleaseAt = UnityEngine.Time.realtimeSinceStartup + sec; G.GD.Print($"[cw-rhold] {sec}s");
+					s_RReleaseAt = CW.Port.GameTime.realtimeSinceStartup + sec; G.GD.Print($"[cw-rhold] {sec}s");
 				}
-			if (s_RReleaseAt >= 0f && UnityEngine.Time.realtimeSinceStartup >= s_RReleaseAt)
+			if (s_RReleaseAt >= 0f && CW.Port.GameTime.realtimeSinceStartup >= s_RReleaseAt)
 			{
 				var c = new G.Vector2(683, 384); s_RReleaseAt = -1f;
 				G.Input.ParseInputEvent(new G.InputEventMouseButton { ButtonIndex = G.MouseButton.Right, Pressed = false, Position = c, GlobalPosition = c });
@@ -628,10 +640,10 @@ namespace CW.Dev
 				if (f >= 0 && (f + 3 == m_Frame || f + 6 == m_Frame))
 				{
 					G.Input.ParseInputEvent(new G.InputEventMouseButton { ButtonIndex = G.MouseButton.Left, Pressed = f + 3 == m_Frame, Position = pos, GlobalPosition = pos });
-					G.GD.Print($"[cw-click] {(f + 3 == m_Frame ? "press" : "release")} {pos} at {UnityEngine.Time.realtimeSinceStartup:F1}s");
+					G.GD.Print($"[cw-click] {(f + 3 == m_Frame ? "press" : "release")} {pos} at {CW.Port.GameTime.realtimeSinceStartup:F1}s");
 				}
 			}
-			if (s_CVars.Count > 0 && UnityEngine.Time.frameCount > 1)   // every frame: getGlobals would overwrite them
+			if (s_CVars.Count > 0 && CW.Port.GameTime.frameCount > 1)   // every frame: getGlobals would overwrite them
 			{
 				bool first = !s_CVarsSet; s_CVarsSet = true;
 				foreach (var cv in s_CVars)
@@ -645,28 +657,28 @@ namespace CW.Dev
 				}
 			}
 			foreach (var (t, name) in s_Vision)
-				if (t.Due(m_Frame) && UnityEngine.Camera.main is { } cam)
+				if (t.Due(m_Frame) && CW.Port.Camera.main is { } cam)
 				{
 					// as ClientNetPlayer at spawn; switched on a second later (the clan-ability key), once the component started
 					G.GD.Print($"[cw-vision] {name} added to {cam.name}");
 					if (name == "thermal") { Thermal.AddTo(cam.gameObject); Thermal.ForceSwitchOff(); }
 					else Binocular.AddTo(cam.gameObject);
-					s_VisionOn = (name, UnityEngine.Time.realtimeSinceStartup + 1f);
+					s_VisionOn = (name, CW.Port.GameTime.realtimeSinceStartup + 1f);
 				}
-			if (s_VisionOn is { } vo && UnityEngine.Time.realtimeSinceStartup >= vo.at)
+			if (s_VisionOn is { } vo && CW.Port.GameTime.realtimeSinceStartup >= vo.at)
 			{
 				s_VisionOn = null;
 				if (vo.name == "thermal") Thermal.StartSwitch(true); else Binocular.StartSwitch(true);
 				G.GD.Print($"[cw-vision] {vo.name} switched on");
-				CWBoot.ConsoleSeen.TryAdd("cw-vision on", UnityEngine.Time.realtimeSinceStartup);   // for "@cw-vision on+<s>" triggers
+				CWBoot.ConsoleSeen.TryAdd("cw-vision on", CW.Port.GameTime.realtimeSinceStartup);   // for "@cw-vision on+<s>" triggers
 			}
 			foreach (var (t, name) in s_AddComp)
-				if (t.Due(m_Frame) && Peer.ClientGame?.LocalPlayer != null)
+				if (t.Due(m_Frame) && ClientGameOrNull?.LocalPlayer != null)
 				{
 					G.GD.Print($"[cw-addcomp] {name}");
-					if (name == "ShowCross") Peer.ClientGame.gameObject.AddComponent<ShowCross>();
-					else if (name == "CrossHair") Peer.ClientGame.gameObject.AddComponent<CrossHair>();
-					else if (name == "DebugAnimations") Peer.ClientGame.LocalPlayer.Controller.gameObject.AddComponent<DebugAnimations>();
+					if (name == "ShowCross") ClientGameOrNull.gameObject.AddComponent<ShowCross>();
+					else if (name == "CrossHair") ClientGameOrNull.gameObject.AddComponent<CrossHair>();
+					else if (name == "DebugAnimations") ClientGameOrNull.LocalPlayer.Controller.gameObject.AddComponent<DebugAnimations>();
 				}
 			foreach (var (t, name) in s_Events)
 				if (t.Due(m_Frame))
@@ -684,11 +696,11 @@ namespace CW.Dev
 					var parts = spec.Split('+'); var key = G.OS.FindKeycodeFromString(parts[0]);
 					float hold = parts.Length > 1 ? float.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture) : 0f;
 					G.Input.ParseInputEvent(new G.InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = true });
-					s_Held.Add((key, m_Frame + 3, UnityEngine.Time.realtimeSinceStartup + hold));
+					s_Held.Add((key, m_Frame + 3, CW.Port.GameTime.realtimeSinceStartup + hold));
 					G.GD.Print($"[cw-key] {parts[0]} hold {hold}s");
 				}
 			for (int h = s_Held.Count - 1; h >= 0; h--)
-				if (m_Frame >= s_Held[h].releaseFrame && UnityEngine.Time.realtimeSinceStartup >= s_Held[h].releaseAt)
+				if (m_Frame >= s_Held[h].releaseFrame && CW.Port.GameTime.realtimeSinceStartup >= s_Held[h].releaseAt)
 				{ G.Input.ParseInputEvent(new G.InputEventKey { Keycode = s_Held[h].key, PhysicalKeycode = s_Held[h].key, Pressed = false }); s_Held.RemoveAt(h); }
 		}
 	}

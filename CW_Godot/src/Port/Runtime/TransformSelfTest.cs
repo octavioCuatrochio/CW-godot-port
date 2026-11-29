@@ -1,6 +1,8 @@
+using CW.Port;
+using CW.UI;
 using System;
 using System.Collections.Generic;
-using U = UnityEngine;
+using U = CW.Port;
 using R = CW.MathRef;
 
 namespace CW.Port
@@ -11,7 +13,7 @@ namespace CW.Port
 	/// then the world setters and SetParent(worldPositionStays) read back.
 	internal static class TransformSelfTest
 	{
-		static readonly Random s_Rng = new(99);
+		static readonly System.Random s_Rng = new(99);
 		static float F(float a) => (float)(s_Rng.NextDouble() * 2 - 1) * a;
 		static U.Quaternion Rot() { float x = F(1), y = F(1), z = F(1), w = F(1), m = MathF.Sqrt(x * x + y * y + z * z + w * w); return new U.Quaternion(x / m, y / m, z / m, w / m); }
 		static R.Vector3 RV(U.Vector3 v) => new(v.x, v.y, v.z);

@@ -1,9 +1,11 @@
+using CW.Port;
+using CW.UI;
 using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace UnityEngine
+namespace CW.Port
 {
 	public enum AnimationCullingType { AlwaysAnimate = 0, BasedOnRenderers = 1, BasedOnClipBounds = 2, BasedOnUserBounds = 3 }
 
@@ -161,7 +163,7 @@ namespace UnityEngine
 		void Missing(string name)
 		{
 			if (CW.CWBoot.DebugMode && s_Missing.Add(gameObject.name + "/" + name))
-				Debug.LogWarning($"[Animation] '{gameObject.name}': no clip '{name}' (has {m_States.Count}: {string.Join(",", m_States.Take(12).Select(x => x.m_Name))})");
+				Log.Warning($"[Animation] '{gameObject.name}': no clip '{name}' (has {m_States.Count}: {string.Join(",", m_States.Take(12).Select(x => x.m_Name))})");
 		}
 		public bool Play() => Play(PlayMode.StopSameLayer);
 		public bool Play(PlayMode mode) { var s = m_DefaultClip != null ? m_States.FirstOrDefault(x => x.m_Clip == m_DefaultClip) : m_States.FirstOrDefault(); return s != null && Play(s.m_Name, mode); }
@@ -207,13 +209,13 @@ namespace UnityEngine
 		static readonly HashSet<Animation> s_AutoPlayed = new();
 		/// Animations whose host node Godot did not process this frame (added during this frame's process pass): Unity
 		/// updated every live Animation after Update, including ones created earlier in the same frame
-		internal static void CatchUp() { foreach (var a in s_All.ToArray()) if (a) a.HostTick(Time.deltaTime); }
+		internal static void CatchUp() { foreach (var a in s_All.ToArray()) if (a) a.HostTick(CW.Port.GameTime.deltaTime); }
 		/// one Unity Animation update, called by this component's AnimationHost node (REWRITE 3.5b)
 		int m_TickedFrame = -1;
 		internal void HostTick(float dt)
 		{
-			if (m_TickedFrame == Time.frameCount) return;   // once per frame (host, or the catch-up below)
-			m_TickedFrame = Time.frameCount;
+			if (m_TickedFrame == CW.Port.GameTime.frameCount) return;   // once per frame (host, or the catch-up below)
+			m_TickedFrame = CW.Port.GameTime.frameCount;
 			if (!this || !m_Enabled || !gameObject.activeInHierarchy || gameObject.m_IsPrefabAsset) return;
 			// Unity: playAutomatically plays the default clip when the Animation starts (bay7's crane 'cran_anim')
 			if (playAutomatically && m_DefaultClip != null && s_AutoPlayed.Add(this) && !isPlaying) Play();

@@ -1,6 +1,8 @@
-namespace UnityEngine
+using CW.Port;
+using CW.UI;
+namespace CW.Port
 {
-	/// UnityEngine.Ping: an ICMP echo, asynchronous (REWRITE 3.8). Godot has no ICMP, so this is .NET's
+	/// CW.Port.Ping: an ICMP echo, asynchronous (REWRITE 3.8). Godot has no ICMP, so this is .NET's
 	/// System.Net.NetworkInformation.Ping. Unity 4 semantics: isDone turns true when the reply arrives and time is the round
 	/// trip in ms; an unreachable host never completes (isDone stays false, time -1). Offline rule (AGENTS.md 4): only
 	/// loopback/private addresses are pinged, or any address in record mode; others behave as unreachable.

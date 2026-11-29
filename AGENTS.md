@@ -13,7 +13,7 @@ not whole files. Show only error lines from builds. PROGRESS.md entries: 1-3 lin
 
 ## Hard rules
 1. **Never edit the game code** in `CW_Godot/src/Game/` (exception: NATIVE_PLAN.md phase 3, only the subsystem being ported) (decompiled Assembly-CSharp). Make Unity APIs work in
-   `CW_Godot/src/UnityShim/` (the API surface) and `CW_Godot/src/Port/` (the Godot side) instead. The only exception is a decompiler bug; document it in PROGRESS.md §2.
+   `CW_Godot/src/Port/Engine/` (the API surface) and `CW_Godot/src/Port/` (the Godot side) instead. The only exception is a decompiler bug; document it in PROGRESS.md §2.
 2. **Invent nothing.** Every number, formula and default comes from the decompiled C# (`src/Game`,
    `Unity/decomp/Assembly-UnityScript-firstpass/`), the Unity data (`CW_Godot/data/unity/*.json`, `Unity/AssetRipper_Export/`), the compiled
    shaders, or captures of the original (`_reference/traces/*.trace`, read with `apitrace dump`). If a value is unknown, say so; don't guess.
@@ -25,8 +25,10 @@ not whole files. Show only error lines from builds. PROGRESS.md entries: 1-3 lin
 ## Layout
 - Top level: `CW_Godot/` (the Godot port), `Unity/` (original game: `decomp/` = decompiled assemblies, launcher, DecalSystem;
   `AssetRipper_Export/`, `_cdn/`, `_maps/`, `_entities/`, `_bundles_web/` = extracted/mirrored assets), `_tools/`, `_reference/`, `server/` (offline backend for both clients; see `server/README.md`, `server/ACTIONS.md`).
-- `src/UnityShim/*.cs`: the `UnityEngine` API surface the game calls (Objects, Components, Transform, math, Physics/Audio/Input API,
-  Animation, Assets/Material/Mesh/Textures, GUI data types, Core, Misc). Objects are Godot nodes, the game runs in Godot space;
+- `src/Port/Engine/*.cs` (namespace `CW.Port`, phase 5.10/5.11): the engine API the game calls (Objects, Components, Transform,
+  math, Physics/Audio API, Animation, Assets/Material/Mesh/Textures, Misc); `src/Port/UI/GUI.cs` (namespace `CW.UI`, 5.12): GUI data
+  types and state (UiState, UiStyle, UiContent, UiSkin). No `namespace UnityEngine` is left; src/Lib imports `CW.Port` too.
+  Objects are Godot nodes, the game runs in Godot space;
   Unity space remains only at load (`Port/Space/UnitySpace.cs`, `Port/Loading`), at the shader edge (generated shaders are Unity
   programs) and inside the Shuriken simulation.
 - `src/Port/`: the Godot side. `Runtime/` (CWBoot = game root and frame phases, UnityRuntime = lifecycle/messages/coroutines,
@@ -77,7 +79,7 @@ Capture GL with `apitrace trace` around `wine CWClient.exe -force-opengl` (see P
 
 ## How to port each open PLAN.md item
 **General recipe:** (1) `grep -rn` the API in `src/Game` to see how the game uses it. (2) Find the shim stub
-(`grep -rn '{ }' src/UnityShim src/Port`). (3) Implement Unity's documented behavior with the original's data. (4) Compile
+(`grep -rn '{ }' src/Port`). (3) Implement Unity's documented behavior with the original's data. (4) Compile
 check (`dotnet build`, 0 errors). (5) Mark `[c]` in PLAN.md and log it in PROGRESS.md. Screenshots and comparisons
 only in a verification run the user asked for.
 

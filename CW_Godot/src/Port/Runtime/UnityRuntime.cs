@@ -1,10 +1,12 @@
+using CW.Port;
+using CW.UI;
 using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 
-namespace UnityEngine
+namespace CW.Port
 {
 	/// The player loop. One instance lives as a Godot autoload (see CWBoot). Order per frame follows Unity 4:
 	/// Awake/OnEnable (on creation) -> Start (before first Update) -> FixedUpdate* -> Update -> yield null/WaitForSeconds
@@ -49,14 +51,15 @@ namespace UnityEngine
 			try
 			{
 				var r = m.Invoke(target, a);
-				if (r is IEnumerator e && target is MonoBehaviour mb) StartCoroutine(mb, e, name);
+				if (r is CW.Port.Routine rt && target is MonoBehaviour mb) CW.Port.Routine.Start(mb, rt, name);
 			}
-			catch (TargetInvocationException ex) { Debug.LogException(ex.InnerException ?? ex); }
+			catch (TargetInvocationException ex) { CW.Port.Log.Exception(ex.InnerException ?? ex); }
 		}
 
 		public static Type ResolveType(string name)
 		{
 			s_AllTypes ??= AppDomain.CurrentDomain.GetAssemblies().SelectMany(a => { try { return a.GetTypes(); } catch { return Type.EmptyTypes; } }).ToArray();
+			if (name.StartsWith("UnityEngine.")) name = "CW.Port." + name.Substring(12);   // Unity's engine types are Port types (phase 5.10)
 			return s_AllTypes.FirstOrDefault(t => t.FullName == name) ?? s_AllTypes.FirstOrDefault(t => t.Name == name);
 		}
 
@@ -83,15 +86,19 @@ namespace UnityEngine
 		}
 		internal static void OnComponentDestroyed(Component c)
 		{
-			if (c is MonoBehaviour mb)
-			{
-				if (mb.m_Enabled && mb.gameObject.activeInHierarchy && s_Awoken.Contains(mb)) Call(mb, "OnDisable");
-				if (s_Awoken.Contains(mb)) Call(mb, "OnDestroy");
-				CancelInvoke(mb, null); StopCoroutines(mb, null);
-				s_Behaviours.Remove(mb); s_PendingStart.Remove(mb); s_Started.Remove(mb); s_Awoken.Remove(mb);
-				CW.Port.BehaviourNode.Detach(mb);
-			}
+			if (c is MonoBehaviour mb) SendDestroyMessages(mb);
 			ComponentHooks.OnDestroyed(c);
+		}
+		/// OnDisable/OnDestroy and the script's removal from the frame lists; runs once (later calls send nothing).
+		/// GameObject.DestroyNow sends it to all of an object's scripts before any of its components is destroyed: Unity
+		/// calls OnDestroy while the object's other components are still there (NewBillboard.OnDestroy reads `renderer`).
+		internal static void SendDestroyMessages(MonoBehaviour mb)
+		{
+			if (mb.m_Enabled && mb.gameObject.activeInHierarchy && s_Awoken.Contains(mb)) Call(mb, "OnDisable");
+			if (s_Awoken.Contains(mb)) Call(mb, "OnDestroy");
+			CancelInvoke(mb, null); CW.Port.Routine.StopAll(mb);
+			s_Behaviours.Remove(mb); s_PendingStart.Remove(mb); s_Started.Remove(mb); s_Awoken.Remove(mb);
+			CW.Port.BehaviourNode.Detach(mb);
 		}
 		internal static void OnEnabledChanged(Behaviour b)
 		{
@@ -122,7 +129,7 @@ namespace UnityEngine
 				if (c is MonoBehaviour mb && !g.m_IsPrefabAsset)
 				{
 					if (active) AwakeAndEnable(mb);
-					else if (mb.m_Enabled && s_Awoken.Contains(mb)) { Call(mb, "OnDisable"); StopCoroutines(mb, null); }
+					else if (mb.m_Enabled && s_Awoken.Contains(mb)) { Call(mb, "OnDisable"); CW.Port.Routine.StopAll(mb); }
 				}
 			}
 		}
@@ -130,7 +137,7 @@ namespace UnityEngine
 		internal static void MarkBoneDirty(Transform t) { s_DirtyBones.Add(t); }
 
 		internal static void QueueDestroy(Object o) { if (!s_DestroyQueue.Contains(o)) s_DestroyQueue.Add(o); }
-		internal static void DelayDestroy(Object o, float t) { s_DelayedDestroy.Add((o, Time.time + t)); }
+		internal static void DelayDestroy(Object o, float t) { s_DelayedDestroy.Add((o, CW.Port.GameTime.time + t)); }
 
 		public static GameObject FindGameObject(string name)
 		{
@@ -169,9 +176,9 @@ namespace UnityEngine
 
 		// ---------------------------------------------------------------- Invoke
 		/// Unity waits (WaitForSeconds, Invoke) run on Godot timers (REWRITE 3.4): a SceneTreeTimer per wait arms it;
-		/// the code still resumes in Unity's slot (after Update) on the first frame whose Time.time reaches the target.
+		/// the code still resumes in Unity's slot (after Update) on the first frame whose CW.Port.GameTime.time reaches the target.
 		/// Godot steps its timers after the scripts' _Process, so during a frame a timer is one frame's delta behind
-		/// Time.time (measured: the step seen in frame N is frame N-1's delta); it is therefore set to finish up to
+		/// CW.Port.GameTime.time (measured: the step seen in frame N is frame N-1's delta); it is therefore set to finish up to
 		/// Unity's longest frame (maximumDeltaTime) early, and Unity's clock picks the exact frame. Same delta as
 		/// _Process (scaled step; Engine.TimeScale stays 1). `--cw-selftest` case "waits" checks every resume frame.
 		internal sealed class GodotWait
@@ -179,76 +186,18 @@ namespace UnityEngine
 			public bool fired;
 			public GodotWait(float unitySeconds)
 			{
-				float scale = Time.timeScale;
+				float scale = CW.Port.GameTime.timeScale;
 				if (scale <= 0f) return;   // Unity's clock is stopped: the wait never ends while it stays stopped
 				if (unitySeconds <= 0f || Godot.Engine.GetMainLoop() is not Godot.SceneTree tree) { fired = true; return; }
-				var t = tree.CreateTimer(System.Math.Max(0.0, unitySeconds / scale - Time.maximumDeltaTime), processAlways: true, processInPhysics: false, ignoreTimeScale: false);
+				var t = tree.CreateTimer(System.Math.Max(0.0, unitySeconds / scale - CW.Port.GameTime.maximumDeltaTime), processAlways: true, processInPhysics: false, ignoreTimeScale: false);
 				t.Timeout += () => fired = true;
 			}
 		}
 		class InvokeEntry { public MonoBehaviour target; public string method; public float at; public float repeat; public GodotWait wait; }
 		static readonly List<InvokeEntry> s_Invokes = new();
-		internal static void Invoke(MonoBehaviour mb, string method, float time, float repeat) => s_Invokes.Add(new InvokeEntry { target = mb, method = method, at = Time.time + time, repeat = repeat, wait = new GodotWait(time) });
+		internal static void Invoke(MonoBehaviour mb, string method, float time, float repeat) => s_Invokes.Add(new InvokeEntry { target = mb, method = method, at = CW.Port.GameTime.time + time, repeat = repeat, wait = new GodotWait(time) });
 		internal static void CancelInvoke(MonoBehaviour mb, string method) => s_Invokes.RemoveAll(e => e.target == (object)mb && (method == null || e.method == method));
 		internal static bool IsInvoking(MonoBehaviour mb, string method) => s_Invokes.Any(e => e.target == (object)mb && (method == null || e.method == method));
-
-		// ---------------------------------------------------------------- Coroutines
-		static readonly List<Coroutine> s_Coroutines = new();
-		internal static Coroutine StartCoroutine(MonoBehaviour owner, IEnumerator routine, string name)
-		{
-			var co = new Coroutine { routine = routine, name = name, owner = owner };
-			StepCoroutine(co, first: true);
-			if (!co.done) s_Coroutines.Add(co);
-			return co;
-		}
-		internal static void StopCoroutines(MonoBehaviour mb, string name) { foreach (var c in s_Coroutines.Where(c => c.owner == (object)mb && (name == null || c.name == name))) c.done = true; }
-		internal static void StopCoroutine(MonoBehaviour mb, IEnumerator e) { foreach (var c in s_Coroutines.Where(c => c.routine == e)) c.done = true; }
-		internal static void StopCoroutine(MonoBehaviour mb, Coroutine co) { if (co != null) co.done = true; }
-		internal class Waiter { public float until; public GodotWait timer; public Coroutine waitFor; public object other; public bool endOfFrame; public bool fixedUpdate; }
-		internal static readonly Dictionary<Coroutine, Waiter> s_Wait = new();
-		static void StepCoroutine(Coroutine co, bool first = false)
-		{
-			if (co.done) return;
-			if ((object)co.owner == null || co.owner.m_Destroyed) { co.done = true; return; }
-			bool more;
-			try { more = co.routine.MoveNext(); }
-			catch (Exception ex) { Debug.LogException(ex); co.done = true; return; }
-			if (!more) { co.done = true; s_Wait.Remove(co); return; }
-			object y = co.routine.Current;
-			var w = new Waiter();
-			switch (y)
-			{
-				case null: break;
-				case WaitForSeconds ws: w.until = Time.time + ws.m_Seconds; w.timer = new GodotWait(ws.m_Seconds); break;
-				case WaitForEndOfFrame: w.endOfFrame = true; break;
-				case WaitForFixedUpdate: w.fixedUpdate = true; break;
-				case Coroutine c2: w.waitFor = c2; break;
-				case IEnumerator nested: w.waitFor = StartCoroutine(co.owner, nested, null); break;
-				default: w.other = y; break; // WWW, AsyncOperation...
-			}
-			s_Wait[co] = w;
-		}
-		static bool Ready(Coroutine co, bool endOfFrame)
-		{
-			if (!s_Wait.TryGetValue(co, out var w)) return !endOfFrame;
-			if (w.endOfFrame) return endOfFrame;
-			if (endOfFrame) return false;
-			if (w.waitFor != null) return w.waitFor.done;
-			if (w.other is WWW www) return www.isDone;
-			if (w.other is AsyncOperation ao) return ao.isDone;
-			if (w.timer != null && !w.timer.fired && Time.timeScale > 0f) return false;   // the Godot timer has not run out yet
-			return Time.time >= w.until;
-		}
-		static void RunCoroutines(bool endOfFrame)
-		{
-			foreach (var co in s_Coroutines.ToArray())
-			{
-				if (co.done) continue;
-				if (!co.owner || !co.owner.gameObject.activeInHierarchy) continue;
-				if (Ready(co, endOfFrame)) StepCoroutine(co);
-			}
-			s_Coroutines.RemoveAll(c => c.done);
-		}
 
 		// ---------------------------------------------------------------- frame
 		static float s_FixedAccum;
@@ -260,7 +209,7 @@ namespace UnityEngine
 		internal static bool Runs(MonoBehaviour mb) => mb.m_Enabled && !mb.m_Destroyed && !mb.gameObject.m_IsPrefabAsset && s_Started.Contains(mb) && mb.gameObject.activeInHierarchy;
 		internal static void FrameBegin(double delta)
 		{
-			Time.Advance((float)delta);
+			CW.Port.GameTime.Advance((float)delta);
 			// Start for scripts enabled since last frame
 			while (s_PendingStart.Count > 0)
 			{
@@ -268,15 +217,15 @@ namespace UnityEngine
 				foreach (var mb in list) if (mb && mb.m_Enabled && mb.gameObject.activeInHierarchy && s_Started.Add(mb)) Call(mb, "Start");
 			}
 			// FixedUpdate steps
-			s_FixedAccum += Time.deltaTime;
+			s_FixedAccum += CW.Port.GameTime.deltaTime;
 			int steps = 0;
-			while (s_FixedAccum >= Time.fixedDeltaTime && steps < 8)
+			while (s_FixedAccum >= CW.Port.GameTime.fixedDeltaTime && steps < 8)
 			{
-				s_FixedAccum -= Time.fixedDeltaTime; steps++;
-				Time.inFixedTimeStep = true; Time.fixedTime += Time.fixedDeltaTime; Time.fixedUnscaledTime += Time.fixedDeltaTime;
+				s_FixedAccum -= CW.Port.GameTime.fixedDeltaTime; steps++;
+				CW.Port.GameTime.inFixedTimeStep = true; CW.Port.GameTime.fixedTime += CW.Port.GameTime.fixedDeltaTime; CW.Port.GameTime.fixedUnscaledTime += CW.Port.GameTime.fixedDeltaTime;
 				ForEachActive("FixedUpdate");
 				Physics?.Invoke();
-				Time.inFixedTimeStep = false;
+				CW.Port.GameTime.inFixedTimeStep = false;
 			}
 			CW.Net.GameNet.Poll();   // Unity: incoming network messages before Update
 			BeforeUpdate?.Invoke();
@@ -286,15 +235,15 @@ namespace UnityEngine
 			// Invokes
 			foreach (var e in s_Invokes.ToArray())
 			{
-				if (!s_Invokes.Contains(e) || Time.time < e.at || (e.wait != null && !e.wait.fired && Time.timeScale > 0f)) continue;
+				if (!s_Invokes.Contains(e) || CW.Port.GameTime.time < e.at || (e.wait != null && !e.wait.fired && CW.Port.GameTime.timeScale > 0f)) continue;
 				if (!e.target) { s_Invokes.Remove(e); continue; }
-				if (e.repeat >= 0f) { e.at += e.repeat <= 0f ? 0f : e.repeat; e.wait = new GodotWait(e.at - Time.time); } else s_Invokes.Remove(e);   // Unity schedules from the previous target
+				if (e.repeat >= 0f) { e.at += e.repeat <= 0f ? 0f : e.repeat; e.wait = new GodotWait(e.at - CW.Port.GameTime.time); } else s_Invokes.Remove(e);   // Unity schedules from the previous target
 				if (e.target.isActiveAndEnabled || e.repeat < 0f) Call(e.target, e.method);
 			}
-			RunCoroutines(false);
+			CW.Port.Routine.RunAll(false);
 			// Animation updates run next on their AnimationHost nodes (priority 550, REWRITE 3.5b), then FrameParticles
 		}
-		internal static void FrameParticles() => ParticleSystem.TickAll(Time.deltaTime);
+		internal static void FrameParticles() => ParticleSystem.TickAll(CW.Port.GameTime.deltaTime);
 		internal static void FrameEnd()
 		{
 			CW.Net.GameNet.SendStates();
@@ -303,11 +252,11 @@ namespace UnityEngine
 		}
 		internal static void EndOfFrame()
 		{
-			RunCoroutines(true);
-			foreach (var d in s_DelayedDestroy.ToArray()) if (Time.time >= d.at) { s_DelayedDestroy.Remove(d); QueueDestroy(d.obj); }
+			CW.Port.Routine.RunAll(true);
+			foreach (var d in s_DelayedDestroy.ToArray()) if (CW.Port.GameTime.time >= d.at) { s_DelayedDestroy.Remove(d); QueueDestroy(d.obj); }
 			foreach (var o in s_DestroyQueue.ToArray()) o.DestroyNow();
 			s_DestroyQueue.Clear();
-			Input.EndFrame();
+			CW.Port.GameInput.EndFrame();
 		}
 		/// bone poses to their Skeleton3Ds once per frame (other Transforms write their node at once, REWRITE 3.6b)
 		internal static void FlushBonePoses()
@@ -323,7 +272,7 @@ namespace UnityEngine
 				if (!mb.m_Enabled || mb.m_Destroyed || mb.gameObject.m_IsPrefabAsset || !s_Started.Contains(mb) || !mb.gameObject.activeInHierarchy) continue;
 				var m = Method(mb.GetType(), message);
 				if (m == null) continue;
-				try { m.Invoke(mb, null); } catch (TargetInvocationException ex) { Debug.LogException(ex.InnerException ?? ex); }
+				try { m.Invoke(mb, null); } catch (TargetInvocationException ex) { CW.Port.Log.Exception(ex.InnerException ?? ex); }
 			}
 		}
 		/// Unity: SendMessage calls the method on every MonoBehaviour of the object (disabled components included); with
@@ -339,11 +288,11 @@ namespace UnityEngine
 					try
 					{
 						var r = m.Invoke(mb, m.GetParameters().Length == 0 ? null : new[] { value });
-						if (r is IEnumerator e) StartCoroutine(mb, e, method);
+						if (r is CW.Port.Routine rt) CW.Port.Routine.Start(mb, rt, method);
 					}
-					catch (TargetInvocationException ex) { Debug.LogException(ex.InnerException ?? ex); }
+					catch (TargetInvocationException ex) { CW.Port.Log.Exception(ex.InnerException ?? ex); }
 				}
-			if (hits == 0 && require) Debug.LogError($"SendMessage: object {go.name} doesn't have receiver for message \"{method}\"");
+			if (hits == 0 && require) CW.Port.Log.Error($"SendMessage: object {go.name} doesn't have receiver for message \"{method}\"");
 			return hits;
 		}
 		/// SendMessageUpwards: the object and every ancestor (one error if nobody received it).
@@ -352,7 +301,7 @@ namespace UnityEngine
 			int hits = 0;
 			// REWRITE 3.6d: up the node tree (= the hierarchy); nodes without a Transform (glb meshes, skeletons) are passed through
 			foreach (var t in NodeAncestors(go.transform)) hits += SendMessage(t.gameObject, method, value, false);
-			if (hits == 0 && require) Debug.LogError($"SendMessage: object {go.name} doesn't have receiver for message \"{method}\"");
+			if (hits == 0 && require) CW.Port.Log.Error($"SendMessage: object {go.name} doesn't have receiver for message \"{method}\"");
 		}
 		/// the Transform and its ancestors, from the node chain (nodes without a Transform — glb meshes, skeletons — are passed through)
 		internal static IEnumerable<Transform> NodeAncestors(Transform from)
@@ -378,7 +327,7 @@ namespace UnityEngine
 			int hits = 0;
 			// REWRITE 3.6d: depth-first over the node tree from the object's node, in sibling order
 			foreach (var t in NodeDescendants(go.transform)) hits += SendMessage(t.gameObject, method, value, false);
-			if (hits == 0 && require) Debug.LogError($"BroadcastMessage: object {go.name} doesn't have receiver for message \"{method}\"");
+			if (hits == 0 && require) CW.Port.Log.Error($"BroadcastMessage: object {go.name} doesn't have receiver for message \"{method}\"");
 		}
 		/// Application.Quit was called: Unity finishes the frame, then quits (handled by CWBoot after the frame).
 		internal static bool QuitRequested;
@@ -395,7 +344,7 @@ namespace UnityEngine
 			int roots = 0;
 			foreach (var g in s_Objects.ToArray())
 				if (!g.m_Destroyed && !g.m_IsPrefabAsset && g.transform.parent == null)
-				{ roots++; try { g.DestroyNow(); } catch (System.Exception ex) { Debug.LogException(ex); } }
+				{ roots++; try { g.DestroyNow(); } catch (System.Exception ex) { CW.Port.Log.Exception(ex); } }
 			Godot.GD.Print($"[quit] OnApplicationQuit sent; unloaded {roots} root objects ({behaviours} behaviours before, {s_Behaviours.Count} after)");
 		}
 		/// Broadcast to all active behaviours (OnLevelWasLoaded, OnApplicationQuit, ...)

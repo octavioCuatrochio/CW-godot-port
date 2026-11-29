@@ -1,3 +1,5 @@
+using CW.Port;
+using CW.UI;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -5,7 +7,7 @@ using System.Linq;
 using System.Text.Json;
 using G = Godot;
 
-namespace UnityEngine
+namespace CW.Port
 {
 	public partial class ParticleSystem : Component
 	{
@@ -116,7 +118,7 @@ namespace UnityEngine
 				idx.Add(b); idx.Add(b + 1); idx.Add(b + 2); idx.Add(b); idx.Add(b + 2); idx.Add(b + 3);
 			}
 			rt.Upload(verts.ToArray(), null, cols.ToArray(), uvs.ToArray(), idx.ToArray());
-			if (s_NearDebug && rt.Parts.Count > 0 && Time.realtimeSinceStartup - rt.LastNearLog > 1f && (rt.LastNearLog = Time.realtimeSinceStartup) > 0f)
+			if (s_NearDebug && rt.Parts.Count > 0 && CW.Port.GameTime.realtimeSinceStartup - rt.LastNearLog > 1f && (rt.LastNearLog = CW.Port.GameTime.realtimeSinceStartup) > 0f)
 			{
 				var p0 = rt.Parts[0]; Vector3 w0 = c.LocalSpace ? UTransformPoint(p0.Pos) : p0.Pos;
 				float d = (w0 - camPos).magnitude;
@@ -126,7 +128,7 @@ namespace UnityEngine
 			{
 				rt.Logged = true; int onScreen = 0;
 				foreach (var p in rt.Parts) { var sp = cam.WorldToViewportPoint(CW.Port.UnitySpace.Point(c.LocalSpace ? UTransformPoint(p.Pos) : p.Pos)); if (sp.z > 0 && sp.x >= 0 && sp.x <= 1 && sp.y >= 0 && sp.y <= 1) onScreen++; }
-				Debug.Log($"[shuriken] '{name}' drawn: {rt.Parts.Count} particles ({onScreen} inside the view), mode {rend.renderMode}, local {c.LocalSpace}, shader {mat.shader?.m_Name}");
+				CW.Port.Log.Info($"[shuriken] '{name}' drawn: {rt.Parts.Count} particles ({onScreen} inside the view), mode {rend.renderMode}, local {c.LocalSpace}, shader {mat.shader?.m_Name}");
 			}
 		}
 

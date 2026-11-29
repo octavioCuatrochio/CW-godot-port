@@ -1,6 +1,8 @@
+using CW.Port;
+using CW.UI;
 using System;
 using System.Collections.Generic;
-using U = UnityEngine;
+using U = CW.Port;
 using R = CW.MathRef;
 
 namespace CW.Port
@@ -14,7 +16,7 @@ namespace CW.Port
 		const int N = 2000;
 		const float Tol = 2e-4f;
 
-		static readonly Random s_Rng = new(20241128);
+		static readonly System.Random s_Rng = new(20241128);
 		static float F(float a = 1f) => (float)(s_Rng.NextDouble() * 2 - 1) * a;
 		static float Deg() => (float)s_Rng.NextDouble() * 360f;   // Unity eulerAngles are in [0, 360)
 

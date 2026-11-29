@@ -1,8 +1,10 @@
+using CW.Port;
+using CW.UI;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace UnityEngine
+namespace CW.Port
 {
 	public sealed class AudioClip : Object
 	{
@@ -55,7 +57,7 @@ namespace UnityEngine
 				m_Pcm = floats.ToArray();
 				return true;
 			}
-			catch (Exception ex) { Debug.LogWarning($"[audio] GetData failed for '{name}': {ex.Message}"); return false; }
+			catch (Exception ex) { Log.Warning($"[audio] GetData failed for '{name}': {ex.Message}"); return false; }
 		}
 		/// Unity: data gets samples*channels interleaved floats starting at offsetSamples frames. Returns false when the clip
 		/// has no samples (Unity's GetData returns false on failure).

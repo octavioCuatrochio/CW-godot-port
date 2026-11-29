@@ -1,9 +1,11 @@
+using CW.Port;
+using CW.UI;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using G = Godot;
 
-namespace UnityEngine
+namespace CW.Port
 {
 	internal static partial class SceneVisuals
 	{
@@ -21,7 +23,7 @@ namespace UnityEngine
 				if (r is SkinnedMeshRenderer)
 				{
 					gi = FindSkinnedInstance(r);
-					if (gi == null && CW.CWBoot.DebugMode) Debug.LogWarning($"[SceneVisuals] skinned '{go.name}' has no Godot instance");
+					if (gi == null && CW.CWBoot.DebugMode) CW.Port.Log.Warning($"[SceneVisuals] skinned '{go.name}' has no Godot instance");
 				}
 				else if (r is MeshRenderer && r.m_SubsetIndices.Length > 0 && StaticBatchOn(go.name) && go.GetComponent<MeshFilter>()?.sharedMesh is Mesh um
 					&& um.m_AllSubMeshes is { } cm && r.m_SubsetIndices.All(i => i >= 0 && i < cm.Count) && UnityRuntime.WorldRoot != null)
@@ -63,7 +65,7 @@ namespace UnityEngine
 			if (sk == null) return null;
 			var free = sk.GetChildren().OfType<G.MeshInstance3D>().Where(m => m.GetMeta("cw_bound", false).AsBool() == false).ToList();
 			var found = free.FirstOrDefault(m => m.Name == SceneBridge.SafeName(r.gameObject.name)) ?? free.FirstOrDefault(m => SameBase(m.Name, r.gameObject.name));
-			if (found == null && CW.CWBoot.DebugMode) Debug.LogWarning($"[SceneVisuals] no skinned instance for '{r.gameObject.name}' under skeleton '{sk.Name}': [{string.Join(",", sk.GetChildren().Select(c => c.Name + ":" + c.GetClass() + (c.GetMeta("cw_bound", false).AsBool() ? "(bound)" : "")))}] free={free.Count} same=[{string.Join(",", free.Select(m => SameBase(m.Name, r.gameObject.name)))}]");
+			if (found == null && CW.CWBoot.DebugMode) CW.Port.Log.Warning($"[SceneVisuals] no skinned instance for '{r.gameObject.name}' under skeleton '{sk.Name}': [{string.Join(",", sk.GetChildren().Select(c => c.Name + ":" + c.GetClass() + (c.GetMeta("cw_bound", false).AsBool() ? "(bound)" : "")))}] free={free.Count} same=[{string.Join(",", free.Select(m => SameBase(m.Name, r.gameObject.name)))}]");
 			return found != null ? Mark(found) : null;
 		}
 		static G.MeshInstance3D Mark(G.MeshInstance3D m) { m.SetMeta("cw_bound", true); return m; }

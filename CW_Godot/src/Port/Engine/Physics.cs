@@ -1,8 +1,10 @@
+using CW.Port;
+using CW.UI;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace UnityEngine
+namespace CW.Port
 {
 	public struct LayerMask
 	{
@@ -134,7 +136,7 @@ namespace UnityEngine
 		public CollisionFlags Move(Vector3 motion) => PhysicsBridge.MoveController(this, motion);
 		public bool SimpleMove(Vector3 speed)
 		{
-			Vector3 m = speed * Time.deltaTime; m.y += Physics.gravity.y * Time.deltaTime;
+			Vector3 m = speed * CW.Port.GameTime.deltaTime; m.y += Physics.gravity.y * CW.Port.GameTime.deltaTime;
 			Move(m); return isGrounded;
 		}
 	}

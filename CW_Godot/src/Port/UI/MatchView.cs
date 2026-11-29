@@ -1,3 +1,5 @@
+using CW.Port;
+using CW.UI;
 using G = Godot;
 
 namespace CW.UI
@@ -69,7 +71,7 @@ namespace CW.UI
 		{
 			float w = UiText.CalcWidth(str, font, 20);
 			UiText.Field(l, str, 20, color, tint);
-			UiText.Place(l, (gw - w) / 2f, gh / 2 + y, w, 50f, UnityEngine.TextAnchor.UpperLeft, true);
+			UiText.Place(l, (gw - w) / 2f, gh / 2 + y, w, 50f, CW.UI.TextAnchor.UpperLeft, true);
 		}
 	}
 }

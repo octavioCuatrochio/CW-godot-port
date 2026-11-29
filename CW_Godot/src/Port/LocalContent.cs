@@ -3,14 +3,15 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
-using UnityEngine;
+using CW.Port;
+using CW.UI;
 
 namespace CW.Port
 {
 	/// Serves the game's content URLs (formerly cdn-01.contractwarsgame.com) from the local install + converted data.
 	///  .../Levels/<name>.meta      -> {"size": <real size of the installed bundle>}  (what the CDN returned)
 	///  .../<name>.unity3d          -> the installed bundle bytes (game only checks for errors / passes to AssetBundle)
-	///  WWW.assetBundle for a bundle-> AssetBundle whose mainAsset is the same-named prefab (scene bundles: LoadLevel).
+	///  CW.Port.WebRequest.assetBundle for a bundle-> AssetBundle whose mainAsset is the same-named prefab (scene bundles: LoadLevel).
 	internal static class LocalContent
 	{
 		static string CacheDir => Path.Combine(Environment.GetEnvironmentVariable("HOME") ?? "", ".wine/drive_c/Games/CWClient/Cache");
@@ -24,7 +25,7 @@ namespace CW.Port
 
 		internal static void Install()
 		{
-			ContentResolver.Handlers.Add(Resolve);
+			CW.Port.ContentResolver.Handlers.Add(Resolve);
 			AssetBundle.Loader = LoadBundle;
 			AssetBundle.MemoryLoader = FromMemory;
 		}
@@ -152,7 +153,7 @@ namespace CW.Port
 					b.m_MainAsset = roots.FirstOrDefault();
 					foreach (var r in roots) b.m_Assets[r.name] = r;
 				}
-				else Debug.LogWarning("bundle has no converted prefab: " + name);
+				else CW.Port.Log.Warning("bundle has no converted prefab: " + name);
 			}
 			s_Bundles[name] = b;
 			return b;
@@ -169,11 +170,11 @@ namespace CW.Port
 		static readonly Dictionary<string, AssetBundle> s_Cache = new();
 		internal static AssetBundle Load(string sha1, byte[] bytes)
 		{
-			if (s_Cache.TryGetValue(sha1, out var b)) { UnityEngine.LoadTiming.Note("CDN bundle load (cache hit)"); return b; }
+			if (s_Cache.TryGetValue(sha1, out var b)) { CW.Port.LoadTiming.Note("CDN bundle load (cache hit)"); return b; }
 			string dir = "res://data/webbundles/" + sha1.ToLowerInvariant() + "/";
 			if (!Godot.FileAccess.FileExists(dir + "index.json"))
 			{
-				Debug.LogWarning("[WebBundles] not extracted yet: " + sha1 + " (run _tools/extract_web_bundles.py)");
+				CW.Port.Log.Warning("[WebBundles] not extracted yet: " + sha1 + " (run _tools/extract_web_bundles.py)");
 				return s_Cache[sha1] = null;
 			}
 			b = new AssetBundle { name = sha1, m_Key = sha1 };
@@ -181,22 +182,22 @@ namespace CW.Port
 			foreach (var a in doc.RootElement.GetProperty("assets").EnumerateArray())
 			{
 				string kind = a.GetProperty("kind").GetString(), aname = a.GetProperty("name").GetString(), file = a.GetProperty("file").GetString();
-				UnityEngine.Object o = null;
+				CW.Port.Object o = null;
 				if (kind == "texture")
 				{
-					long t0 = UnityEngine.LoadTiming.Start();
+					long t0 = CW.Port.LoadTiming.Start();
 					// NATIVE_PLAN 1.3: the imported copy (_tools/import_cdn_textures.py) when present
 					string imported = "res://assets/cdn/" + sha1.ToLowerInvariant() + "/" + file;
 					if (Godot.ResourceLoader.Exists(imported))
 					{
 						o = new Texture2D(Godot.GD.Load<Godot.Texture2D>(imported), aname);
-						UnityEngine.LoadTiming.Stop("CDN texture load (imported res://)", t0);
+						CW.Port.LoadTiming.Stop("CDN texture load (imported res://)", t0);
 					}
 					else
 					{
 						var img = Godot.Image.LoadFromFile(Godot.ProjectSettings.GlobalizePath(dir + file));
 						o = new Texture2D(Godot.ImageTexture.CreateFromImage(img), aname);
-						UnityEngine.LoadTiming.Stop("CDN texture load (Image.LoadFromFile, no import)", t0);
+						CW.Port.LoadTiming.Stop("CDN texture load (Image.LoadFromFile, no import)", t0);
 					}
 				}
 				if (o == null) continue;

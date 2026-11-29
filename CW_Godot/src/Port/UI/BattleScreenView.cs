@@ -1,12 +1,14 @@
+using CW.Port;
+using CW.UI;
 using G = Godot;
-using UColor = UnityEngine.Color;
+using UColor = CW.Port.Color;
 
 namespace CW.UI
 {
 	/// In-match HUD (BattleScreenGUI), ui/BattleScreenGUI.tscn. Port of BattleScreenGUI.GameGUI (shim-checkpoint), once per
 	/// frame like its Repaint pass, including its side effects (dirt pruning, Hp(), Fire(), fireGNAME.OnChange(),
-	/// ShowAmmoOnReload()). `gc` follows GUI.color through the pass exactly (the dirt alpha chains from the previous colour).
-	/// gui.color's setter sets GUI.color = value (MainGUI.accumColor is white outside groups); its getter returns white.
+	/// ShowAmmoOnReload()). `gc` follows UiState.color through the pass exactly (the dirt alpha chains from the previous colour).
+	/// gui.color's setter sets UiState.color = value (MainGUI.accumColor is white outside groups); its getter returns white.
 	public partial class BattleScreenView : UiView
 	{
 		[G.Export] public G.Texture2D ModeDamaged, ModeNoAmmo, ModeDouble, ModeBurst, ModeSingle, ModeSingleShotgun, ModeAuto;
@@ -59,19 +61,19 @@ namespace CW.UI
 			t.Texture = tex;
 			Show(t, x, y, tex.GetWidth(), tex.GetHeight(), c);
 		}
-		static void TextLabel(G.Label l, float x, float y, float w, float h, string text, int size, string color, UnityEngine.TextAnchor a, UColor tint)
+		static void TextLabel(G.Label l, float x, float y, float w, float h, string text, int size, string color, CW.UI.TextAnchor a, UColor tint)
 		{
 			l.Visible = true;
 			UiText.Set(l, text, size, color, C(tint));
 			UiText.Place(l, x, y, w, h, a, true);
 		}
-		/// GUI.Label(rect, text, CWGUI.healthStyle): style text colour white x GUI.color
+		/// UiState.Label(rect, text, CWGUI.healthStyle): style text colour white x UiState.color
 		static void HealthLabel(G.Label l, float x, float y, string text, UColor tint)
 		{
 			l.Visible = true;
 			if (l.Text != text) l.Text = text;
 			l.AddThemeColorOverride("font_color", C(tint));
-			UiText.Place(l, x, y, 150f, 300f, UnityEngine.TextAnchor.UpperLeft, false, 0f, 0f, 0f, 0f);
+			UiText.Place(l, x, y, 150f, 300f, CW.UI.TextAnchor.UpperLeft, false, 0f, 0f, 0f, 0f);
 		}
 
 		protected override void GuiFrame()
@@ -125,8 +127,8 @@ namespace CW.UI
 			BaseWeapon currentWeapon = player.Ammo.CurrentWeapon;
 			if (player.Ammo.IsAim && !currentWeapon.Optic && (bool)currentWeapon.markTexture && currentWeapon.showMarks)
 			{
-				gc = new UColor(1f, 1f, 1f, UnityEngine.Mathf.Clamp01((1f - f.accuracy - 0.5f) * 2f));
-				var tex = (currentWeapon.markTexture as UnityEngine.Texture2D)?.GodotTexture ?? (currentWeapon.markTexture as UnityEngine.RenderTexture)?.GodotTexture;
+				gc = new UColor(1f, 1f, 1f, CW.Port.Mathf.Clamp01((1f - f.accuracy - 0.5f) * 2f));
+				var tex = (currentWeapon.markTexture as CW.Port.Texture2D)?.GodotTexture ?? (currentWeapon.markTexture as CW.Port.RenderTexture)?.GodotTexture;
 				if (tex != null)
 				{
 					// PictureCentereNoScale(additive: CVars.i_useAdditiveShader): Graphics.DrawTexture(..., MainGUI.color / 2,
@@ -158,8 +160,8 @@ namespace CW.UI
 				HealthLabel(m_ArmorLabel, 23 + (int)hpSize.X + 154, H - 64 + 11, armor.ToString("F0"), gc);
 				gc = new UColor(1f, 1f, 1f, 0.5f * Main.UserInfo.settings.radarAlpha);
 				Show(m_KsBack, 13f, 240f, 190f, 20f, gc);
-				TextLabel(m_KsLabel, 15f, 240f, 190f, 20f, Language.KillStreak + ": ", 16, "#FFFFFF", UnityEngine.TextAnchor.MiddleLeft, gc);
-				TextLabel(m_KsCount, 13f, 240f, 185f, 22f, BannerGUI.killCounter.ToString(), 18, "#62AEEA", UnityEngine.TextAnchor.MiddleRight, gc);
+				TextLabel(m_KsLabel, 15f, 240f, 190f, 20f, Language.KillStreak + ": ", 16, "#FFFFFF", CW.UI.TextAnchor.MiddleLeft, gc);
+				TextLabel(m_KsCount, 13f, 240f, 185f, 22f, BannerGUI.killCounter.ToString(), 18, "#62AEEA", CW.UI.TextAnchor.MiddleRight, gc);
 				gc = UColor.white;   // gui.color = tmpColor (gui.color's getter = white)
 			}
 			var camera = CameraListener.Camera;
@@ -168,7 +170,7 @@ namespace CW.UI
 				gc = Colors.alpha(UColor.white, 1f);
 				string support = player.Ammo.lastSupport == ArmstreakEnum.mortar ? Language.SettingsCallMortarStrike
 					: player.Ammo.lastSupport == ArmstreakEnum.sonar ? Language.SettingsCallSonar : null;
-				if (support != null) TextLabel(m_Support, W - 210, H - 50, 200f, 30f, support, 14, "#FFFFFF_Micra", UnityEngine.TextAnchor.MiddleRight, gc);
+				if (support != null) TextLabel(m_Support, W - 210, H - 50, 200f, 30f, support, 14, "#FFFFFF_Micra", CW.UI.TextAnchor.MiddleRight, gc);
 			}
 			if (!currentWeapon || !camera) return;
 
@@ -182,11 +184,11 @@ namespace CW.UI
 					if (fire.OnChange()) gc = new UColor(0.72f, 0f, 0f, fire.Get());
 				}
 				else gc = new UColor(1f, 1f, 1f, fire.Get());
-				TextLabel(m_Clips, W - 194, H - 110, 110f, 100f, currentWeapon.state.clips.ToString(), 30, "#FFFFFF_Micra", UnityEngine.TextAnchor.LowerRight, gc);
-				TextLabel(m_Slash, W - 167, H - 112, 110f, 100f, "/", 30, "#FFFFFF_Micra", UnityEngine.TextAnchor.LowerRight, gc);
+				TextLabel(m_Clips, W - 194, H - 110, 110f, 100f, currentWeapon.state.clips.ToString(), 30, "#FFFFFF_Micra", CW.UI.TextAnchor.LowerRight, gc);
+				TextLabel(m_Slash, W - 167, H - 112, 110f, 100f, "/", 30, "#FFFFFF_Micra", CW.UI.TextAnchor.LowerRight, gc);
 				gc = new UColor(1f, 1f, 1f, fire.Get());
-				TextLabel(m_Bag, W - 108 + 49, H - 36, 100f, 100f, currentWeapon.state.bagSize.ToString(), 14, "#FFFFFF_Micra", UnityEngine.TextAnchor.UpperLeft, gc);
-				TextLabel(m_Name, W - 550 + 22, H - 37, 350f, 100f, currentWeapon.guiInterfaceName, 14, "#FFFFFF_Micra", UnityEngine.TextAnchor.UpperRight, gc);
+				TextLabel(m_Bag, W - 108 + 49, H - 36, 100f, 100f, currentWeapon.state.bagSize.ToString(), 14, "#FFFFFF_Micra", CW.UI.TextAnchor.UpperLeft, gc);
+				TextLabel(m_Name, W - 550 + 22, H - 37, 350f, 100f, currentWeapon.guiInterfaceName, 14, "#FFFFFF_Micra", CW.UI.TextAnchor.UpperRight, gc);
 				gc = new UColor(1f, 1f, 1f, fire.Get());
 				G.Texture2D mode = null;
 				if (currentWeapon.BagSize == 0 && currentWeapon.state.clips == 0) mode = ModeNoAmmo;
@@ -201,7 +203,7 @@ namespace CW.UI
 				{
 					Picture(m_Grenade, (G.Texture2D)m_Grenade.Texture, W - 84 + 6, H - 108 - 31, gc);
 					if (grenadeCount > 1)
-						TextLabel(m_GrenadeCount, W - 500 + 22 + 163, H - 44 - 55, 300f, 100f, "x" + grenadeCount, 12, "#FFFFFF_Micra", UnityEngine.TextAnchor.UpperRight, gc);
+						TextLabel(m_GrenadeCount, W - 500 + 22 + 163, H - 44 - 55, 300f, 100f, "x" + grenadeCount, 12, "#FFFFFF_Micra", CW.UI.TextAnchor.UpperRight, gc);
 				}
 			}
 			if (Peer.HardcoreMode)
@@ -216,7 +218,7 @@ namespace CW.UI
 			{
 				gc = Colors.alpha(UColor.red, f.stab_alpha.visibility);
 				m_Stab.Visible = true;
-				m_Stab.PivotOffset = new G.Vector2(W / 2, H / 2);   // RotateGUI(45, (Screen.width / 2, Screen.height / 2))
+				m_Stab.PivotOffset = new G.Vector2(W / 2, H / 2);   // RotateGUI(45, (CW.Port.Display.width / 2, CW.Port.Display.height / 2))
 				Crosses(m_StabCross, 4f, W, H, dl, d, aspect, gc);
 			}
 			gc = new UColor(1f, 1f, 1f, f.accuracy);
@@ -224,7 +226,7 @@ namespace CW.UI
 		}
 
 		/// the four PictureCentereNoScale crosshair arms at gap k / deltaLen + spread
-		static void Crosses(G.TextureRect[] t, float k, int W, int H, float dl, UnityEngine.Vector2 d, float aspect, UColor c)
+		static void Crosses(G.TextureRect[] t, float k, int W, int H, float dl, CW.Port.Vector2 d, float aspect, UColor c)
 		{
 			int gap = (int)(k / dl), sx = (int)(W * d.x), sy = (int)(H * d.x * aspect);
 			Centered(t[0], W / 2 - gap - sx - 1, H / 2 - 1, c);

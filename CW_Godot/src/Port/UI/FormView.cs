@@ -1,3 +1,5 @@
+using CW.Port;
+using CW.UI;
 using System;
 using G = Godot;
 
@@ -75,22 +77,22 @@ namespace CW.UI
 			if (m_Type == null) return;
 			if (Pass == 4)
 			{
-				var all = UnityEngine.Object.FindObjectsOfType(m_Type);
+				var all = CW.Port.Object.FindObjectsOfType(m_Type);
 				bool any = false;
 				m_Ui.Begin();
 				foreach (var o in all)
 				{
-					if (o is not UnityEngine.MonoBehaviour mb || !mb.isActiveAndEnabled || o is not INativeDraw nd) continue;
+					if (o is not CW.Port.MonoBehaviour mb || !mb.isActiveAndEnabled || o is not INativeDraw nd) continue;
 					any = true;
 					try { nd.Draw(m_Ui); }
-					catch (Exception e) { if (!m_Logged) { m_Logged = true; UnityEngine.Debug.LogException(e); } }
+					catch (Exception e) { if (!m_Logged) { m_Logged = true; CW.Port.Log.Exception(e); } }
 				}
 				m_Ui.End();
 				Visible = any;
 				if (s_Debug && G.Time.GetTicksMsec() >= m_NextDebug)
 				{
 					m_NextDebug = G.Time.GetTicksMsec() + 1000;
-					G.GD.Print($"[ui] {FormType} (OnGUI): instances={all.Length} drawn={any} nodes={GetChildCount()} visibleInTree={IsVisibleInTree()}" + (all.Length > 0 && all[0] is UnityEngine.MonoBehaviour m0 ? $" active={m0.gameObject.activeInHierarchy} enabled={m0.enabled}" : ""));
+					G.GD.Print($"[ui] {FormType} (OnGUI): instances={all.Length} drawn={any} nodes={GetChildCount()} visibleInTree={IsVisibleInTree()}" + (all.Length > 0 && all[0] is CW.Port.MonoBehaviour m0 ? $" active={m0.gameObject.activeInHierarchy} enabled={m0.enabled}" : ""));
 					if (any && s_DebugLevel == "2" + FormType)
 					{
 						G.GD.Print($"[ui]   view {Name} size={Size} clip={ClipContents} z={ZIndex} parent={GetParent()?.Name} parentSize={(GetParent() as G.Control)?.Size} mod={Modulate} idx={GetIndex()}");
@@ -102,7 +104,7 @@ namespace CW.UI
 				}
 				return;
 			}
-			if (m_Form == null) m_Form = UnityEngine.Object.FindObjectOfType(m_Type) as Form;
+			if (m_Form == null) m_Form = CW.Port.Object.FindObjectOfType(m_Type) as Form;
 			OrderKey = Pass == 3 ? 2 * 10000 - 1 : UiView.Key(Pass is 2 ? 2 : Pass is 5 ? 0 : 1, m_Form);
 			bool show = Called(m_Form);
 			if (s_Debug && G.Time.GetTicksMsec() >= m_NextDebug)
@@ -114,12 +116,12 @@ namespace CW.UI
 			Visible = show;
 			if (!show) return;
 			m_Ui.Begin();
-			// the MasterGUI passes ran with GUI.skin = MainGUI.skin (MainGUI.MasterGUI sets it, then resets it to null)
-			var skin = UnityEngine.GUI.skin;
-			if (Pass != 4 && MainGUI.Instance != null) UnityEngine.GUI.skin = MainGUI.Instance.skin;
+			// the MasterGUI passes ran with UiState.skin = MainGUI.skin (MainGUI.MasterGUI sets it, then resets it to null)
+			var skin = CW.UI.UiState.skin;
+			if (Pass != 4 && MainGUI.Instance != null) CW.UI.UiState.skin = MainGUI.Instance.skin;
 			try { if (Method == "Draw") ((INativeDraw)m_Form).Draw(m_Ui); else (m_Method ??= m_Type.GetMethod(Method, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)).Invoke(m_Form, new object[] { m_Ui }); }
-			catch (Exception e) { if (!m_Logged) { m_Logged = true; UnityEngine.Debug.LogException(e); } }
-			finally { UnityEngine.GUI.skin = skin; }
+			catch (Exception e) { if (!m_Logged) { m_Logged = true; CW.Port.Log.Exception(e); } }
+			finally { CW.UI.UiState.skin = skin; }
 			m_Ui.End();
 		}
 	}

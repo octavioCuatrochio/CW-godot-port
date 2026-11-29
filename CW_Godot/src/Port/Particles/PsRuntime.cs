@@ -1,3 +1,5 @@
+using CW.Port;
+using CW.UI;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -5,7 +7,7 @@ using System.Linq;
 using System.Text.Json;
 using G = Godot;
 
-namespace UnityEngine
+namespace CW.Port
 {
 	/// Per-instance runtime state. Owned by one ParticleSystem; clones create their own.
 	internal sealed class PsRuntime
@@ -65,7 +67,7 @@ namespace UnityEngine
 		{
 			if (Logged || !CW.CWBoot.DebugMode) return;
 			Logged = true;
-			Debug.Log($"[shuriken] '{ps.name}' drawn in Mesh mode: {Parts.Count} particles, mesh '{rend.m_Mesh?.name}' ({mesh.GetSurfaceCount()} surfaces), shader {mat.shader?.m_Name}");
+			CW.Port.Log.Info($"[shuriken] '{ps.name}' drawn in Mesh mode: {Parts.Count} particles, mesh '{rend.m_Mesh?.name}' ({mesh.GetSurfaceCount()} surfaces), shader {mat.shader?.m_Name}");
 		}
 
 		public void Dispose() { if (m_Node != null && G.GodotObject.IsInstanceValid(m_Node)) m_Node.QueueFree(); m_Node = null; }

@@ -3,9 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using G = Godot;
 
-namespace UnityEngine
+namespace CW.Port
 {
-	public static class Input
+using CW.Port;
+using CW.UI;
+	/// Unity Input semantics for the game (phase 5.6): key/mouse state from NativeInput, InputManager axes, mouse position.
+	public static class GameInput
 	{
 		static Vector2 s_MouseDelta, s_MouseDeltaFrame, s_Scroll, s_ScrollFrame;
 		static Vector3 s_MousePos;
@@ -19,17 +22,17 @@ namespace UnityEngine
 		public static int touchCount => 0;
 		public static bool eatKeyPressOnTextFieldFocus { get; set; } = true;
 
-		// key and mouse-button state: Godot's input system (CW.Port.NativeInput, InputMap actions)
-		public static bool GetKey(KeyCode key) => CW.Port.NativeInput.Held(key);
-		public static bool GetKeyDown(KeyCode key) => CW.Port.NativeInput.Down(key);
-		public static bool GetKeyUp(KeyCode key) => CW.Port.NativeInput.Up(key);
+		// key and mouse-button state: Godot's input system (NativeInput, InputMap actions)
+		public static bool GetKey(KeyCode key) => NativeInput.Held(key);
+		public static bool GetKeyDown(KeyCode key) => NativeInput.Down(key);
+		public static bool GetKeyUp(KeyCode key) => NativeInput.Up(key);
 		public static bool GetKey(string name) => GetKey(KeyFromName(name));
 		public static bool GetKeyDown(string name) => GetKeyDown(KeyFromName(name));
 		public static bool GetKeyUp(string name) => GetKeyUp(KeyFromName(name));
 		public static bool GetMouseButton(int button) => GetKey(KeyCode.Mouse0 + button);
 		public static bool GetMouseButtonDown(int button) => GetKeyDown(KeyCode.Mouse0 + button);
 		public static bool GetMouseButtonUp(int button) => GetKeyUp(KeyCode.Mouse0 + button);
-		public static bool anyKey => CW.Port.NativeInput.AnyHeld();
+		public static bool anyKey => NativeInput.AnyHeld();
 		public static bool anyKeyDown => false;   // not used by the game
 		public static string inputString => s_InputStringFrame;
 		/// Unity: screen pixels, origin bottom-left
@@ -39,12 +42,12 @@ namespace UnityEngine
 
 		// InputManager axes (ProjectSettings/InputManager.asset)
 		static Dictionary<string, string> Axis(string name) => ProjectSettingsData.InputAxes.FirstOrDefault(a => a.TryGetValue("m_Name", out var n) && n == name);
-		/// key axes: Unity's smoothed value (sensitivity/gravity/snap, CW.Port.NativeInput); mouse axes as GetAxisRaw
+		/// key axes: Unity's smoothed value (sensitivity/gravity/snap, NativeInput); mouse axes as GetAxisRaw
 		public static float GetAxis(string axisName)
 		{
 			var a = Axis(axisName); if (a == null) throw new ArgumentException($"Input Axis {axisName} is not setup.");
 			if (a.GetValueOrDefault("type", "0") != "0") return GetAxisRaw(axisName);
-			float v = CW.Port.NativeInput.KeyAxis(a);
+			float v = NativeInput.KeyAxis(a);
 			return a.GetValueOrDefault("invert", "0") == "1" ? -v : v;
 		}
 		public static float GetAxisRaw(string axisName)
@@ -57,7 +60,7 @@ namespace UnityEngine
 			if (type == 1) v = axis == 0 ? s_MouseDeltaFrame.x : axis == 1 ? s_MouseDeltaFrame.y : s_ScrollFrame.y; // mouse movement: pixels * sensitivity
 			else if (type == 0)
 			{
-				v = CW.Port.NativeInput.KeyAxisRaw(a);   // Godot.Input.GetAxis of the axis' InputMap actions
+				v = NativeInput.KeyAxisRaw(a);   // Godot.Input.GetAxis of the axis' InputMap actions
 				return inv ? -v : v;
 			}
 			v *= sens;
@@ -115,7 +118,7 @@ namespace UnityEngine
 				{
 					var kc = FromGodot(k.PhysicalKeycode != G.Key.None ? k.PhysicalKeycode : k.Keycode);
 					if (k.Location == G.KeyLocation.Right) kc = kc switch { KeyCode.LeftShift => KeyCode.RightShift, KeyCode.LeftControl => KeyCode.RightControl, KeyCode.LeftAlt => KeyCode.RightAlt, _ => kc };
-					if (kc != KeyCode.None && !k.Echo) CW.Port.NativeInput.OnEvent(kc, k.Pressed);
+					if (kc != KeyCode.None && !k.Echo) NativeInput.OnEvent(kc, k.Pressed);
 					if (k.Pressed && k.Unicode >= 32 && k.Unicode != 127) s_InputString += char.ConvertFromUtf32((int)k.Unicode);
 					else if (k.Pressed && kc == KeyCode.Backspace) s_InputString += "\b";
 					else if (k.Pressed && (kc == KeyCode.Return || kc == KeyCode.KeypadEnter)) s_InputString += "\n";
@@ -126,7 +129,7 @@ namespace UnityEngine
 					if (mb.ButtonIndex == G.MouseButton.WheelUp && mb.Pressed) { s_Scroll.y += 1f; break; }
 					if (mb.ButtonIndex == G.MouseButton.WheelDown && mb.Pressed) { s_Scroll.y -= 1f; break; }
 					int idx = mb.ButtonIndex switch { G.MouseButton.Left => 0, G.MouseButton.Right => 1, G.MouseButton.Middle => 2, G.MouseButton.Xbutton1 => 3, G.MouseButton.Xbutton2 => 4, _ => -1 };
-					if (idx >= 0) CW.Port.NativeInput.OnEvent(KeyCode.Mouse0 + idx, mb.Pressed);
+					if (idx >= 0) NativeInput.OnEvent(KeyCode.Mouse0 + idx, mb.Pressed);
 					SetMouse(mb.Position);
 					break;
 				}
@@ -139,10 +142,9 @@ namespace UnityEngine
 				}
 			}
 		}
-		static void SetMouse(G.Vector2 p) => s_MousePos = new Vector3(p.X, Screen.height - p.Y, 0f);
+		static void SetMouse(G.Vector2 p) => s_MousePos = new Vector3(p.X, CW.Port.Display.height - p.Y, 0f);
 		/// called at the start of a frame (before Update): publish accumulated input
-		internal static void BeginFrame() { CW.Port.NativeInput.UpdateAxes(ProjectSettingsData.InputAxes, Time.deltaTime); s_MouseDeltaFrame = s_MouseDelta; s_MouseDelta = Vector2.zero; s_ScrollFrame = s_Scroll; s_Scroll = Vector2.zero; s_InputStringFrame = s_InputString; s_InputString = ""; }
-		internal static void EndFrame() { CW.Port.NativeInput.EndFrame(); }
+		internal static void BeginFrame() { NativeInput.UpdateAxes(ProjectSettingsData.InputAxes, CW.Port.GameTime.deltaTime); s_MouseDeltaFrame = s_MouseDelta; s_MouseDelta = Vector2.zero; s_ScrollFrame = s_Scroll; s_Scroll = Vector2.zero; s_InputStringFrame = s_InputString; s_InputString = ""; }
+		internal static void EndFrame() { NativeInput.EndFrame(); }
 	}
-	public enum IMECompositionMode { Auto = 0, On = 1, Off = 2 }
 }

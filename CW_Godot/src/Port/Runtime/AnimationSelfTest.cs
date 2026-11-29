@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
-using UnityEngine;
+using CW.Port;
+using CW.UI;
 
 namespace CW.Port
 {
@@ -13,8 +14,8 @@ namespace CW.Port
 		internal static void Run(Action<bool, string, string> report)
 		{
 			var clips = new HashSet<AnimationClip>();
-			foreach (var a in UnityEngine.Object.FindObjectsOfType<UnityEngine.Animation>())
-				foreach (UnityEngine.AnimationState st in a) if (st?.clip != null) clips.Add(st.clip);
+			foreach (var a in CW.Port.Object.FindObjectsOfType<CW.Port.Animation>())
+				foreach (CW.Port.AnimationState st in a) if (st?.clip != null) clips.Add(st.clip);
 			int tracks = 0, kept = 0; float worst = 0f; string worstWhere = "";
 			foreach (var clip in clips)
 			{

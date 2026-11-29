@@ -6,7 +6,8 @@ using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
-using UnityEngine;
+using CW.Port;
+using CW.UI;
 
 namespace CW.Port
 {
@@ -18,7 +19,7 @@ namespace CW.Port
 	///                                   method + path + parameters match best (volatile `expire`/`sig` ignored)
 	///
 	/// Two network paths exist in the game: its own socket client `Request` (HtmlLayer, BaseHttpRequest; hooked by one
-	/// line in `Request.Send`) and Unity `WWW` (shim -> ContentResolver). Both go through here.
+	/// line in `Request.Send`) and Unity `CW.Port.WebRequest` (shim -> CW.Port.ContentResolver). Both go through here.
 	/// The archive holds the account's session data (login, tokens): it is private and stays local.
 	internal static class WebArchive
 	{
@@ -49,8 +50,8 @@ namespace CW.Port
 			ThreadPool.GetMinThreads(out int w, out int io);
 			ThreadPool.SetMinThreads(Math.Max(w, 64), Math.Max(io, 64));
 			Load();
-			ContentResolver.Handlers.Add(ResolveWWW);
-			Debug.Log($"[WebArchive] mode={Current} recorded={s_Entries.Count}");
+			CW.Port.ContentResolver.Handlers.Add(ResolveWWW);
+			CW.Port.Log.Info($"[WebArchive] mode={Current} recorded={s_Entries.Count}");
 		}
 
 		// ------------------------------------------------------------------ game socket client (Request.Send)
@@ -98,7 +99,7 @@ namespace CW.Port
 			if (Current == Mode.Record && IsWrite(req.uri.AbsoluteUri))
 			{
 				req.exception = new Exception("record mode: write request not sent to the live server: " + Strip(req.uri.AbsoluteUri));
-				Debug.LogWarning("[WebArchive] blocked " + Strip(req.uri.AbsoluteUri));
+				CW.Port.Log.Warning("[WebArchive] blocked " + Strip(req.uri.AbsoluteUri));
 				req.isDone = true;
 				return true;
 			}
@@ -117,7 +118,7 @@ namespace CW.Port
 			if (e == null)
 			{
 				req.exception = new Exception("offline: no recorded response for " + Strip(req.uri.AbsoluteUri));
-				Debug.LogWarning("[WebArchive] " + req.exception.Message);
+				CW.Port.Log.Warning("[WebArchive] " + req.exception.Message);
 			}
 			else req.response = new Response(new MemoryStream(Serialize(e)), string.Empty);   // the game's own parser
 			req.isDone = true;
@@ -174,8 +175,8 @@ namespace CW.Port
 			return head.Concat(e.Data).ToArray();
 		}
 
-		// ------------------------------------------------------------------ Unity WWW
-		/// a WWW whose answer comes over the network (server mode web API, record mode): Unity completes those asynchronously
+		// ------------------------------------------------------------------ Unity CW.Port.WebRequest
+		/// a CW.Port.WebRequest whose answer comes over the network (server mode web API, record mode): Unity completes those asynchronously
 		internal static bool IsRemote(string url) => (url.StartsWith("http://") || url.StartsWith("https://")) && (Current == Mode.Record || (Current == Mode.Server && !IsCdn(new Uri(url))));
 		static bool ResolveWWW(string url, byte[] post, out byte[] data, out string error)
 		{
@@ -194,7 +195,7 @@ namespace CW.Port
 				catch (Exception ex) { error = ex.Message; }
 				return true;
 			}
-			if (Current == Mode.Record && IsWrite(url)) { error = "record mode: write request not sent"; Debug.LogWarning("[WebArchive] blocked " + Strip(url)); return true; }
+			if (Current == Mode.Record && IsWrite(url)) { error = "record mode: write request not sent"; CW.Port.Log.Warning("[WebArchive] blocked " + Strip(url)); return true; }
 			if (Current == Mode.Record)
 			{
 				try
@@ -209,9 +210,9 @@ namespace CW.Port
 				return true;
 			}
 			var e = Find(method, url, body);
-			if (e == null) { error = "offline: no recorded response for " + Strip(url); Debug.LogWarning("[WebArchive] " + error); return true; }
+			if (e == null) { error = "offline: no recorded response for " + Strip(url); CW.Port.Log.Warning("[WebArchive] " + error); return true; }
 			data = e.Data;
-			if (e.Status >= 400) error = e.Status + " " + e.Message;   // Unity WWW reports HTTP errors in .error
+			if (e.Status >= 400) error = e.Status + " " + e.Message;   // Unity CW.Port.WebRequest reports HTTP errors in .error
 			return true;
 		}
 
@@ -231,7 +232,7 @@ namespace CW.Port
 				File.AppendAllText(FilePath, line + "\n");
 				s_Entries.Add(e);
 			}
-			Debug.Log($"[WebArchive] recorded {method} {Strip(url)} -> {status} ({data?.Length ?? 0} bytes)");
+			CW.Port.Log.Info($"[WebArchive] recorded {method} {Strip(url)} -> {status} ({data?.Length ?? 0} bytes)");
 		}
 		internal static Entry Make(string method, string url, string body, int status, string message, List<string[]> headers, byte[] data)
 		{
@@ -246,7 +247,7 @@ namespace CW.Port
 			{
 				if (string.IsNullOrWhiteSpace(line)) continue;
 				JsonDocument d;
-				try { d = JsonDocument.Parse(line); } catch (JsonException) { Debug.LogWarning("[WebArchive] skipping truncated line"); continue; }
+				try { d = JsonDocument.Parse(line); } catch (JsonException) { CW.Port.Log.Warning("[WebArchive] skipping truncated line"); continue; }
 				using var _d = d; var r = d.RootElement;
 				var hs = r.GetProperty("headers").EnumerateArray().Select(h => h.EnumerateArray().Select(x => x.GetString()).ToArray()).ToList();
 				s_Entries.Add(Make(r.GetProperty("method").GetString(), r.GetProperty("url").GetString(), r.GetProperty("body").GetString(),
@@ -292,7 +293,7 @@ namespace CW.Port
 	{
 		internal static void Import()
 		{
-			if (PlayerPrefs.HasKey("__wine_imported")) return;
+			if (CW.Port.Prefs.HasKey("__wine_imported")) return;
 			string reg = Path.Combine(Environment.GetEnvironmentVariable("HOME") ?? "", ".wine/user.reg");
 			if (!File.Exists(reg)) return;
 			bool inSection = false; int n = 0;
@@ -303,15 +304,15 @@ namespace CW.Port
 				int eq = raw.IndexOf("\"=", 1); if (eq < 0) continue;
 				string name = System.Text.RegularExpressions.Regex.Replace(raw[1..eq], @"_h\d+$", "");
 				string val = raw[(eq + 2)..];
-				if (PlayerPrefs.HasKey(name)) continue;
-				if (val.StartsWith("dword:")) PlayerPrefs.SetInt(name, unchecked((int)Convert.ToUInt32(val[6..], 16)));
-				else if (val.StartsWith("\"")) PlayerPrefs.SetString(name, val[1..^1].Replace("\\\"", "\"").Replace("\\\\", "\\"));
+				if (CW.Port.Prefs.HasKey(name)) continue;
+				if (val.StartsWith("dword:")) CW.Port.Prefs.SetInt(name, unchecked((int)Convert.ToUInt32(val[6..], 16)));
+				else if (val.StartsWith("\"")) CW.Port.Prefs.SetString(name, val[1..^1].Replace("\\\"", "\"").Replace("\\\\", "\\"));
 				else continue;
 				n++;
 			}
-			PlayerPrefs.SetInt("__wine_imported", 1);
-			PlayerPrefs.Save();
-			Debug.Log($"[WinePlayerPrefs] imported {n} values");
+			CW.Port.Prefs.SetInt("__wine_imported", 1);
+			CW.Port.Prefs.Save();
+			CW.Port.Log.Info($"[WinePlayerPrefs] imported {n} values");
 		}
 	}
 }
@@ -360,14 +361,14 @@ namespace CW.Port
 		/// called every frame (CWBoot): store the client's profile after a locally answered purchase was applied by the game
 		internal static void Tick()
 		{
-			if (s_PersistAt < 0 || UnityEngine.Time.frameCount < s_PersistAt || Main.UserInfo == null) return;
+			if (s_PersistAt < 0 || CW.Port.GameTime.frameCount < s_PersistAt || Main.UserInfo == null) return;
 			s_PersistAt = -1;
 			var p = Profile(s_BaseUrl); if (p == null) return;
 			var saved = System.Text.Json.Nodes.JsonNode.Parse(Main.UserInfo.ToJSON(WPAK: true)).AsObject();
 			foreach (var key in new[] { "data", "stats", "class" })
 				if (saved[key] is System.Text.Json.Nodes.JsonNode v) p[key] = Merge(p[key], v);
 			File.WriteAllText(ProfilePath, p.ToJsonString());
-			Debug.Log("[LocalDataServer] client profile stored after purchase");
+			CW.Port.Log.Info("[LocalDataServer] client profile stored after purchase");
 		}
 		internal static WebArchive.Entry Answer(string url, byte[] body)
 		{
@@ -439,15 +440,15 @@ namespace CW.Port
 					// rating tables: use the recorded response when there is one (the live API recorded some types only);
 					// the other types load as a valid empty table so the rating tab shows "no entries" instead of failing.
 					if (WebArchive.Find("POST", url, "") != null || WebArchive.Find("GET", url, "") != null) return null;
-					Debug.Log($"[LocalDataServer] {action}: no recorded response, empty table");
+					CW.Port.Log.Info($"[LocalDataServer] {action}: no recorded response, empty table");
 					return WebArchive.Local(url, "{\"result\":0,\"data\":[]}");
 				}
 				case "skillUnlock":
 				case "skillRent":
 				{
 					if (Profile(baseUrl) == null || Main.UserInfo == null) return null;
-					s_PersistAt = UnityEngine.Time.frameCount + 10; s_BaseUrl = baseUrl;
-					Debug.Log($"[LocalDataServer] {action} -> unlocked offline (currencies unchanged)");
+					s_PersistAt = CW.Port.GameTime.frameCount + 10; s_BaseUrl = baseUrl;
+					CW.Port.Log.Info($"[LocalDataServer] {action} -> unlocked offline (currencies unchanged)");
 					return WebArchive.Local(url, "{\"result\":0,\"new_cr\":" + Main.UserInfo.CR.Value + ",\"new_sp\":" + Main.UserInfo.SP.Value +
 						",\"new_gp\":" + Main.UserInfo.GP.Value + "}");
 				}
@@ -459,8 +460,8 @@ namespace CW.Port
 					int cleared = 0;
 					foreach (var sk in Main.UserInfo.skillsInfos)
 						if (sk != null && sk.Unlocked) { sk.Unlocked = false; sk.rentEnd = 0; cleared++; }
-					s_PersistAt = UnityEngine.Time.frameCount + 10; s_BaseUrl = baseUrl;
-					Debug.Log($"[LocalDataServer] {action}: {cleared} skills cleared offline");
+					s_PersistAt = CW.Port.GameTime.frameCount + 10; s_BaseUrl = baseUrl;
+					CW.Port.Log.Info($"[LocalDataServer] {action}: {cleared} skills cleared offline");
 					return WebArchive.Local(url, "{\"result\":0,\"user_id\":" + Main.UserInfo.userID + ",\"new_sp\":" + Main.UserInfo.SP.Value +
 						",\"new_gp\":" + Main.UserInfo.GP.Value + ",\"new_cr\":" + Main.UserInfo.CR.Value + "}");
 				}
@@ -469,8 +470,8 @@ namespace CW.Port
 					// the GP rent end / newGP are server decisions that were not recorded; answer as a normal (CR) unlock:
 					// without "premiumBuy" UnlockWeapon.OnResponse unlocks permanently and subtracts the CR price client-side
 					if (Profile(baseUrl) == null) return null;
-					s_PersistAt = UnityEngine.Time.frameCount + 10; s_BaseUrl = baseUrl;
-					Debug.Log("[LocalDataServer] premiumWeaponUnlock -> CR unlock offline");
+					s_PersistAt = CW.Port.GameTime.frameCount + 10; s_BaseUrl = baseUrl;
+					CW.Port.Log.Info("[LocalDataServer] premiumWeaponUnlock -> CR unlock offline");
 					return WebArchive.Local(url, "{\"result\":0}");
 				}
 				case "spinRoulette":
@@ -478,8 +479,8 @@ namespace CW.Port
 					// the server's prize roll was not recorded; the first CR slot is a valid entry of the game's own
 					// RouletteInfo table (Globals.I.RouletteInfo.amountCR[0] * level is applied client-side)
 					if (Profile(baseUrl) == null) return null;
-					s_PersistAt = UnityEngine.Time.frameCount + 10; s_BaseUrl = baseUrl;
-					Debug.Log("[LocalDataServer] spinRoulette -> cr0 offline");
+					s_PersistAt = CW.Port.GameTime.frameCount + 10; s_BaseUrl = baseUrl;
+					CW.Port.Log.Info("[LocalDataServer] spinRoulette -> cr0 offline");
 					return WebArchive.Local(url, "{\"result\":0,\"index\":\"cr0\"}");
 				}
 				case "weaponUnlock":
@@ -487,8 +488,8 @@ namespace CW.Port
 					// credits purchase: on result 0 the client itself unlocks the weapon and subtracts the price (UnlockWeapon,
 					// incl. its car_weap skill discount); its own updated profile is then stored (PersistClientSoon)
 					if (Profile(baseUrl) == null) return null;
-					s_PersistAt = UnityEngine.Time.frameCount + 10; s_BaseUrl = baseUrl;
-					Debug.Log("[LocalDataServer] weaponUnlock " + (q.TryGetValue("weapon_index", out var wi) ? wi : "?"));
+					s_PersistAt = CW.Port.GameTime.frameCount + 10; s_BaseUrl = baseUrl;
+					CW.Port.Log.Info("[LocalDataServer] weaponUnlock " + (q.TryGetValue("weapon_index", out var wi) ? wi : "?"));
 					return WebArchive.Local(url, "{\"result\":0}");
 				}
 				case "idsave" when mine:
@@ -504,7 +505,7 @@ namespace CW.Port
 						if (saved[key] is System.Text.Json.Nodes.JsonNode v) p[key] = Merge(p[key], v);
 					Directory.CreateDirectory(Path.GetDirectoryName(ProfilePath));
 					File.WriteAllText(ProfilePath, p.ToJsonString());
-					Debug.Log($"[LocalDataServer] {action}: profile saved ({json.Length} bytes) -> {ProfilePath}");
+					CW.Port.Log.Info($"[LocalDataServer] {action}: profile saved ({json.Length} bytes) -> {ProfilePath}");
 					return WebArchive.Local(url, "{\"result\":0}");
 				}
 			}

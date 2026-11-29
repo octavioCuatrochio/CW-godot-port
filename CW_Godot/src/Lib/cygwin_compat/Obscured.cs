@@ -95,10 +95,10 @@ namespace cygwin_x32.ObscuredTypes
 	public struct ObscuredVector3 : IEquatable<ObscuredVector3>
 	{
 		public static Action onCheatingDetected;
-		private UnityEngine.Vector3 v;
-		public ObscuredVector3(UnityEngine.Vector3 value) { v = value; }
-		public static implicit operator ObscuredVector3(UnityEngine.Vector3 value) => new ObscuredVector3(value);
-		public static implicit operator UnityEngine.Vector3(ObscuredVector3 value) => value.v;
+		private CW.Port.Vector3 v;
+		public ObscuredVector3(CW.Port.Vector3 value) { v = value; }
+		public static implicit operator ObscuredVector3(CW.Port.Vector3 value) => new ObscuredVector3(value);
+		public static implicit operator CW.Port.Vector3(ObscuredVector3 value) => value.v;
 		public bool Equals(ObscuredVector3 o) => v == o.v;
 		public override bool Equals(object obj) => obj is ObscuredVector3 o && o.v == v;
 		public override int GetHashCode() => v.GetHashCode();

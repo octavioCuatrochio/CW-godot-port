@@ -1,9 +1,11 @@
+using CW.Port;
+using CW.UI;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using G = Godot;
 
-namespace UnityEngine
+namespace CW.Port
 {
 	/// Dev switch `--cw-selftest <when>`: exercises shim APIs from PLAN.md's `[c]` items inside a running match and prints
 	/// `[selftest] PASS|FAIL|INFO <item>: <measured values>`. Phase 1 runs at the trigger, phase 2 ~90 frames later
@@ -33,7 +35,7 @@ namespace UnityEngine
 
 		internal static void Start(int frame)
 		{
-			G.GD.Print($"[selftest] start frame {frame} level={Application.loadedLevelName}");
+			G.GD.Print($"[selftest] start frame {frame} level={CW.Port.App.loadedLevelName}");
 			Try("math", () => CW.Port.MathSelfTest.Run(R));
 			Try("waits", CW.Port.WaitProbe.Begin);
 			Try("transform", () => CW.Port.TransformSelfTest.Run(R));
@@ -94,10 +96,10 @@ namespace UnityEngine
 			});
 			Try("RegisterLogCallback", () =>
 			{
-				Application.LogCallback cb = (c, st, t) => { if (c.StartsWith("selftest-log")) s_LogSeen.Add(c + "/" + t); };
-				Application.RegisterLogCallback(cb);
-				Debug.Log("selftest-log 1"); Debug.LogWarning("selftest-log 2");
-				Application.logMessageReceived -= cb;
+				CW.Port.Log.Callback cb = (c, st, t) => { if (c.StartsWith("selftest-log")) s_LogSeen.Add(c + "/" + t); };
+				CW.Port.Log.RegisterCallback(cb);
+				CW.Port.Log.Info("selftest-log 1"); CW.Port.Log.Warning("selftest-log 2");
+				CW.Port.Log.UnregisterCallback(cb);
 				R(s_LogSeen.Count == 2 && s_LogSeen[1].EndsWith("Warning"), "RegisterLogCallback", string.Join(", ", s_LogSeen));
 			});
 			Try("Shader/Material keywords", () =>
@@ -215,12 +217,12 @@ namespace UnityEngine
 				s_Fall.transform.position = cam.position + cam.forward * 3f + Vector3.up * 3f;
 				s_Fall.AddComponent<Rigidbody>(); s_FallY0 = s_Fall.transform.position.y;
 			});
-			Try("CaptureScreenshot", () => { s_Shot = "/tmp/v/selftest_capture.png"; System.IO.File.Delete(s_Shot); Application.CaptureScreenshot(s_Shot); });
+			Try("CaptureScreenshot", () => { s_Shot = "/tmp/v/selftest_capture.png"; System.IO.File.Delete(s_Shot); CW.Port.App.CaptureScreenshot(s_Shot); });
 			Try("Texture2D.ReadPixels", () =>
 			{
 				RenderTexture.active = null;
 				var t = new Texture2D(64, 64, TextureFormat.RGB24, false);
-				t.ReadPixels(new Rect(Screen.width / 2 - 32, Screen.height / 2 - 32, 64, 64), 0, 0); t.Apply();
+				t.ReadPixels(new Rect(CW.Port.Display.width / 2 - 32, CW.Port.Display.height / 2 - 32, 64, 64), 0, 0); t.Apply();
 				var px = t.GetPixels(); float mean = px.Average(c => (c.r + c.g + c.b) / 3f);
 				R(px.Length == 4096 && mean > 0.001f, "Texture2D.ReadPixels", $"64x64 centre of the back buffer: mean {mean:F3}, distinct {px.Select(c => c.GetHashCode()).Distinct().Count()}");
 			});
@@ -267,12 +269,12 @@ namespace UnityEngine
 				var (nodes, bad, first) = UnityLoader.CompareBaked(rel);
 				R(bad == 0 && nodes > 0, "baked data", $"{rel}: {nodes} nodes compared, {bad} mismatches" + (first != null ? "; first " + first : ""));
 			});
-			s_StartFrame = frame; s_CheckFrame = frame + 5; s_CheckAt = Time.realtimeSinceStartup + 6f;   // llvmpipe renders ~1-2 fps
+			s_StartFrame = frame; s_CheckFrame = frame + 5; s_CheckAt = CW.Port.GameTime.realtimeSinceStartup + 6f;   // llvmpipe renders ~1-2 fps
 		}
 
 		internal static void Tick(int frame)
 		{
-			if (s_CheckFrame < 0 || frame < s_CheckFrame || Time.realtimeSinceStartup < s_CheckAt) return;
+			if (s_CheckFrame < 0 || frame < s_CheckFrame || CW.Port.GameTime.realtimeSinceStartup < s_CheckAt) return;
 			int nf = frame - s_StartFrame;
 			s_CheckFrame = -1;
 			Try("Render callbacks", () =>

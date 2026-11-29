@@ -1,3 +1,5 @@
+using CW.Port;
+using CW.UI;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -5,7 +7,7 @@ using System.Text;
 using System.Text.Json;
 using G = Godot;
 
-namespace UnityEngine
+namespace CW.Port
 {
 	/// NATIVE_PLAN 1.2: pre-parsed Unity data. `_tools/bake_unity_data.py` writes every `data/unity/**/*.json` as a compact
 	/// binary tree (string table + tag/offset nodes) under `data/unity_bin/`; UnityLoader reads that instead of parsing JSON.

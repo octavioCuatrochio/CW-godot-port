@@ -1,9 +1,11 @@
+using CW.Port;
+using CW.UI;
 using G = Godot;
 
 namespace CW.UI
 {
 	/// A native form view. GuiFrame runs where Unity ran OnGUI: inside the game frame after LateUpdate
-	/// (UnityRuntime.AfterLateUpdate), so Input.GetKeyDown/GetMouseButtonDown and game state read as the form saw them.
+	/// (UnityRuntime.AfterLateUpdate), so CW.Port.GameInput.GetKeyDown/GetMouseButtonDown and game state read as the form saw them.
 	public abstract partial class UiView : G.Control
 	{
 		public override void _EnterTree() => UiRoot.GuiFrame += Frame;

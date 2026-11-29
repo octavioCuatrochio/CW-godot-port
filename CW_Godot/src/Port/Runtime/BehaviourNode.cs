@@ -1,6 +1,7 @@
 using System;
 using System.Reflection;
-using UnityEngine;
+using CW.Port;
+using CW.UI;
 using G = Godot;
 
 namespace CW.Port
@@ -56,8 +57,8 @@ namespace CW.Port
 			var mb = m_Behaviour;
 			if (!UnityRuntime.FrameRunning || mb == null || !UnityRuntime.Runs(mb)) return;
 			try { m_Call(); }
-			catch (TargetInvocationException ex) { Debug.LogException(ex.InnerException ?? ex); }
-			catch (Exception ex) { Debug.LogException(ex); }
+			catch (TargetInvocationException ex) { CW.Port.Log.Exception(ex.InnerException ?? ex); }
+			catch (Exception ex) { CW.Port.Log.Exception(ex); }
 		}
 	}
 

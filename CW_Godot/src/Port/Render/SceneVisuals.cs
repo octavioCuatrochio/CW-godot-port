@@ -1,9 +1,11 @@
+using CW.Port;
+using CW.UI;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using G = Godot;
 
-namespace UnityEngine
+namespace CW.Port
 {
 	/// Binds loaded Unity objects to the AssetRipper (patched) glbs and drives Godot-side rendering objects.
 	internal static partial class SceneVisuals
@@ -32,13 +34,13 @@ namespace UnityEngine
 			string stem = System.IO.Path.GetFileNameWithoutExtension(System.IO.Path.GetFileNameWithoutExtension(jsonRel));
 			string glb = $"res://assets/scenes/{stem}.glb";
 			if (jsonRel.StartsWith("maps/")) glb = $"res://assets/maps/{jsonRel.Split('/')[1]}/{stem}.glb";   // import_map.py
-			if (!G.ResourceLoader.Exists(glb)) { glb = $"res://assets/scenes/{stem.Replace("buildplayer-", "")}.glb"; if (!G.ResourceLoader.Exists(glb)) { Debug.LogWarning("no glb for scene " + stem); return; } }
+			if (!G.ResourceLoader.Exists(glb)) { glb = $"res://assets/scenes/{stem.Replace("buildplayer-", "")}.glb"; if (!G.ResourceLoader.Exists(glb)) { CW.Port.Log.Warning("no glb for scene " + stem); return; } }
 			var inst = G.GD.Load<G.PackedScene>(glb).Instantiate<G.Node3D>();
 			UnityRuntime.WorldRoot.AddChild(inst);
 			foreach (var r in roots)
 			{
 				var gnode = inst.GetChildren().OfType<G.Node3D>().FirstOrDefault(n => n.Name == SceneBridge.SafeName(r.name) || n.Name == r.name);
-				if (gnode == null) { Debug.LogWarning($"scene root {r.name} not in {glb}"); continue; }
+				if (gnode == null) { CW.Port.Log.Warning($"scene root {r.name} not in {glb}"); continue; }
 				// the glb root node sits at the scene root (patched AssetRipper keeps the root TRS)
 				BindTree(r.transform, gnode);
 				r.transform.SortChildNodes();

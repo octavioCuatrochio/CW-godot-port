@@ -1,8 +1,10 @@
+using CW.Port;
+using CW.UI;
 // Unity value types, ported from UnityCsReference semantics (same epsilons, same Euler convention ZXY).
 using System;
 using System.Globalization;
 
-namespace UnityEngine
+namespace CW.Port
 {
 	[Serializable]
 	public struct Vector2 : IEquatable<Vector2>
@@ -60,8 +62,8 @@ namespace UnityEngine
 		public void Set(float newX, float newY, float newZ) { x = newX; y = newY; z = newZ; }
 		public static Vector3 Lerp(Vector3 a, Vector3 b, float t) => CW.Port.GM.U(CW.Port.GM.V(a).Lerp(CW.Port.GM.V(b), Mathf.Clamp01(t)));   // Unity clamps t, Godot does not
 		public static Vector3 MoveTowards(Vector3 current, Vector3 target, float maxDistanceDelta) => CW.Port.GM.U(CW.Port.GM.V(current).MoveToward(CW.Port.GM.V(target), maxDistanceDelta));
-		public static Vector3 SmoothDamp(Vector3 current, Vector3 target, ref Vector3 currentVelocity, float smoothTime, float maxSpeed) => SmoothDamp(current, target, ref currentVelocity, smoothTime, maxSpeed, Time.deltaTime);
-		public static Vector3 SmoothDamp(Vector3 current, Vector3 target, ref Vector3 currentVelocity, float smoothTime) => SmoothDamp(current, target, ref currentVelocity, smoothTime, Mathf.Infinity, Time.deltaTime);
+		public static Vector3 SmoothDamp(Vector3 current, Vector3 target, ref Vector3 currentVelocity, float smoothTime, float maxSpeed) => SmoothDamp(current, target, ref currentVelocity, smoothTime, maxSpeed, CW.Port.GameTime.deltaTime);
+		public static Vector3 SmoothDamp(Vector3 current, Vector3 target, ref Vector3 currentVelocity, float smoothTime) => SmoothDamp(current, target, ref currentVelocity, smoothTime, Mathf.Infinity, CW.Port.GameTime.deltaTime);
 		public static Vector3 SmoothDamp(Vector3 current, Vector3 target, ref Vector3 currentVelocity, float smoothTime, float maxSpeed, float deltaTime)
 		{
 			// Unity 4.x behaviour (per-component damping with clamped magnitude)

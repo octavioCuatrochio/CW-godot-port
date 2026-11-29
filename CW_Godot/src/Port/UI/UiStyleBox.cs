@@ -1,14 +1,16 @@
+using CW.Port;
+using CW.UI;
 using G = Godot;
 
 namespace CW.UI
 {
-	/// GUI.Label / GUI.Box / GUI.Button with a GUIStyle (GUIRoot.DrawStyle): state background 9-sliced with the style
+	/// UiState.Label / UiState.Box / UiState.Button with a UiStyle (GUIRoot.DrawStyle): state background 9-sliced with the style
 	/// border (overflow added), text inside the padding (+ contentOffset) with the style's font, size, alignment, wrap;
 	/// the text colour follows the state even without a background (Unity). As a button (Interactive): hover = cursor
 	/// inside, active while pressed, click = release inside.
 	public partial class UiStyleBox : G.Control, IImguiClick
 	{
-		public UnityEngine.GUIStyle Style;
+		public CW.UI.UiStyle Style;
 		public string Text = "";
 		public bool Interactive, On;
 		public G.Color Tint = G.Colors.White, BgTint = G.Colors.White;
@@ -58,10 +60,10 @@ namespace CW.UI
 				m_Bg.PatchMarginLeft = s.border.left; m_Bg.PatchMarginRight = s.border.right; m_Bg.PatchMarginTop = s.border.top; m_Bg.PatchMarginBottom = s.border.bottom;
 				m_Bg.Modulate = BgTint;
 			}
-			m_Label.Visible = !string.IsNullOrEmpty(Text) && s.imagePosition != UnityEngine.ImagePosition.ImageOnly;
+			m_Label.Visible = !string.IsNullOrEmpty(Text) && s.imagePosition != CW.UI.ImagePosition.ImageOnly;
 			if (!m_Label.Visible) return;
-			var font = UiText.FontOf(s.font ?? UnityEngine.GUI.skin.font);
-			int fs = s.fontSize > 0 ? s.fontSize : (s.font ?? UnityEngine.GUI.skin.font) is { m_NativeSize: > 0 } f ? f.m_NativeSize : 16;
+			var font = UiText.FontOf(s.font ?? CW.UI.UiState.skin.font);
+			int fs = s.fontSize > 0 ? s.fontSize : (s.font ?? CW.UI.UiState.skin.font) is { m_NativeSize: > 0 } f ? f.m_NativeSize : 16;
 			string text = s.richText ? UiText.Strip(Text) : Text;
 			if (m_Label.Text != text) m_Label.Text = text;
 			m_Label.AddThemeFontOverride("font", font);

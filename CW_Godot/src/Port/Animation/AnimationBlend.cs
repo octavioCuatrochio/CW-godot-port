@@ -1,7 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using UnityEngine;
+using CW.Port;
+using CW.UI;
 using G = Godot;
 
 namespace CW.Port
@@ -10,7 +11,7 @@ namespace CW.Port
 	/// blends differently (slerped deltas from each track's initial value, no per-layer leftover weight), so the blend rule is
 	/// Unity's, computed with Godot math; clips are sampled from their Godot Animation tracks (3.5a). Unity's own formulas are
 	/// kept where Godot's differ: Vector4.normalized (zero below 1e-5), Quaternion.Inverse (conjugate / |q|², any length), and
-	/// Slerp on non-unit input (UnityEngine.Quaternion.SlerpUnclamped). `--cw-selftest` "animation blend" compares every live
+	/// Slerp on non-unit input (CW.Port.Quaternion.SlerpUnclamped). `--cw-selftest` "animation blend" compares every live
 	/// Animation against the frozen pre-3.5b implementation (AnimationRef).
 	internal static class AnimationBlend
 	{
@@ -118,7 +119,7 @@ namespace CW.Port
 		// ---- `--cw-selftest` "animation blend": every Apply of the next frames also runs the frozen reference on the same input
 		static int s_CompareFrames, s_LastFrame = -1, s_Calls, s_Channels;
 		static float s_MaxPos, s_MaxRot, s_MaxScl; static string s_Worst = "";
-		internal static void BeginCompare(int frames) { s_CompareFrames = frames; s_LastFrame = Time.frameCount; }
+		internal static void BeginCompare(int frames) { s_CompareFrames = frames; s_LastFrame = CW.Port.GameTime.frameCount; }
 		static void Compare(Animation an, Dictionary<Transform, Pose> res)
 		{
 			var refRes = AnimationRef.Evaluate(an, t => { var c = Current(t); return (Transform.FromGodot(c.pos), Transform.FromGodot(c.rot), Transform.FromGodot(c.scl)); });
@@ -132,7 +133,7 @@ namespace CW.Port
 				if (p.hasRot) { s_Channels++; var q = Transform.ToGodot(r.rot); Max(ref s_MaxRot, Math.Min((p.rot - q).Length(), (p.rot + q).Length()), "rot"); }
 			}
 			if (refRes.Count != res.Count) { s_MaxPos = float.PositiveInfinity; s_Worst = $"{an.gameObject.name}: {res.Count} vs {refRes.Count} transforms"; }
-			if (Time.frameCount != s_LastFrame) { s_LastFrame = Time.frameCount; if (--s_CompareFrames == 0) Report(); }
+			if (CW.Port.GameTime.frameCount != s_LastFrame) { s_LastFrame = CW.Port.GameTime.frameCount; if (--s_CompareFrames == 0) Report(); }
 		}
 		static void Report()
 		{
@@ -154,7 +155,7 @@ namespace CW.Port
 
 	/// REWRITE 3.5b: an Animation component's clock as a Godot node under its GameObject's node. It runs where Unity 4 ran
 	/// the Animation update (after Update, invokes and coroutines, before particles and LateUpdate: priority 550 between
-	/// FramePhase "Mid" 500 and "Particles" 600) with Unity's Time.deltaTime, so state times, fades, wrap and events keep
+	/// FramePhase "Mid" 500 and "Particles" 600) with Unity's CW.Port.GameTime.deltaTime, so state times, fades, wrap and events keep
 	/// Unity's timing.
 	internal sealed partial class AnimationHost : G.Node
 	{
@@ -174,8 +175,8 @@ namespace CW.Port
 		public override void _Process(double delta)
 		{
 			if (!UnityRuntime.FrameRunning || m_Anim == null) return;
-			try { m_Anim.HostTick(Time.deltaTime); }
-			catch (Exception ex) { Debug.LogException(ex); }
+			try { m_Anim.HostTick(CW.Port.GameTime.deltaTime); }
+			catch (Exception ex) { CW.Port.Log.Exception(ex); }
 		}
 	}
 }

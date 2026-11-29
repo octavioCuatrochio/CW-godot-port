@@ -1,8 +1,10 @@
+using CW.Port;
+using CW.UI;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace UnityEngine
+namespace CW.Port
 {
 	// ---------------------------------------------------------------- rendering
 	public class Renderer : Component
@@ -237,9 +239,9 @@ namespace UnityEngine
 		public Color backgroundColor { get; set; } = new Color(0.192157f, 0.301961f, 0.474510f, 1f);
 		public CameraClearFlags clearFlags { get; set; } = CameraClearFlags.Skybox;
 		public Rect rect { get; set; } = new Rect(0, 0, 1, 1);
-		public Rect pixelRect { get => new Rect(rect.x * Screen.width, rect.y * Screen.height, rect.width * Screen.width, rect.height * Screen.height); set { } }
-		public int pixelWidth => (int)(rect.width * Screen.width);
-		public int pixelHeight => (int)(rect.height * Screen.height);
+		public Rect pixelRect { get => new Rect(rect.x * Display.width, rect.y * Display.height, rect.width * Display.width, rect.height * Display.height); set { } }
+		public int pixelWidth => (int)(rect.width * Display.width);
+		public int pixelHeight => (int)(rect.height * Display.height);
 		public RenderTexture targetTexture { get; set; }
 		public RenderingPath renderingPath { get; set; } = RenderingPath.UsePlayerSettings;
 		/// Unity: the path actually used = the camera's setting, or the Player Settings path when it is UsePlayerSettings.

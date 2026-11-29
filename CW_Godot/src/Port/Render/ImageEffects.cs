@@ -1,3 +1,5 @@
+using CW.Port;
+using CW.UI;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -5,7 +7,7 @@ using System.Reflection;
 using System.Text.Json;
 using G = Godot;
 
-namespace UnityEngine
+namespace CW.Port
 {
 	/// Unity 4 image effects: Graphics.Blit, temporary RenderTextures and the per-camera OnRenderImage chain, so the
 	/// original Standard Assets scripts (decompiled firstpass: Bloom, AntialiasingAsPostEffect, ColorCorrectionCurves,
@@ -138,7 +140,7 @@ namespace UnityEngine
 			// dev: CW_FX_MAX=n runs only the first n effects; logs the chain once
 			if (int.TryParse(CW.Dev.DevFlags.FxMax, out var fmax) && fmax < fx.Count) fx = fx.GetRange(0, Math.Max(0, fmax));
 			string sig = string.Join(",", fx.Select(f => f.mb.GetType().Name));
-			if (s_Warned.Add("chain:" + sig)) Debug.Log("[fx] OnRenderImage chain: " + sig);
+			if (s_Warned.Add("chain:" + sig)) CW.Port.Log.Info("[fx] OnRenderImage chain: " + sig);
 			if (fx.Count == 0) return Screen.GetTexture();
 			InFrame = true;
 			RenderTexture src = ScreenRT;
@@ -149,7 +151,7 @@ namespace UnityEngine
 					RenderTexture dst = i == fx.Count - 1 ? null : RenderTexture.GetTemporary(src.width, src.height);
 					s_FxCamera = fx[i].mb.GetComponent<Camera>();
 					try { fx[i].m.Invoke(fx[i].mb, new object[] { src, dst }); }
-					catch (TargetInvocationException ex) { Debug.LogException(ex.InnerException ?? ex); }
+					catch (TargetInvocationException ex) { CW.Port.Log.Exception(ex.InnerException ?? ex); }
 					if (src != ScreenRT) RenderTexture.ReleaseTemporary(src);
 					if (dst != null) src = dst;
 				}
@@ -166,7 +168,7 @@ namespace UnityEngine
 					System.IO.Directory.CreateDirectory(s_FxDump);
 					Screen.GetTexture().GetImage()?.SavePng($"{s_FxDump}/screen.png");
 					for (int k = 0; k < used; k++) s_Chain[k].vp.GetTexture().GetImage()?.SavePng($"{s_FxDump}/node{k}.png");
-					Debug.Log($"[fx] dumped {used} chain nodes to {s_FxDump}");
+					CW.Port.Log.Info($"[fx] dumped {used} chain nodes to {s_FxDump}");
 				});
 				G.RenderingServer.Singleton.Connect(G.RenderingServer.SignalName.FramePostDraw, cb);
 			}
@@ -181,7 +183,7 @@ namespace UnityEngine
 			string sn = mat.shader?.m_Name ?? "";
 			if (!s_Index.TryGetValue(sn, out var passes))
 			{
-				if (s_Warned.Add(sn)) Debug.LogWarning($"Graphics.Blit: no generated passes for shader '{sn}' - copying");
+				if (s_Warned.Add(sn)) CW.Port.Log.Warning($"Graphics.Blit: no generated passes for shader '{sn}' - copying");
 				if (mat == s_Copy) return;
 				Blit(source, dest, null, 0); return;
 			}
@@ -189,7 +191,7 @@ namespace UnityEngine
 			{
 				if (pass >= passes.Length || passes[pass] == null)
 				{
-					if (s_Warned.Add(sn + "#" + pass)) Debug.LogWarning($"Graphics.Blit: '{sn}' has no pass {pass}");
+					if (s_Warned.Add(sn + "#" + pass)) CW.Port.Log.Warning($"Graphics.Blit: '{sn}' has no pass {pass}");
 					return;
 				}
 				Draw(source, dest, mat, passes[pass]);
@@ -202,11 +204,11 @@ namespace UnityEngine
 		static void Draw(Texture source, RenderTexture dest, Material mat, PassEntry e)
 		{
 			if (s_FxLog && s_FxLogFrame % 30 == 1 && mat != null)
-				Debug.Log($"[fxlog] {s_FxLogFrame} node{s_Used} src=node{s_Chain.FindIndex(c => source?.GodotTexture != null && c.vp.GetTexture() == source.GodotTexture)}{(source == ScreenRT ? "(screen)" : "")} {mat.shader?.name} -> {(dest == null ? "screen" : dest.width + "x" + dest.height)} " +
+				CW.Port.Log.Info($"[fxlog] {s_FxLogFrame} node{s_Used} src=node{s_Chain.FindIndex(c => source?.GodotTexture != null && c.vp.GetTexture() == source.GodotTexture)}{(source == ScreenRT ? "(screen)" : "")} {mat.shader?.name} -> {(dest == null ? "screen" : dest.width + "x" + dest.height)} " +
 					string.Join(" ", mat.m_Props.Where(kv => kv.Value is Vector4 || kv.Value is float || kv.Value is Color).Select(kv => kv.Key + "=" + kv.Value)));
 			if (s_Used >= s_Chain.Count)
 			{
-				if (s_Warned.Add("chain")) Debug.LogError($"Graphics.Blit: more than {ChainLength} passes in one frame");
+				if (s_Warned.Add("chain")) CW.Port.Log.Error($"Graphics.Blit: more than {ChainLength} passes in one frame");
 				return;
 			}
 			var target = dest ?? FrameBuffer;
@@ -236,7 +238,7 @@ namespace UnityEngine
 		static Texture DepthTexFor(string name)
 		{
 			var dt = name.Contains("Normals") ? DepthBridge.DepthNormalsTexture : DepthBridge.DepthTexture;
-			if (dt == null) { if (s_DepthWarned.Add(name)) Debug.LogWarning($"[fx] '{name}' requested but the camera has no depth texture (depthTextureMode == None)"); return null; }
+			if (dt == null) { if (s_DepthWarned.Add(name)) CW.Port.Log.Warning($"[fx] '{name}' requested but the camera has no depth texture (depthTextureMode == None)"); return null; }
 			if (s_DepthWrap is not Texture2D t) s_DepthWrap = t = new Texture2D(1, 1);
 			t.m_Godot = dt;
 			return t;
@@ -307,11 +309,11 @@ namespace UnityEngine
 			string sn = um.shader.m_Name ?? "";
 			if (!s_Index.TryGetValue(sn, out var passes) || passes.Length == 0)
 			{
-				if (s_GLWarned.Add(sn)) Debug.LogWarning($"GL: no generated passes for shader '{sn}' (immediate-mode draw skipped)");
+				if (s_GLWarned.Add(sn)) CW.Port.Log.Warning($"GL: no generated passes for shader '{sn}' (immediate-mode draw skipped)");
 				return;
 			}
 			int pi = pass < 0 ? 0 : pass;
-			if (pi >= passes.Length || passes[pi] == null) { if (s_GLWarned.Add(sn + "#" + pi)) Debug.LogWarning($"GL: '{sn}' has no pass {pi}"); return; }
+			if (pi >= passes.Length || passes[pi] == null) { if (s_GLWarned.Add(sn + "#" + pi)) CW.Port.Log.Warning($"GL: '{sn}' has no pass {pi}"); return; }
 			var target = RenderTexture.active ?? FrameBuffer;
 			if (target == null || s_Used >= s_Chain.Count) return;
 			// vertices -> triangles

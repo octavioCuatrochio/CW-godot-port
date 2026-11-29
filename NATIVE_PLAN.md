@@ -111,3 +111,74 @@ part they used, run the gate.
 Game logic is in Unity's left-handed space; the bridges mirror x. Only after phase 3: switch game math to Godot space
 and delete the conversions (`Transform.ToGodot`, `PhysicsBridge`, `CameraBridge`, `SceneVisuals`, `LightBridge`,
 `ImageEffects`). Highest risk, lowest payoff: decide when phase 3 is done.
+
+## Phase 5: game code off the UnityEngine surface (2026-11-28)
+Phases 1-4 left the game (`src/Game`) calling a `UnityEngine` API surface (`src/UnityShim`, ~4.1k lines) over native code
+(`src/Port`). Phase 5 rewrites the game's call sites to Godot (or a Port service when Unity semantics need code, e.g. the
+console log callback) and deletes each surface part once nothing uses it. Rule 1 is lifted only for the call sites of the
+item in hand; behaviour and numbers stay identical. Order: smallest and most mechanical first, IMGUI and math types last.
+Each item: compile, gate (quick gate per item, full gate per batch), commit `5.N: ...`.
+- [c] **5.1 Editor-only calls out.** `OnDrawGizmos*`/`Gizmos.*`, `Debug.DrawLine/DrawRay/Break` never run in a Unity player;
+      delete them from the game and the surface (`Gizmos`, `Debug.Draw*`).
+- [c] **5.2 PlayerPrefs → `CW.Port.Prefs`** (Godot ConfigFile, same file and keys); delete `UnityEngine.PlayerPrefs`.
+- [c] **5.3 SystemInfo → Godot** (`OS`, `RenderingServer`) at the call sites; the fixed capability values the surface
+      returned move to the call sites as constants with their source comment; delete `SystemInfo`.
+- [c] **5.4 Application, part 1:** isEditor/isWebPlayer/isPlaying folded to their standalone values, ExternalCall/ExternalEval (web player only, no-ops) removed, OpenURL → `OS.ShellOpen`. Left for 5.7: targetFrameRate (Unity -1 semantics), Quit, paths, level loading, RegisterLogCallback.
+- [c] 5.5 Debug.Log* → `CW.Port.Log` (game + Port; same callback/stack/Godot output). `UnityEngine.Debug` stays as a forwarder for src/Lib.
+- [c] 5.6 Input → `CW.Port.GameInput` (the Unity Input logic moved to Port unchanged: NativeInput key state, InputManager axes, mouse); `UnityEngine.Input` deleted (only IMECompositionMode enum left).
+- [c] 5.7 Time → `CW.Port.GameTime` (realtimeSinceStartup in the game = Godot ticks), Screen → `CW.Port.Display`; `UnityEngine.Time`/`Screen` are forwarders for src/Lib. Left: targetFrameRate, Quit, paths, level loading (Application part 2).
+- [c] 5.8 WWW → `CW.Port.WebRequest`, WWWForm → `CW.Port.WebForm`, ContentResolver → `CW.Port` (moved unchanged; coroutines still wait on isDone). Left: AssetBundle/Resources (Unity Object types the loader builds; with 5.10).
+
+### Remaining (2026-11-28, after 5.1-5.8 on branch `native-5`; surface then 3,829 lines in `src/UnityShim`; after 5.10-5.12 `src/UnityShim` is gone)
+Status of 5.1-5.8: built and smoke-tested (bay7/bay5 runs, mp_test, mp_fight passed); the full screenshot gate at 1024x768
+was not re-run, and nothing is merged to `main` or pushed yet. Counts are game call sites (`src/Game`).
+- [c] **5.4b Application, part 2** → `CW.Port.App` (targetFrameRate now returns the stored value incl. -1 as Unity does; Quit,
+      dataPath, runInBackground, backgroundLoadingPriority, LoadLevel*Async); RegisterLogCallback → `CW.Port.Log`. No game
+      `Application.*` left; `UnityEngine.Application` forwards for src/Lib.
+- [c] **5.9 Coroutines/Invoke → async.** `async CW.Port.Routine` (`Port/Runtime/Routine.cs`, custom AsyncMethodBuilder) replaces
+      the 82 game IEnumerator coroutines; `await CW.Port.Wait.Frame/Seconds/EndOfFrame/FixedUpdate`, `await routine/WebRequest/
+      AsyncOperation`; resumes in the same UnityRuntime slots with the old scheduler's readiness rules; stopped on StopAll/
+      OnDisable/destroy. Invoke/CancelInvoke/IsInvoking → `CW.Port.Invokes` (string names kept: some are data). The IEnumerator
+      scheduler, MonoBehaviour.StartCoroutine/Invoke* and Coroutine/WaitFor* are deleted. Two bare `LoadAllAsync();` calls
+      (IEnumerator never started = no-op in Unity) were removed so they stay no-ops. selftest "waits" 35/35 on Unity's frame.
+- [c] **5.10 Component model → `CW.Port`.** Object/GameObject/Component/Behaviour/MonoBehaviour/Transform, the engine
+      components (Physics, Animation, Audio, Camera, Light, Renderers, ParticleSystem), Material/Shader/Mesh/Texture*/
+      AssetBundle/Resources/LayerMask: every type of the former `src/UnityShim` moved to `src/Port/Engine/` and every Port
+      partial out of `namespace UnityEngine`, all into `namespace CW.Port`. Their behaviour needs Port code (fake null, message
+      dispatch, component lists over nodes, Unity physics/audio/animation semantics), so no game call site maps 1:1 to a Godot
+      API; the game imports `CW.Port` (562 files: `using UnityEngine;` → `using CW.Port; using CW.UI;`, 97 `UnityEngine.Object`
+      etc. → `CW.Port.*`). Type-name lookups follow: `UnityRuntime.ResolveType` maps `UnityEngine.X`, Utility.PrintHierarchy
+      still names engine components `UnityEngine.<type>` as Unity did.
+- [c] **5.11 Math types.** Every Mathf member whose Port implementation is a pure forward to Godot (Sin/Cos/Tan/Atan,
+      Sqrt, Abs, Pow, Ceil/Floor/Round, Ceil/Floor/RoundToInt, Clamp: 230 game call sites) is now called as `Godot.Mathf`
+      directly (identical by construction; selftest "math" checks the Port side against Unity's formulas). The rest stay
+      Port types/members in `CW.Port` because Godot differs: Mathf.Min/Max (NaN/-0 order), Lerp (Unity clamps t), Clamp01,
+      Sign (Unity: 0 → 1), Log(f, p), PerlinNoise, SmoothDamp; Vector2/3/4 and Quaternion (normalize epsilon 1e-5,
+      approximate `==`, clamped Lerp, Euler order, Unity space at the game edge), Color (approximate `==`, clamped Lerp,
+      Unity constants such as grey 0.5), Rect (xMin/xMax setters), Matrix4x4, Bounds, Ray, Plane, AnimationCurve, Random
+      (Unity's xorshift sequence).
+- [c] **5.12 IMGUI → Control forms.** The drawing was already native (REWRITE 3.7: every form draws through `CW.UI.UiDraw`
+      onto Godot Controls; no `OnGUI()` callback, `GUI.Label/Button/...` or `GUILayout` call was left). The IMGUI vocabulary
+      that remained is now the native UI's own: the game's 33 `OnGUI(x, y, ...)` sub-widget draw helpers are `DrawAt(...)`;
+      `GUI.enabled/skin/color/depth/matrix` → `CW.UI.UiState` (read by UiDraw when it builds the Controls); GUIStyle/
+      GUIStyleState/GUIContent/GUISkin → `UiStyle/UiStyleState/UiContent/UiSkin`; GUILayout/GUILayoutOption/GUIUtility →
+      `UiLayoutOptions/UiLayoutOption/UiUtility` (src/Port/UI/GUI.cs, namespace CW.UI).
+- src/Lib (user OK 2026-11-29): its files import `CW.Port` instead of `UnityEngine`; Debug.Log* → `CW.Port.Log`
+      (with the ignored-context overloads), `Application.isPlaying` and the SystemInfo capability checks → `true` (the
+      standalone values, as 5.3/5.4 did in the game), `UnityEngine.Random/Object` → `CW.Port`. Nothing else changed in Lib.
+      `namespace UnityEngine` no longer exists in the source (no forwarders, no aliases).
+
+### Cleanups found in 5.1-5.8
+- [x] Dead `if (false)`/`if (true)` branches from 5.4: removed (none left; the two `|| true` left are decompiler/REWRITE 3.7 code).
+- [x] `network argument type Int32[]`: GameNet had no int[] argument (ClientNetPlayer SendAdditionalData); added (type 15).
+  DevHarness NREs (Peer.ServerGame/ClientGame read before the Peer singleton exists) guarded. mp_fight: both gone.
+- [x] `BannerGUI.Draw` NRE on the killed client in mp_fight (an original-game bug; fixed with the user's OK: the mods line is skipped while `KillerEntity.Ammo` is null). The killing blow ends the match (test
+  frag limit 1), MatchEndFromServer despawns the killer's player object in that frame (probe: KillerEntity alice, Ammo null,
+  PlayerObject null) and the killcam banner still dereferences `KillerEntity.Ammo`; the decompiled code is unchanged there.
+- [x] Keepalive `InvalidCastException` (Int32 → Boolean, every 5 min; an original-game bug, fixed with the user's OK: `Convert.ToBoolean`). The live server's recorded reply is
+  `{"result":0,"data":1}` and StandaloneKeepaliveRequest does `(bool)dictionary["data"]` (unboxing an int as bool throws on
+  Mono too).
+- [x] Dedicated server (fixed with the user's OK: the ClientGame fields are skipped while it is null): `RadarGUI.OnConnected` threw at `Peer.ClientGame.AllPlayers` (ClientGame is null there; pre-phase-5,
+  decompiled code unchanged; no original dedicated binary to compare). No effect: what it skips is client GUI (the later forms'
+  OnConnected, `Loader.IsGameLoaded`, read only by LoadingGUI) and the rest of InitializeGame is `!Peer.Dedicated`-only.
+- Merge `native-5` → `main` after a full gate; sync the public repo (`~/Desktop/CW-godot-port`, see memory note) if wanted.

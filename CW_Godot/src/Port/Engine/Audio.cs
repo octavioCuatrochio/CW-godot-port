@@ -1,9 +1,11 @@
+using CW.Port;
+using CW.UI;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using G = Godot;
 
-namespace UnityEngine
+namespace CW.Port
 {
 	// ---------------------------------------------------------------- audio
 	public enum AudioRolloffMode { Logarithmic = 0, Linear = 1, Custom = 2 }
@@ -51,7 +53,7 @@ namespace UnityEngine
 		{
 			var go = new GameObject("One shot audio"); go.transform.position = position;
 			var s = go.AddComponent<AudioSource>(); s.clip = clip; s.volume = volume; s.Play();
-			Object.Destroy(go, clip != null ? clip.length * Math.Max(Time.timeScale, 0.01f) : 0f);
+			Object.Destroy(go, clip != null ? clip.length * Math.Max(CW.Port.GameTime.timeScale, 0.01f) : 0f);
 		}
 		public void GetOutputData(float[] samples, int channel) { }
 		public void GetSpectrumData(float[] samples, int channel, FFTWindow window) { }

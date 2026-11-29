@@ -1,7 +1,7 @@
 // Frozen copy of the Unity-reference math (tag shim-checkpoint: UnityShim/Vectors.cs, Matrix.cs, Mathf.cs) in its own
 // namespace, only for --cw-selftest "math": the native (Godot-backed) UnityEngine math is compared against it.
 #pragma warning disable
-using Time = UnityEngine.Time;
+using Time = CW.Port.GameTime;
 using System;
 using System.Globalization;
 // UnityEngine compatibility layer for the decompiled Contract Wars code.
@@ -61,8 +61,8 @@ namespace CW.MathRef
 		public static float SmoothStep(float from, float to, float t) { t = Clamp01(t); t = -2.0F * t * t * t + 3.0F * t * t; return to * t + from * (1F - t); }
 		public static float Gamma(float value, float absmax, float gamma) { bool negative = value < 0F; float absval = Abs(value); if (absval > absmax) return negative ? -absval : absval; float result = Pow(absval / absmax, gamma) * absmax; return negative ? -result : result; }
 		public static bool Approximately(float a, float b) => Abs(b - a) < Max(0.000001f * Max(Abs(a), Abs(b)), Epsilon * 8);
-		public static float SmoothDamp(float current, float target, ref float currentVelocity, float smoothTime, float maxSpeed) => SmoothDamp(current, target, ref currentVelocity, smoothTime, maxSpeed, Time.deltaTime);
-		public static float SmoothDamp(float current, float target, ref float currentVelocity, float smoothTime) => SmoothDamp(current, target, ref currentVelocity, smoothTime, Infinity, Time.deltaTime);
+		public static float SmoothDamp(float current, float target, ref float currentVelocity, float smoothTime, float maxSpeed) => SmoothDamp(current, target, ref currentVelocity, smoothTime, maxSpeed, CW.Port.GameTime.deltaTime);
+		public static float SmoothDamp(float current, float target, ref float currentVelocity, float smoothTime) => SmoothDamp(current, target, ref currentVelocity, smoothTime, Infinity, CW.Port.GameTime.deltaTime);
 		public static float SmoothDamp(float current, float target, ref float currentVelocity, float smoothTime, float maxSpeed, float deltaTime)
 		{
 			smoothTime = Max(0.0001F, smoothTime);
@@ -81,7 +81,7 @@ namespace CW.MathRef
 			return output;
 		}
 		public static float SmoothDampAngle(float current, float target, ref float currentVelocity, float smoothTime, float maxSpeed, float deltaTime) { target = current + DeltaAngle(current, target); return SmoothDamp(current, target, ref currentVelocity, smoothTime, maxSpeed, deltaTime); }
-		public static float SmoothDampAngle(float current, float target, ref float currentVelocity, float smoothTime) => SmoothDampAngle(current, target, ref currentVelocity, smoothTime, Infinity, Time.deltaTime);
+		public static float SmoothDampAngle(float current, float target, ref float currentVelocity, float smoothTime) => SmoothDampAngle(current, target, ref currentVelocity, smoothTime, Infinity, CW.Port.GameTime.deltaTime);
 		public static float Repeat(float t, float length) => Clamp(t - Floor(t / length) * length, 0.0f, length);
 		public static float PingPong(float t, float length) { t = Repeat(t, length * 2F); return length - Abs(t - length); }
 		public static float InverseLerp(float a, float b, float value) { if (a != b) return Clamp01((value - a) / (b - a)); return 0.0f; }
@@ -174,8 +174,8 @@ namespace CW.MathRef
 		public void Set(float newX, float newY, float newZ) { x = newX; y = newY; z = newZ; }
 		public static Vector3 Lerp(Vector3 a, Vector3 b, float t) { t = Mathf.Clamp01(t); return new Vector3(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t); }
 		public static Vector3 MoveTowards(Vector3 current, Vector3 target, float maxDistanceDelta) { Vector3 a = target - current; float m = a.magnitude; if (m <= maxDistanceDelta || m == 0f) return target; return current + a / m * maxDistanceDelta; }
-		public static Vector3 SmoothDamp(Vector3 current, Vector3 target, ref Vector3 currentVelocity, float smoothTime, float maxSpeed) => SmoothDamp(current, target, ref currentVelocity, smoothTime, maxSpeed, Time.deltaTime);
-		public static Vector3 SmoothDamp(Vector3 current, Vector3 target, ref Vector3 currentVelocity, float smoothTime) => SmoothDamp(current, target, ref currentVelocity, smoothTime, Mathf.Infinity, Time.deltaTime);
+		public static Vector3 SmoothDamp(Vector3 current, Vector3 target, ref Vector3 currentVelocity, float smoothTime, float maxSpeed) => SmoothDamp(current, target, ref currentVelocity, smoothTime, maxSpeed, CW.Port.GameTime.deltaTime);
+		public static Vector3 SmoothDamp(Vector3 current, Vector3 target, ref Vector3 currentVelocity, float smoothTime) => SmoothDamp(current, target, ref currentVelocity, smoothTime, Mathf.Infinity, CW.Port.GameTime.deltaTime);
 		public static Vector3 SmoothDamp(Vector3 current, Vector3 target, ref Vector3 currentVelocity, float smoothTime, float maxSpeed, float deltaTime)
 		{
 			// Unity 4.x behaviour (per-component damping with clamped magnitude)
@@ -713,7 +713,7 @@ namespace CW.MathRef
 namespace CW.MathRef
 {
 	using System.Linq;
-	using WrapMode = UnityEngine.WrapMode;
+	using WrapMode = CW.Port.WrapMode;
 	public struct Keyframe
 	{
 		public float time, value, inTangent, outTangent;

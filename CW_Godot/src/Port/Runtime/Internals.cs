@@ -1,3 +1,5 @@
+using CW.Port;
+using CW.UI;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -5,7 +7,7 @@ using System.Linq;
 using System.Reflection;
 using G = Godot;
 
-namespace UnityEngine
+namespace CW.Port
 {
 	/// Deep copy of a GameObject hierarchy (Unity Instantiate semantics): every component's serialized/public
 	/// fields are copied; references to objects inside the copied hierarchy are remapped to the clones.
@@ -163,7 +165,7 @@ namespace UnityEngine
 		internal static AsyncOperation LoadLevel(int index, bool additive) => index >= 0 && index < Levels.Count ? LoadLevel(Levels[index], additive) : new AsyncOperation();
 		internal static AsyncOperation LoadLevel(string name, bool additive)
 		{
-			if (Load == null) { Debug.LogError("LoadLevel: no scene loader"); return new AsyncOperation(); }
+			if (Load == null) { CW.Port.Log.Error("LoadLevel: no scene loader"); return new AsyncOperation(); }
 			return Load(name, additive);
 		}
 	}

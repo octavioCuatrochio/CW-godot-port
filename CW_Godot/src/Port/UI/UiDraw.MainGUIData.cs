@@ -1,4 +1,5 @@
-using UnityEngine;
+using CW.Port;
+using CW.UI;
 
 namespace CW.UI
 {
@@ -18,7 +19,7 @@ namespace CW.UI
 		static Texture2D char_progressbar => M.char_progressbar;
 		static Texture2D blue_progressbar => M.blue_progressbar;
 		static Material additive => M.additive;
-		static GUISkin skin => M.skin;
+		static UiSkin skin => M.skin;
 		static Font fontDNC57 => M.fontDNC57;
 		static AudioClip hoverSoundPrefab => M.hoverSoundPrefab;
 		static AudioClip clickSoundPrefab => M.clickSoundPrefab;

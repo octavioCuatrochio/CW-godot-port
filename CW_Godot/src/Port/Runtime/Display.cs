@@ -1,0 +1,25 @@
+using CW.Port;
+using CW.UI;
+
+namespace CW.Port
+{
+	/// The game window (phase 5.7): Unity Screen semantics on Godot's window/DisplayServer.
+	public static class Display
+	{
+		/// headless runs have a 64x64 dummy window: CWBoot sets the --resolution value here so IMGUI layout matches a real run
+		internal static Godot.Vector2I? HeadlessSize;
+		static Godot.Vector2I Size => HeadlessSize ?? (UnityRuntime.GodotRoot != null ? ((Godot.Node)UnityRuntime.GodotRoot).GetViewport().GetVisibleRect().Size is var s ? new Godot.Vector2I((int)s.X, (int)s.Y) : default : new Godot.Vector2I(1024, 768));
+		public static int width => Size.X;
+		public static int height => Size.Y;
+		public static float dpi => Godot.DisplayServer.ScreenGetDpi();
+		public static bool fullScreen { get => Godot.DisplayServer.WindowGetMode() == Godot.DisplayServer.WindowMode.Fullscreen; set => Godot.DisplayServer.WindowSetMode(value ? Godot.DisplayServer.WindowMode.Fullscreen : Godot.DisplayServer.WindowMode.Windowed); }
+		public static bool lockCursor { get => Godot.Input.MouseMode == Godot.Input.MouseModeEnum.Captured; set => Godot.Input.MouseMode = value ? Godot.Input.MouseModeEnum.Captured : Godot.Input.MouseModeEnum.Visible; }
+		public static bool showCursor { get => Godot.Input.MouseMode != Godot.Input.MouseModeEnum.Hidden && Godot.Input.MouseMode != Godot.Input.MouseModeEnum.Captured; set { if (!lockCursor) Godot.Input.MouseMode = value ? Godot.Input.MouseModeEnum.Visible : Godot.Input.MouseModeEnum.Hidden; } }
+		public static Resolution currentResolution => new Resolution { width = Godot.DisplayServer.ScreenGetSize().X, height = Godot.DisplayServer.ScreenGetSize().Y, refreshRate = (int)Godot.DisplayServer.ScreenGetRefreshRate() };
+		public static Resolution[] resolutions => DisplayModes.Get(currentResolution);   // the OS mode list, like Unity (Port/Runtime/DisplayModes.cs)
+		/// Unity: SleepTimeout.NeverSleep = -1 keeps the display on, SystemSetting = -2 restores the system default.
+		public static int sleepTimeout { get => s_SleepTimeout; set { s_SleepTimeout = value; Godot.DisplayServer.ScreenSetKeepOn(value == (int)SleepTimeout.NeverSleep); } }
+		static int s_SleepTimeout = (int)SleepTimeout.SystemSetting;
+		public static void SetResolution(int width, int height, bool fullscreen, int preferredRefreshRate = 0) { Godot.DisplayServer.WindowSetSize(new Godot.Vector2I(width, height)); fullScreen = fullscreen; }
+	}
+}

@@ -1,3 +1,5 @@
+using CW.Port;
+using CW.UI;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -7,7 +9,7 @@ using System.Reflection;
 using System.Text.Json;
 using G = Godot;
 
-namespace UnityEngine
+namespace CW.Port
 {
 	public static partial class UnityLoader
 	{
@@ -91,7 +93,7 @@ namespace UnityEngine
 				case "texture":
 				{
 					var res = Str(e, "res"); var path = Str(e, "path");
-					if (res == null) { Debug.LogWarning("texture not in project: " + path); break; }
+					if (res == null) { CW.Port.Log.Warning("texture not in project: " + path); break; }
 					t0 = LoadTiming.Start();
 					if (e.TryGetProperty("import", out var imp0) && Str(imp0, "textureType") == "5")   // TextureImporter type 5 = Cubemap
 					{
@@ -140,7 +142,7 @@ namespace UnityEngine
 				            // does not exist here. The material itself is a normal material with a shader and properties, so it loads
 				            // as one; its ProceduralTexture inputs come back empty (see case 186).
 					if (WarnOnce("substance:" + (Str(d, "m_Name") ?? "")))
-						Debug.LogWarning($"[assets] ProceduralMaterial '{Str(d, "m_Name")}' has no baked Substance textures (the export's ProceduralTexture assets have no m_BakedData); it renders with its other properties");
+						CW.Port.Log.Warning($"[assets] ProceduralMaterial '{Str(d, "m_Name")}' has no baked Substance textures (the export's ProceduralTexture assets have no m_BakedData); it renders with its other properties");
 					return BuildMaterial(d, ctx);
 				case 186:   // ProceduralTexture: Unity bakes the Substance output; the export's m_BakedData is empty for both assets
 				{
@@ -163,8 +165,8 @@ namespace UnityEngine
 				case 114:
 				{
 					var ty = ComponentType(114, d);
-					if (ty == null && d.TryGetProperty("m_box", out _)) ty = typeof(GUISkin);  // GUISkin is a builtin 114 asset
-					if (ty == typeof(GUISkin)) return BuildSkin(d, ctx);
+					if (ty == null && d.TryGetProperty("m_box", out _)) ty = typeof(UiSkin);  // UiSkin is a builtin 114 asset
+					if (ty == typeof(UiSkin)) return BuildSkin(d, ctx);
 					if (ty == null) return null;
 					var so = (Object)Activator.CreateInstance(ty, true); so.name = Str(d, "m_Name") ?? "";
 					ReadFields(so, d, ctx);
@@ -308,7 +310,7 @@ namespace UnityEngine
 			int w = I(d, "m_Width"), h = I(d, "m_Height"), fmt = I(d, "m_TextureFormat");
 			string hex = Str(d, "_typelessdata") ?? "";
 			int bpp = fmt switch { 5 => 4, 4 => 4, 3 => 3, 1 => 1, _ => 0 };   // ARGB32, RGBA32, RGB24, Alpha8
-			if (bpp == 0 || hex.Length < w * h * bpp * 2) { Debug.LogWarning($"raw texture format {fmt} not decoded: {Str(d, "m_Name")}"); return false; }
+			if (bpp == 0 || hex.Length < w * h * bpp * 2) { CW.Port.Log.Warning($"raw texture format {fmt} not decoded: {Str(d, "m_Name")}"); return false; }
 			var px = new byte[w * h * 4];
 			for (int i = 0; i < w * h; i++)
 			{
@@ -327,11 +329,11 @@ namespace UnityEngine
 		}
 		/// the same name compaction bake_terrain_textures.py's safe(): every run of other characters -> '_'
 		static string SafePath(string s) => System.Text.RegularExpressions.Regex.Replace(s, "[^A-Za-z0-9._-]+", "_");
-		static GUISkin BuildSkin(JVal d, Ctx ctx)
+		static UiSkin BuildSkin(JVal d, Ctx ctx)
 		{
-			var s = new GUISkin { name = Str(d, "m_Name") ?? "" };
+			var s = new UiSkin { name = Str(d, "m_Name") ?? "" };
 			s.font = Ref(d.GetProperty("m_Font"), typeof(Font), ctx) as Font;
-			GUIStyle St(string k) => d.TryGetProperty(k, out var v) ? Style(v, ctx) : new GUIStyle();
+			UiStyle St(string k) => d.TryGetProperty(k, out var v) ? Style(v, ctx) : new UiStyle();
 			s.box = St("m_box"); s.button = St("m_button"); s.toggle = St("m_toggle"); s.label = St("m_label"); s.textField = St("m_textField"); s.textArea = St("m_textArea");
 			s.window = St("m_window"); s.horizontalSlider = St("m_horizontalSlider"); s.horizontalSliderThumb = St("m_horizontalSliderThumb"); s.verticalSlider = St("m_verticalSlider");
 			s.verticalSliderThumb = St("m_verticalSliderThumb"); s.horizontalScrollbar = St("m_horizontalScrollbar"); s.horizontalScrollbarThumb = St("m_horizontalScrollbarThumb");
@@ -341,12 +343,12 @@ namespace UnityEngine
 			if (d.TryGetProperty("m_CustomStyles", out var cs) && cs.ValueKind == JsonValueKind.Array) s.customStyles = cs.EnumerateArray().Select(x => Style(x, ctx)).ToArray();
 			return s;
 		}
-		static GUIStyle Style(JVal v, Ctx ctx)
+		static UiStyle Style(JVal v, Ctx ctx)
 		{
-			var s = new GUIStyle();
+			var s = new UiStyle();
 			if (v.ValueKind != JsonValueKind.Object) return s;
 			s.name = Str(v, "m_Name") ?? "";
-			GUIStyleState St(string k) { var st = new GUIStyleState(); if (v.TryGetProperty(k, out var x)) { st.background = Ref(x.GetProperty("m_Background"), typeof(Texture2D), ctx) as Texture2D; st.textColor = C(x.GetProperty("m_TextColor")); } return st; }
+			UiStyleState St(string k) { var st = new UiStyleState(); if (v.TryGetProperty(k, out var x)) { st.background = Ref(x.GetProperty("m_Background"), typeof(Texture2D), ctx) as Texture2D; st.textColor = C(x.GetProperty("m_TextColor")); } return st; }
 			s.normal = St("m_Normal"); s.hover = St("m_Hover"); s.active = St("m_Active"); s.focused = St("m_Focused");
 			s.onNormal = St("m_OnNormal"); s.onHover = St("m_OnHover"); s.onActive = St("m_OnActive"); s.onFocused = St("m_OnFocused");
 			RectOffset R(string k) => v.TryGetProperty(k, out var x) ? new RectOffset(I(x, "m_Left"), I(x, "m_Right"), I(x, "m_Top"), I(x, "m_Bottom")) : new RectOffset();

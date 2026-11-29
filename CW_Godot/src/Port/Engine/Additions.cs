@@ -1,8 +1,10 @@
+using CW.Port;
+using CW.UI;
 using System.Collections.Generic;
 using System;
 using System.Linq;
 
-namespace UnityEngine
+namespace CW.Port
 {
 	// Unity 3.x/4.x API surface used by the game (kept in one place)
 	public static partial class ShimExt
@@ -14,11 +16,11 @@ namespace UnityEngine
 	public sealed class SplatPrototype { public Texture2D texture { get; set; } public Texture2D normalMap { get; set; } public Vector2 tileSize { get; set; } = new Vector2(15, 15); public Vector2 tileOffset { get; set; } }
 	public sealed class TextEditor
 	{
-		public GUIContent content = new GUIContent();
+		public UiContent content = new UiContent();
 		public int pos, selectPos;
 		public void SelectAll() { pos = content.text.Length; selectPos = 0; }
-		public void Copy() { GUIUtility.systemCopyBuffer = content.text; }
-		public void Paste() { content.text += GUIUtility.systemCopyBuffer; }
+		public void Copy() { UiUtility.systemCopyBuffer = content.text; }
+		public void Paste() { content.text += UiUtility.systemCopyBuffer; }
 	}
 	public static class StaticBatchingUtility
 	{
@@ -54,7 +56,7 @@ namespace UnityEngine
 				}
 			}
 			int index = 0;
-			Debug.Log($"[batch] {root.name}: {groups.Count} batches; lightmapIndex of sources: " + string.Join(" ", groups.SelectMany(g => g.Value).GroupBy(x => x.r.lightmapIndex).OrderBy(g => g.Key).Select(g => g.Key + "x" + g.Count())));
+			Log.Info($"[batch] {root.name}: {groups.Count} batches; lightmapIndex of sources: " + string.Join(" ", groups.SelectMany(g => g.Value).GroupBy(x => x.r.lightmapIndex).OrderBy(g => g.Key).Select(g => g.Key + "x" + g.Count())));
 			foreach (var ((mat, lmIndex), list) in groups)
 			{
 				var mesh = new Mesh { name = "Combined " + mat.name };

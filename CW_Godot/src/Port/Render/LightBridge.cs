@@ -1,9 +1,11 @@
+using CW.Port;
+using CW.UI;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using G = Godot;
 
-namespace UnityEngine
+namespace CW.Port
 {
 	/// Unity realtime lights -> shader globals for the Deferred Lighting emulation (the original renders with
 	/// ProjectSettings m_RenderingPath 2; every in-game camera uses "player settings").

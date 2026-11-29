@@ -370,6 +370,7 @@ class Prog:
 class Ctx:
     def __init__(self):
         self.uses = set(); self.unis = {}; self.varys = {}
+        self.vertex_lights = False   # LightMode Vertex pass: unity_Light* = the object's vertex lights (cw_vertex_lights)
 
     def uname(self, name, kind):
         if name in ("_Object2World", "_World2Object", "U_MVP", "U_MV", "U_P"):
@@ -381,6 +382,9 @@ class Ctx:
                   "_LightColor0": "U_LIGHTCOL0", "unity_4LightPosX0": "U_ZERO", "unity_4LightPosY0": "U_ZERO",
                   "unity_4LightPosZ0": "U_ZERO", "unity_4LightAtten0": "U_ZERO", "unity_LightColor0": "U_ZERO",
                   "unity_LightColor1": "U_ZERO", "unity_LightColor2": "U_ZERO", "unity_LightColor3": "U_ZERO"}
+        vl = re.match(r'unity_Light(Color|Position|Atten)(\d)$', name)
+        if self.vertex_lights and kind == "vec" and vl:
+            self.uses.add("vertex_lights"); return f"cw_vl_{vl.group(1)[:3].lower()}[{vl.group(2)}]"
         if kind in ("vec", "float") and name in engine: return engine[name]
         if name in ("unity_Lightmap", "unity_LightmapInd"):
             if kind == "clamp": return "true"
@@ -700,8 +704,9 @@ def gen_always(sname, text, soft=False, block=None, want=None, lod=0):
         end = text.find("\n Pass {", m.end())
         block = text[m.start(): end if end > 0 else len(text)]
         lm = re.search(r'"LIGHTMODE"="(\w+)"', block)
-        if lm and lm.group(1).lower() != "always": return None
+        if lm and lm.group(1).lower() not in ("always", "vertex"): return None
     ctx = Ctx()
+    ctx.vertex_lights = bool(re.search(r'"LIGHTMODE"="Vertex"', block))
     # SOFTPARTICLES_OFF: the ON variant needs _CameraDepthTexture (not ported yet; the original runs with softParticles on)
     if want is None: want = {"SOFTPARTICLES_ON"} if soft else {"SOFTPARTICLES_OFF"}
     vh, v = pick(block, "vp", want); fh, f = pick(block, "fp", want)
@@ -717,8 +722,13 @@ def gen_always(sname, text, soft=False, block=None, want=None, lod=0):
     L += uniform_decls(ctx, props)
     for vv in sorted(ctx.varys): L.append(f"varying vec4 {vv};")
     L.append("varying vec3 u_wpos;")
+    if ctx.vertex_lights: L.insert(4, '#include "res://shaders/unity_ff_common.gdshaderinc"')
     L.append("void vertex() {"); L.append("\tUNITY_VERTEX_INPUTS")
     p = P["v"]
+    if "vertex_lights" in ctx.uses:
+        # Unity view matrix = CW_S * VIEW_MATRIX * CW_S (U_MV = it * U_O2W), lights picked at the object's center
+        L.append("\tvec4 cw_vl_col[8]; vec4 cw_vl_pos[8]; vec4 cw_vl_att[8];")
+        L.append("\tcw_vertex_lights(U_O2W[3].xyz, CW_S * VIEW_MATRIX * CW_S, cw_vl_col, cw_vl_pos, cw_vl_att);")
     L.append("\t{ vec4 a_pos; vec4 a_fog; " + " ".join(f"vec4 a_{t} = vec4(0.0);" for t in sorted(p.temps)))
     for x in p.stmts: L.append("\t\t" + x)
     if p.clip_passthrough: L.append("\t\tPOSITION = a_pos;")
@@ -868,7 +878,11 @@ def ff_expr(expr, stage_tex):
 
 def gen_ff(sname, text):
     if "PrePassFinal" in text or "ForwardBase" in text: return None
-    i = text.find('"LIGHTMODE"="Vertex"')
+    # the pass's own LightMode tag: a SubShader-level Tags line can carry the same tag before any "Pass {" (e.g.
+    # Particles/VertexLit Blended), so only an occurrence inside a pass (after the enclosing SubShader's start) counts
+    i = -1
+    for m in re.finditer(r'"LIGHTMODE"="Vertex"', text):
+        if text.rfind(" Pass {", 0, m.start()) > text.rfind("SubShader", 0, m.start()): i = m.start(); break
     if i < 0:
         # passes with no LightMode and no programs (e.g. Unlit/Texture, Particles/*): same machinery, lighting from the pass
         m = re.search(r'\n Pass \{', text)
@@ -1167,7 +1181,8 @@ def main():
                 src, meta = r; fn = f"{safe(n)}_ff"
                 (OUT / f"{fn}.gdshader").write_text(src)
                 index.setdefault(n, {})["nolm"] = {**meta, "lod": lod, "gdshader": f"res://shaders/gen/{fn}.gdshader"}; ok += 1
-            continue
+                continue
+            # a Vertex pass with its own programs is not fixed function: the program generators below take it
         if '"PrePassFinal"' not in text and "SOFTPARTICLES_ON" in text:
             try:
                 r = gen_always(n, text, soft=True)

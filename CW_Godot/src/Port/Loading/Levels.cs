@@ -1,9 +1,11 @@
+using CW.Port;
+using CW.UI;
 using System;
 using System.Linq;
 using System.Text.Json;
 using G = Godot;
 
-namespace UnityEngine
+namespace CW.Port
 {
 	/// RenderSettings (class 104) of a Unity scene -> Godot WorldEnvironment (fog/ambient), Unity values unchanged.
 	internal static class SceneEnvironment
@@ -28,7 +30,7 @@ namespace UnityEngine
 			RenderSettings.fogColor = C("m_FogColor"); RenderSettings.fogDensity = F(d, "m_FogDensity");
 			RenderSettings.ambientLight = C("m_AmbientLight");
 			RenderSettings.fog = F(d, "m_Fog") != 0;
-			if (CW.CWBoot.DebugMode) Debug.Log($"[RenderSettings] fog={RenderSettings.fog} mode={RenderSettings.fogMode} density={RenderSettings.fogDensity} ambient={RenderSettings.ambientLight}");
+			if (CW.CWBoot.DebugMode) CW.Port.Log.Info($"[RenderSettings] fog={RenderSettings.fog} mode={RenderSettings.fogMode} density={RenderSettings.fogDensity} ambient={RenderSettings.ambientLight}");
 			RenderSettings.skybox = d.TryGetProperty("m_SkyboxMaterial", out var sk) ? resolve(sk, typeof(Material)) as Material : null;
 		}
 	}
@@ -61,17 +63,17 @@ namespace UnityEngine
 				if (!G.FileAccess.FileExists("res://data/unity/" + json)) json = WebScene(name) ?? json;   // scene from a downloaded bundle
 				if (!G.FileAccess.FileExists("res://data/unity/" + json)) {
 					// Unity 4's text, as in the original's output_log.txt (training_add: 404 on the CDN, the game carries on)
-					Debug.LogError($"Level '{name}' (-1) couldn't be loaded because it has not been added to the build settings.\nTo add a level to the build settings use the menu File->Build Settings...");
+					CW.Port.Log.Error($"Level '{name}' (-1) couldn't be loaded because it has not been added to the build settings.\nTo add a level to the build settings use the menu File->Build Settings...");
 					return new AsyncOperation();
 				}
-				Application.isLoadingLevel = true;
+				CW.Port.App.isLoadingLevel = true;
 				if (!additive)
 					foreach (var go in Object.FindObjectsOfType<GameObject>().Where(g => g.transform.parent == null && !g.m_DontDestroy).ToArray()) go.DestroyNow();
 				UnityLoader.LoadingAdditive = additive;
 				try { UnityLoader.LoadFile(json, asPrefab: false); } finally { UnityLoader.LoadingAdditive = false; }
-				if (!additive) { Application.loadedLevelName = name; Application.loadedLevel = SceneManagerShim.Levels.IndexOf(name); Time.LevelLoaded(); }
-				Application.isLoadingLevel = false;
-				UnityRuntime.BroadcastAll("OnLevelWasLoaded", Application.loadedLevel);
+				if (!additive) { CW.Port.App.loadedLevelName = name; CW.Port.App.loadedLevel = SceneManagerShim.Levels.IndexOf(name); CW.Port.GameTime.LevelLoaded(); }
+				CW.Port.App.isLoadingLevel = false;
+				UnityRuntime.BroadcastAll("OnLevelWasLoaded", CW.Port.App.loadedLevel);
 				return new AsyncOperation();
 			};
 		}

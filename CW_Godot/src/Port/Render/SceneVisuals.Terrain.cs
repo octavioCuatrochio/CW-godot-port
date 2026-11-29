@@ -1,9 +1,11 @@
+using CW.Port;
+using CW.UI;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using G = Godot;
 
-namespace UnityEngine
+namespace CW.Port
 {
 	internal static partial class SceneVisuals
 	{
@@ -29,7 +31,7 @@ namespace UnityEngine
 					var fd = new Vector3(-(hr - hl) / (2f * sx) * 8f / 5f, 1f, -(hu - hd) / (2f * sz) * 8f / 5f).normalized;
 					maxd = Mathf.Max(maxd, Vector3.Angle(sn, fd)); n++;
 				}
-			Debug.Log($"[terrain] '{td.name}' Sobel vs finite-difference normals: max {maxd:F2} deg over {n} samples");
+			CW.Port.Log.Info($"[terrain] '{td.name}' Sobel vs finite-difference normals: max {maxd:F2} deg over {n} samples");
 		}
 		static void FixTerrainNormals(List<G.MeshInstance3D> mis, TerrainData td)
 		{
@@ -55,7 +57,7 @@ namespace UnityEngine
 						var un = td.CalculateNormalSobel(gx, gz);
 						ns[vi] = new G.Vector3(-un.x, un.y, un.z);
 					}
-					if (CW.CWBoot.DebugMode && si == 0) Debug.Log($"[terrain] '{td.name}' mesh vs heightmap: max |dy| {maxErr:F3} m ({bad} vertices > 0.5 m) over {vs.Length} vertices; swapped axes would give {maxErrT:F3} m");
+					if (CW.CWBoot.DebugMode && si == 0) CW.Port.Log.Info($"[terrain] '{td.name}' mesh vs heightmap: max |dy| {maxErr:F3} m ({bad} vertices > 0.5 m) over {vs.Length} vertices; swapped axes would give {maxErrT:F3} m");
 					arr[(int)G.Mesh.ArrayType.Normal] = ns;
 					arr[(int)G.Mesh.ArrayType.Tangent] = default;
 					nm.AddSurfaceFromArrays(G.Mesh.PrimitiveType.Triangles, arr);
@@ -103,7 +105,7 @@ namespace UnityEngine
 			else
 			{
 				string glb = jsonRel.StartsWith("maps/") ? $"res://assets/maps/{jsonRel.Split('/')[1]}/{td.name}.glb" : $"res://assets/scenes/{td.name}.glb";
-				if (!G.ResourceLoader.Exists(glb)) { Debug.LogWarning("no terrain glb " + glb); return; }
+				if (!G.ResourceLoader.Exists(glb)) { CW.Port.Log.Warning("no terrain glb " + glb); return; }
 				inst = G.GD.Load<G.PackedScene>(glb).Instantiate<G.Node3D>();
 			}
 			// Unity terrains use only the GameObject's position: rotation and scale are ignored (old_sawmill's Terrain object is
@@ -179,7 +181,7 @@ namespace UnityEngine
 				m.SetShaderParameter($"splat{i}_st", new G.Vector4(size.x / tx, size.z / ty, sp.tileOffset.x / tx, sp.tileOffset.y / ty));
 			}
 			if (td.m_Alphamaps.Length > 0 && td.m_Alphamaps[0]?.GodotTexture != null) m.SetShaderParameter("control_tex", td.m_Alphamaps[0].GodotTexture);
-			if (td.splatPrototypes.Length > 4) Debug.LogWarning($"terrain {td.name}: {td.splatPrototypes.Length} splats, only the first 4 drawn");
+			if (td.splatPrototypes.Length > 4) CW.Port.Log.Warning($"terrain {td.name}: {td.splatPrototypes.Length} splats, only the first 4 drawn");
 			void Lm()
 			{
 				bool lm = te.lightmapIndex >= 0 && te.lightmapIndex < 254 && te.lightmapIndex < Lightmaps.Count && Lightmaps[te.lightmapIndex] != null;

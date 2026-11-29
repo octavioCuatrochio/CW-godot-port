@@ -1,9 +1,11 @@
+using CW.Port;
+using CW.UI;
 using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace UnityEngine
+namespace CW.Port
 {
 	public enum Space { World = 0, Self = 1 }
 
@@ -46,7 +48,7 @@ namespace UnityEngine
 			if (!(l2 > 1e-12f) || float.IsInfinity(l2))
 			{
 				// zero/NaN quaternion (e.g. default(Quaternion) set by game code): keep the node unrotated and say once which object it is
-				if (s_BadRot.Add(name)) Debug.LogWarning($"[transform] non-finite/zero rotation {m_LocalRotation} on '{name}' (drawn unrotated)");
+				if (s_BadRot.Add(name)) Log.Warning($"[transform] non-finite/zero rotation {m_LocalRotation} on '{name}' (drawn unrotated)");
 				gq = Godot.Quaternion.Identity;
 			}
 			m_Node.Quaternion = gq.Normalized();

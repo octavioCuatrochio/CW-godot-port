@@ -1,9 +1,11 @@
+using CW.Port;
+using CW.UI;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using G = Godot;
 
-namespace UnityEngine
+namespace CW.Port
 {
 	/// Unity ProjectSettings exported by _tools/export_project_settings.py (res://data/project_settings.json).
 	internal static class ProjectSettingsData
@@ -21,7 +23,7 @@ namespace UnityEngine
 			var d = G.Json.ParseString(txt).AsGodotDictionary();
 			var layers = d["layers"].AsGodotArray(); for (int i = 0; i < 32; i++) Layers[i] = (string)layers[i];
 			Tags = d["tags"].AsGodotArray().Select(v => (string)v).ToArray();
-			var t = d["time"].AsGodotDictionary(); Time.fixedDeltaTime = (float)t["fixedDeltaTime"]; Time.maximumDeltaTime = (float)t["maximumDeltaTime"];
+			var t = d["time"].AsGodotDictionary(); CW.Port.GameTime.fixedDeltaTime = (float)t["fixedDeltaTime"]; CW.Port.GameTime.maximumDeltaTime = (float)t["maximumDeltaTime"];
 			var p = d["physics"].AsGodotDictionary(); var g = p["gravity"].AsGodotArray();
 			Physics.gravity = new Vector3((float)g[0], (float)g[1], (float)g[2]);
 			Physics.raycastsHitTriggers = (int)p["raycastsHitTriggers"] != 0;
@@ -412,7 +414,7 @@ namespace UnityEngine
 						h.SetParam(G.HingeJoint3D.Param.LimitLower, -hj.maxLimit * Mathf.Deg2Rad);
 						h.SetFlag(G.HingeJoint3D.Flag.UseLimit, hj.useLimits);
 						h.SetParam(G.HingeJoint3D.Param.MotorTargetVelocity, -hj.motorTargetVelocity * Mathf.Deg2Rad);
-						h.SetParam(G.HingeJoint3D.Param.MotorMaxImpulse, hj.motorForce * Time.fixedDeltaTime);
+						h.SetParam(G.HingeJoint3D.Param.MotorMaxImpulse, hj.motorForce * CW.Port.GameTime.fixedDeltaTime);
 						h.SetFlag(G.HingeJoint3D.Flag.EnableMotor, hj.useMotor);
 						node = h;
 						break;
@@ -485,9 +487,9 @@ namespace UnityEngine
 				if (body.TestMove(body.GlobalTransform, new G.Vector3(0, -Math.Max(cc.skinWidth, 0.01f), 0))) flags |= CollisionFlags.Below;
 			}
 			cc.collisionFlags = flags;
-			cc.velocity = Time.deltaTime > 0 ? (cc.transform.position - start) / Time.deltaTime : Vector3.zero;
+			cc.velocity = CW.Port.GameTime.deltaTime > 0 ? (cc.transform.position - start) / CW.Port.GameTime.deltaTime : Vector3.zero;
 			if (CW.CWBoot.DebugMode && s_MoveLog < 40 && cc.gameObject.name == "server_player" && (++s_MoveCalls % 25) == 0)
-			{ s_MoveLog++; Debug.Log($"[CCT] {cc.gameObject.name} motion={motion.x:F4},{motion.y:F4},{motion.z:F4} start={start} end={cc.transform.position} flags={flags} hits={hits.Count} [{string.Join("; ", hits.Take(4).Select(h => (h.collider == null ? "?" : h.collider.gameObject.name + "/L" + h.collider.gameObject.layer) + " n=" + h.normal))}]"); }
+			{ s_MoveLog++; CW.Port.Log.Info($"[CCT] {cc.gameObject.name} motion={motion.x:F4},{motion.y:F4},{motion.z:F4} start={start} end={cc.transform.position} flags={flags} hits={hits.Count} [{string.Join("; ", hits.Take(4).Select(h => (h.collider == null ? "?" : h.collider.gameObject.name + "/L" + h.collider.gameObject.layer) + " n=" + h.normal))}]"); }
 			foreach (var h in hits) UnityRuntime.SendMessage(cc.gameObject, "OnControllerColliderHit", h, false);
 			return flags;
 		}

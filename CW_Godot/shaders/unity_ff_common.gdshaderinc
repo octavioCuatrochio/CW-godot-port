@@ -10,13 +10,12 @@
 
 uniform float u_radius = 0.0;   // renderer bounds radius (set by GeneratedShaders): lights whose range misses the object are skipped
 
-void ff_light(vec3 P, vec3 N, vec3 cam, vec3 center, vec4 amb, vec4 dif, vec4 spe, vec4 emi, float shin, bool sepspec,
-		out vec4 primary, out vec4 secondary) {
-	vec3 color = emi.rgb + cw_ambient.rgb * 0.5 * amb.rgb;
-	vec3 spec = vec3(0.0);
-	vec3 V = normalize(cam - P);
-	// pick up to 8 lights by importance at the object's center (directional first, then intensity * GL attenuation)
-	int chosen[8]; int nch = 0;
+// GL_LIGHT_MODEL_AMBIENT (ARB state.lightmodel.ambient): RenderSettings.ambientLight * 0.5 (traced rgb; alpha scaled alike)
+#define cw_ambient_ff (cw_ambient * 0.5)
+
+// the lights Unity hands an object (up to 8, chosen at its center: directional first, then intensity * GL attenuation)
+int cw_pick_lights(vec3 center, out int chosen[8]) {
+	int nch = 0;
 	for (int k = 0; k < 8; k++) chosen[k] = -1;
 	for (int pick = 0; pick < 8; pick++) {
 		float best = -1.0; int bi = -1;
@@ -41,6 +40,38 @@ void ff_light(vec3 P, vec3 N, vec3 cam, vec3 center, vec4 amb, vec4 dif, vec4 sp
 		if (bi < 0) break;
 		chosen[pick] = bi; nch++;
 	}
+	return nch;
+}
+
+// LightMode Vertex programs: unity_LightColor/Position/Atten[i] for the same lights, in Unity eye space (V = Unity view
+// matrix): directional (-dir, 0), point/spot (position, 1); atten = (spot cos(a/2) or -1, 1/(cos(a/4)-cos(a/2)) or 1,
+// quadratic 25/range^2 as in GL above, range^2). Unused slots: black, atten (-1, 1, 0, 0).
+void cw_vertex_lights(vec3 center, mat4 V, out vec4 col[8], out vec4 pos[8], out vec4 att[8]) {
+	int chosen[8]; int nch = cw_pick_lights(center, chosen);
+	for (int k = 0; k < 8; k++) {
+		col[k] = vec4(0.0); pos[k] = vec4(0.0, 0.0, 1.0, 0.0); att[k] = vec4(-1.0, 1.0, 0.0, 0.0);
+		if (k >= nch) continue;
+		int i = chosen[k];
+		vec4 t0 = texelFetch(cw_lights, ivec2(0, i), 0);
+		vec4 t1 = texelFetch(cw_lights, ivec2(1, i), 0);
+		vec4 t2 = texelFetch(cw_lights, ivec2(2, i), 0);
+		col[k] = vec4(t1.rgb, 1.0);
+		if (t0.w > 0.5 && t0.w < 1.5) { pos[k] = vec4((V * vec4(-normalize(t2.xyz), 0.0)).xyz, 0.0); continue; }
+		pos[k] = vec4((V * vec4(t0.xyz, 1.0)).xyz, 1.0);
+		att[k] = vec4(-1.0, 1.0, 25.0 * t1.w, 1.0 / max(t1.w, 1e-8));
+		if (t0.w < 0.5) {
+			float c2 = cos(radians(t2.w) * 0.5), c4 = cos(radians(t2.w) * 0.25);
+			att[k].xy = vec2(c2, 1.0 / max(c4 - c2, 1e-4));
+		}
+	}
+}
+
+void ff_light(vec3 P, vec3 N, vec3 cam, vec3 center, vec4 amb, vec4 dif, vec4 spe, vec4 emi, float shin, bool sepspec,
+		out vec4 primary, out vec4 secondary) {
+	vec3 color = emi.rgb + cw_ambient.rgb * 0.5 * amb.rgb;
+	vec3 spec = vec3(0.0);
+	vec3 V = normalize(cam - P);
+	int chosen[8]; int nch = cw_pick_lights(center, chosen);
 	for (int k = 0; k < nch; k++) {
 		int i = chosen[k];
 		vec4 t0 = texelFetch(cw_lights, ivec2(0, i), 0);

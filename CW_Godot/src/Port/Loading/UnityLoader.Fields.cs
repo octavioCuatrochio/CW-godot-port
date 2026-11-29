@@ -1,3 +1,5 @@
+using CW.Port;
+using CW.UI;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -7,7 +9,7 @@ using System.Reflection;
 using System.Text.Json;
 using G = Godot;
 
-namespace UnityEngine
+namespace CW.Port
 {
 	public static partial class UnityLoader
 	{
@@ -32,7 +34,7 @@ namespace UnityEngine
 			{
 				if (!d.TryGetProperty(f.Name, out var v)) continue;
 				try { f.SetValue(target, ToGodotSpace(f, Convert(v, f.FieldType, ctx, f.GetValue(target)))); }
-				catch (Exception ex) { Debug.LogWarning($"field {target.GetType().Name}.{f.Name}: {ex.Message}"); }
+				catch (Exception ex) { CW.Port.Log.Warning($"field {target.GetType().Name}.{f.Name}: {ex.Message}"); }
 			}
 		}
 		// REWRITE 4.1b-2: serialized game fields hold Unity-space values; by meaning (the fields the data uses):
@@ -49,7 +51,7 @@ namespace UnityEngine
 				case Vector3 v3:
 					if (s_EulerFields.Contains(n)) return v3;   // Euler angles stay in Unity's convention: Quaternion.Euler/eulerAngles carry the mirror
 					if (s_PointFields.Contains(n)) return CW.Port.UnitySpace.Point(v3);
-					if (!s_SizeFields.Contains(n) && s_WarnedFields.Add(f.DeclaringType?.Name + "." + n)) Debug.LogWarning($"[space] serialized Vector3 {f.DeclaringType?.Name}.{n}: meaning unknown, kept as is");
+					if (!s_SizeFields.Contains(n) && s_WarnedFields.Add(f.DeclaringType?.Name + "." + n)) CW.Port.Log.Warning($"[space] serialized Vector3 {f.DeclaringType?.Name}.{n}: meaning unknown, kept as is");
 					return v3;
 				case Vector3[] arr when s_PointFields.Contains(n):
 					return arr.Select(CW.Port.UnitySpace.Point).ToArray();
@@ -80,7 +82,7 @@ namespace UnityEngine
 			if (t == typeof(Rect)) return new Rect(F(v, "x"), F(v, "y"), F(v, "width"), F(v, "height"));
 			if (t == typeof(LayerMask)) return (LayerMask)(int)Num(v.GetProperty("m_Bits"));
 			if (t == typeof(AnimationCurve)) return Curve(v);
-			if (t == typeof(GUIStyle)) return Style(v, ctx);
+			if (t == typeof(UiStyle)) return Style(v, ctx);
 			if (t == typeof(RectOffset)) return new RectOffset(I(v, "m_Left"), I(v, "m_Right"), I(v, "m_Top"), I(v, "m_Bottom"));
 			if (typeof(Object).IsAssignableFrom(t)) return Ref(v, t, ctx);
 			if (t.IsArray)

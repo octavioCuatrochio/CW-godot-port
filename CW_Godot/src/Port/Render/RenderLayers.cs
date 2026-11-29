@@ -1,7 +1,9 @@
+using CW.Port;
+using CW.UI;
 using System.Collections.Generic;
 using G = Godot;
 
-namespace UnityEngine
+namespace CW.Port
 {
 	/// Unity has 32 layers, Godot 20 render layers: each Unity layer gets a Godot bit the first time a renderer uses it
 	/// (bay7 + add use 11). Camera culling masks are translated bit by bit; Unity layers without renderers map to nothing.
@@ -13,7 +15,7 @@ namespace UnityEngine
 		static int Bit(int unityLayer)
 		{
 			if (s_Bit.TryGetValue(unityLayer, out var b)) return b;
-			if (s_Bit.Count >= 12) { Debug.LogWarning("[RenderLayers] more than 12 Unity layers with renderers; layer " + unityLayer + " shares bit 11"); return 11; }
+			if (s_Bit.Count >= 12) { CW.Port.Log.Warning("[RenderLayers] more than 12 Unity layers with renderers; layer " + unityLayer + " shares bit 11"); return 11; }
 			b = s_Bit.Count; s_Bit[unityLayer] = b; return b;
 		}
 		internal static void Apply(Renderer r)

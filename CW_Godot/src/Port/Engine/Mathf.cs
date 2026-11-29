@@ -1,9 +1,11 @@
+using CW.Port;
+using CW.UI;
 // UnityEngine compatibility layer for the decompiled Contract Wars code.
 // Math types follow Unity's reference implementation (UnityCsReference) so game logic produces the same numbers.
 // All of this runs in UNITY space (left-handed, +X right); conversion to Godot happens only in the scene bridge.
 using System;
 
-namespace UnityEngine
+namespace CW.Port
 {
 	public static class Mathf
 	{
@@ -55,8 +57,8 @@ namespace UnityEngine
 		public static float SmoothStep(float from, float to, float t) { t = Clamp01(t); t = -2.0F * t * t * t + 3.0F * t * t; return to * t + from * (1F - t); }
 		public static float Gamma(float value, float absmax, float gamma) { bool negative = value < 0F; float absval = Abs(value); if (absval > absmax) return negative ? -absval : absval; float result = Pow(absval / absmax, gamma) * absmax; return negative ? -result : result; }
 		public static bool Approximately(float a, float b) => Abs(b - a) < Max(0.000001f * Max(Abs(a), Abs(b)), Epsilon * 8);
-		public static float SmoothDamp(float current, float target, ref float currentVelocity, float smoothTime, float maxSpeed) => SmoothDamp(current, target, ref currentVelocity, smoothTime, maxSpeed, Time.deltaTime);
-		public static float SmoothDamp(float current, float target, ref float currentVelocity, float smoothTime) => SmoothDamp(current, target, ref currentVelocity, smoothTime, Infinity, Time.deltaTime);
+		public static float SmoothDamp(float current, float target, ref float currentVelocity, float smoothTime, float maxSpeed) => SmoothDamp(current, target, ref currentVelocity, smoothTime, maxSpeed, CW.Port.GameTime.deltaTime);
+		public static float SmoothDamp(float current, float target, ref float currentVelocity, float smoothTime) => SmoothDamp(current, target, ref currentVelocity, smoothTime, Infinity, CW.Port.GameTime.deltaTime);
 		public static float SmoothDamp(float current, float target, ref float currentVelocity, float smoothTime, float maxSpeed, float deltaTime)
 		{
 			smoothTime = Max(0.0001F, smoothTime);
@@ -75,7 +77,7 @@ namespace UnityEngine
 			return output;
 		}
 		public static float SmoothDampAngle(float current, float target, ref float currentVelocity, float smoothTime, float maxSpeed, float deltaTime) { target = current + DeltaAngle(current, target); return SmoothDamp(current, target, ref currentVelocity, smoothTime, maxSpeed, deltaTime); }
-		public static float SmoothDampAngle(float current, float target, ref float currentVelocity, float smoothTime) => SmoothDampAngle(current, target, ref currentVelocity, smoothTime, Infinity, Time.deltaTime);
+		public static float SmoothDampAngle(float current, float target, ref float currentVelocity, float smoothTime) => SmoothDampAngle(current, target, ref currentVelocity, smoothTime, Infinity, CW.Port.GameTime.deltaTime);
 		public static float Repeat(float t, float length) => Clamp(t - Floor(t / length) * length, 0.0f, length);
 		public static float PingPong(float t, float length) { t = Repeat(t, length * 2F); return length - Abs(t - length); }
 		public static float InverseLerp(float a, float b, float value) => a != b ? Clamp01(Godot.Mathf.InverseLerp(a, b, value)) : 0.0f;   // Unity clamps; a == b gives 0

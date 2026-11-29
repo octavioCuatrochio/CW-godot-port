@@ -1,9 +1,11 @@
+using CW.Port;
+using CW.UI;
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using G = Godot;
 
-namespace UnityEngine
+namespace CW.Port
 {
 	/// Unity 4 DetailDatabase as serialized (m_DetailDatabase of TerrainData): patch p = patchCount * py + px; per patch the
 	/// layers (prototype indices) and, per layer, patchSamples² object counts (index layer*s² + sy*s + sx).
@@ -15,7 +17,7 @@ namespace UnityEngine
 	}
 
 	/// Unity 4 terrain detail (grass) rendering, ported from the decompiled player (CWClient.exe, Ghidra):
-	/// DetailRenderer::Render FUN_0065aca0 (icall UnityEngine.DetailRenderer::Render @0x70ac10), patch mesh cache
+	/// DetailRenderer::Render FUN_0065aca0 (icall CW.Port.DetailRenderer::Render @0x70ac10), patch mesh cache
 	/// FUN_0065aa40, DetailDatabase::BuildMesh FUN_00656440 → FUN_00654f50 (instance placement), prototype quad
 	/// FUN_006588a0, heightmap FUN_00576000 (height) / FUN_00576100 + FUN_00575930 (Sobel normal), Perlin FUN_0065c1f0.
 	/// Texture prototypes in Grass (WavingDoublePass) and GrassBillboard (BillboardWavingDoublePass, construction layer 0)
@@ -65,15 +67,15 @@ namespace UnityEngine
 			{
 				var dp = td.detailPrototypes[i];
 				if (!Supported(dp))
-					Debug.LogWarning($"[terrain] details {td.name}: prototype {i} renderMode {dp.renderMode} usePrototypeMesh {dp.usePrototypeMesh} not rendered (only Grass/GrassBillboard texture prototypes are ported)");
-				else if (dp.prototypeTexture == null) Debug.LogWarning($"[terrain] details {td.name}: prototype {i} has no texture (Unity: \"Missing prototype\", not drawn)");
+					CW.Port.Log.Warning($"[terrain] details {td.name}: prototype {i} renderMode {dp.renderMode} usePrototypeMesh {dp.usePrototypeMesh} not rendered (only Grass/GrassBillboard texture prototypes are ported)");
+				else if (dp.prototypeTexture == null) CW.Port.Log.Warning($"[terrain] details {td.name}: prototype {i} has no texture (Unity: \"Missing prototype\", not drawn)");
 			}
 			BuildMaterials(inst);
 			// invoked from the game's Terrain.lightmapIndex setter: a rendering problem here must never abort game code
-			te.LightmapChanged += () => { try { if (G.GodotObject.IsInstanceValid(inst.root)) { BuildMaterials(inst); foreach (var (mi, _) in inst.meshes.Values) ApplyMaterials(inst, mi); } } catch (Exception e) { Debug.LogException(e); } };
+			te.LightmapChanged += () => { try { if (G.GodotObject.IsInstanceValid(inst.root)) { BuildMaterials(inst); foreach (var (mi, _) in inst.meshes.Values) ApplyMaterials(inst, mi); } } catch (Exception e) { CW.Port.Log.Exception(e); } };
 			s_Active.Add(inst);
 			if (!s_Hooked) { s_Hooked = true; UnityRuntime.AfterLateUpdate += UpdateAll; }
-			Debug.Log($"[terrain] details {td.name}: {nonEmpty}/{db.patches.Length} patches, {td.detailPrototypes.Length} prototypes, distance {te.detailObjectDistance}, density {te.detailObjectDensity}, draw {te.drawTreesAndFoliage}");
+			CW.Port.Log.Info($"[terrain] details {td.name}: {nonEmpty}/{db.patches.Length} patches, {td.detailPrototypes.Length} prototypes, distance {te.detailObjectDistance}, density {te.detailObjectDensity}, draw {te.drawTreesAndFoliage}");
 		}
 
 		static void BuildMaterials(Inst inst)
@@ -93,7 +95,7 @@ namespace UnityEngine
 				um.SetTexture("_MainTex", dp.prototypeTexture);
 				um.SetFloat("_Cutoff", kCutoff);
 				var gm = GeneratedShaders.Build(um, null, lm, lm ? SceneVisuals.Lightmaps[te.lightmapIndex] : null);
-				if (gm == null) { Debug.LogWarning("[terrain] details: no generated " + shader); continue; }
+				if (gm == null) { CW.Port.Log.Warning("[terrain] details: no generated " + shader); continue; }
 				gm.SetShaderParameter("u_layer", te.gameObject.layer);
 				gm.SetShaderParameter("u_lm_from_uv1", false);
 				if (lm)
@@ -148,7 +150,7 @@ namespace UnityEngine
 				inst.meshes.Clear(); inst.shown.Clear(); inst.builtDensity = density;
 			}
 			// wave time += wavingGrassStrength * deltaTime * 0.05 (_DAT_00b77868), while playing
-			inst.waveTime += td.wavingGrassStrength * Time.deltaTime * 0.05f;
+			inst.waveTime += td.wavingGrassStrength * CW.Port.GameTime.deltaTime * 0.05f;
 			// the detail patches and the grass shader work in terrain-local Unity coordinates (Unity data / Unity-space shader)
 			Vector3 tp = te.transform.position, rel = CW.Port.UnitySpace.Point(cam.transform.position - tp);
 			Vector3 size = inst.size;

@@ -1,3 +1,5 @@
+using CW.Port;
+using CW.UI;
 using System.Collections.Generic;
 using G = Godot;
 
@@ -73,10 +75,10 @@ namespace CW.UI
 			else
 			{
 				// angle = 180 * realtimeSinceStartup * 1.5; RotateGUI(angle, spinner centre)
-				m_Spinner.RotationDegrees = 180f * UnityEngine.Time.realtimeSinceStartup * 1.5f;
+				m_Spinner.RotationDegrees = 180f * CW.Port.GameTime.realtimeSinceStartup * 1.5f;
 				int num = m_ToDownload != 0 ? (int)((float)m_DownloadProgress / m_ToDownload * 100f) : 100;
 				UiText.Field(m_Percent, num + "%", 11, "#b1b0b1_Micra", G.Colors.White);
-				UiText.Place(m_Percent, 562f, 522f, 100f, 50f, UnityEngine.TextAnchor.UpperRight, true);
+				UiText.Place(m_Percent, 562f, 522f, 100f, 50f, CW.UI.TextAnchor.UpperRight, true);
 				var dls = SingletoneForm<Loader>.Instance.DownloadersForLoadingGui;
 				m_ToDownload = 0; m_DownloadProgress = 0;
 				bool debug = CVars.n_httpDebug && (Main.UserInfo.userID == -13 || CW.Net.GameNet.Address(CW.Net.GameNet.Player) == "192.168.1.5" || Main.UserInfo.Permission >= EPermission.Admin);
@@ -88,8 +90,8 @@ namespace CW.UI
 					if (debug)
 					{
 						float y = 370f - i * 31f;
-						Debug(ref used, d.FileNameWithoutExtension, y + 1f, "#000000", UnityEngine.TextAnchor.MiddleLeft);
-						Debug(ref used, d.FileNameWithoutExtension, y, "#11FF11", UnityEngine.TextAnchor.MiddleLeft);
+						Debug(ref used, d.FileNameWithoutExtension, y + 1f, "#000000", CW.UI.TextAnchor.MiddleLeft);
+						Debug(ref used, d.FileNameWithoutExtension, y, "#11FF11", CW.UI.TextAnchor.MiddleLeft);
 					}
 					m_ToDownload += (int)(d.FileSize / 1024f);
 					m_DownloadProgress += (int)(d.DownloadedSize / 1024f);
@@ -97,22 +99,22 @@ namespace CW.UI
 					{
 						float y = 370f - i * 31f;
 						string t = (int)(d.DownloadedSize / 1024f) + "/" + (int)(d.FileSize / 1024f) + " kb at " + (int)(d.RatePerSecond / 1024f) + " kbps";
-						Debug(ref used, t, y + 1f, "#000000", UnityEngine.TextAnchor.MiddleRight);
-						Debug(ref used, t, y, "#11FF11", UnityEngine.TextAnchor.MiddleRight);
+						Debug(ref used, t, y + 1f, "#000000", CW.UI.TextAnchor.MiddleRight);
+						Debug(ref used, t, y, "#11FF11", CW.UI.TextAnchor.MiddleRight);
 					}
 				}
 				for (int i = used; i < m_DebugLabels.Count; i++) m_DebugLabels[i].Visible = false;
 				UiText.Field(m_Kb, m_DownloadProgress + " / " + m_ToDownload + " KB", 10, "#b1b0b1_Tahoma", G.Colors.White);
-				UiText.Place(m_Kb, 562f, 520f, 100f, 50f, UnityEngine.TextAnchor.MiddleRight, true);
+				UiText.Place(m_Kb, 562f, 520f, 100f, 50f, CW.UI.TextAnchor.MiddleRight, true);
 				m_Cancel.Visible = SingletoneForm<Loader>.Instance.CanBeCanceled;
 			}
 			string hint = Globals.I.hints[f.HintIndex];
 			UiText.Field(m_Hint, hint, 18, "#ffffff", G.Colors.White);
-			UiText.Place(m_Hint, 43f, 506f, 540f, 49f, UnityEngine.TextAnchor.UpperLeft, true);
+			UiText.Place(m_Hint, 43f, 506f, 540f, 49f, CW.UI.TextAnchor.UpperLeft, true);
 		}
 
 		/// one debug TextField (470, y, 300, 30) size 16
-		void Debug(ref int used, string text, float y, string color, UnityEngine.TextAnchor a)
+		void Debug(ref int used, string text, float y, string color, CW.UI.TextAnchor a)
 		{
 			if (used == m_DebugLabels.Count)
 			{

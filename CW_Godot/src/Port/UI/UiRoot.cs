@@ -1,3 +1,5 @@
+using CW.Port;
+using CW.UI;
 using G = Godot;
 
 // NATIVE_PLAN 3.7 / REWRITE.md: the game's IMGUI forms rebuilt as Godot scenes (res://ui/<Form>.tscn), one form at a time.
@@ -73,7 +75,7 @@ namespace CW.UI
 		static float s_Wheel; static ulong s_WheelFrame;
 
 		/// the cursor in GUI pixels, from the game's Input (what MainGUI.cursorPosition and IMGUI hover tests used)
-		public static G.Vector2 MouseScreen => new(UnityEngine.Input.mousePosition.x, UnityEngine.Screen.height - UnityEngine.Input.mousePosition.y);
+		public static G.Vector2 MouseScreen => new(CW.Port.GameInput.mousePosition.x, CW.Port.Display.height - CW.Port.GameInput.mousePosition.y);
 		/// the cursor over a control (its global rect, the CanvasLayer has no transform)
 		public static bool MouseIn(G.Control c) => c.IsVisibleInTree() && c.GetGlobalRect().HasPoint(MouseScreen);
 
@@ -92,7 +94,7 @@ namespace CW.UI
 				if (e is G.InputEventKey k)
 				{
 					var kc = UiText.KeyCodeOf(k);
-					if (kc != UnityEngine.KeyCode.None) UiInput.Frame.Add(new UiInput.KeyEvent { type = k.Pressed ? UnityEngine.EventType.KeyDown : UnityEngine.EventType.KeyUp, key = kc });
+					if (kc != CW.Port.KeyCode.None) UiInput.Frame.Add(new UiInput.KeyEvent { type = k.Pressed ? CW.UI.EventType.KeyDown : CW.UI.EventType.KeyUp, key = kc });
 				}
 				if ((e is G.InputEventKey { Pressed: false }) || (e is G.InputEventMouseButton { Pressed: false } r && r.ButtonIndex != G.MouseButton.WheelUp && r.ButtonIndex != G.MouseButton.WheelDown)) KeyOrMouseUpFrame = G.Engine.GetProcessFrames();
 				if ((e is G.InputEventMouseButton mbe && mbe.ButtonIndex != G.MouseButton.WheelUp && mbe.ButtonIndex != G.MouseButton.WheelDown) || (e is G.InputEventMouseMotion mme && mme.ButtonMask != 0))
@@ -144,7 +146,7 @@ namespace CW.UI
 
 		public static void Install(G.CanvasLayer layer)
 		{
-			UnityEngine.UnityRuntime.AfterLateUpdate += () => { Passes(); GuiFrame?.Invoke(); Sort(Root); UiInput.Frame.Clear(); };
+			CW.Port.UnityRuntime.AfterLateUpdate += () => { Passes(); GuiFrame?.Invoke(); Sort(Root); UiInput.Frame.Clear(); };
 			Root = new G.Control { Name = "NativeUI", MouseFilter = G.Control.MouseFilterEnum.Ignore };
 			Root.SetAnchorsPreset(G.Control.LayoutPreset.FullRect);
 			layer.AddChild(Root);
@@ -169,7 +171,7 @@ namespace CW.UI
 				UiInput.Current = null;
 				main.GuiPasses();
 			}
-			catch (System.Exception ex) { UnityEngine.Debug.LogException(ex); }
+			catch (System.Exception ex) { CW.Port.Log.Exception(ex); }
 			finally { UiInput.Current = null; }
 		}
 
@@ -205,6 +207,6 @@ namespace CW.UI
 		}
 
 		/// the form instance a view shows (null until the game creates it)
-		public static T Find<T>() where T : UnityEngine.Object => UnityEngine.Object.FindObjectOfType(typeof(T)) as T;
+		public static T Find<T>() where T : CW.Port.Object => CW.Port.Object.FindObjectOfType(typeof(T)) as T;
 	}
 }

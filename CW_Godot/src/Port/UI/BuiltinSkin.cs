@@ -1,10 +1,11 @@
 using System.Text.Json;
-using UnityEngine;
+using CW.Port;
+using CW.UI;
 using G = Godot;
 
 namespace CW.UI
 {
-	/// Unity's built-in game GUISkin ("GameSkin"): what GUI.skin is while the game has set none (the OnGUI
+	/// Unity's built-in game UiSkin ("GameSkin"): what UiState.skin is while the game has set none (the OnGUI
 	/// MonoBehaviours: Main's fps label, the admin debug tools). Values read from the original client's
 	/// `unity default resources` by `_tools/extract_builtin_gameskin.py` (data/unity/builtin_gameskin.json).
 	/// Style backgrounds: the built-in textures the styles point to (data/unity/builtin_gameskin/<pathID>.png, same tool).
@@ -12,20 +13,20 @@ namespace CW.UI
 	{
 		const string Path = "res://data/unity/builtin_gameskin.json";
 
-		public static GUISkin Load()
+		public static UiSkin Load()
 		{
-			var skin = new GUISkin();
+			var skin = new UiSkin();
 			if (!G.FileAccess.FileExists(Path)) { G.GD.PushError($"[ui] {Path} missing: run _tools/extract_builtin_gameskin.py"); return skin; }
 			using var doc = JsonDocument.Parse(G.FileAccess.GetFileAsString(Path));
-			foreach (var p in typeof(GUISkin).GetProperties())
-				if (p.PropertyType == typeof(GUIStyle) && p.CanWrite && doc.RootElement.TryGetProperty(p.Name, out var js))
+			foreach (var p in typeof(UiSkin).GetProperties())
+				if (p.PropertyType == typeof(UiStyle) && p.CanWrite && doc.RootElement.TryGetProperty(p.Name, out var js))
 					p.SetValue(skin, Style(js));
 			return skin;
 		}
 
-		static GUIStyle Style(JsonElement j)
+		static UiStyle Style(JsonElement j)
 		{
-			var s = new GUIStyle { name = j.GetProperty("name").GetString() };
+			var s = new UiStyle { name = j.GetProperty("name").GetString() };
 			s.normal = State(j, "normal"); s.hover = State(j, "hover"); s.active = State(j, "active"); s.focused = State(j, "focused");
 			s.onNormal = State(j, "onNormal"); s.onHover = State(j, "onHover"); s.onActive = State(j, "onActive"); s.onFocused = State(j, "onFocused");
 			s.border = Offset(j, "border"); s.margin = Offset(j, "margin"); s.padding = Offset(j, "padding"); s.overflow = Offset(j, "overflow");
@@ -45,12 +46,12 @@ namespace CW.UI
 			return s;
 		}
 
-		static GUIStyleState State(JsonElement j, string name)
+		static UiStyleState State(JsonElement j, string name)
 		{
 			var st = j.GetProperty(name);
 			var c = st.GetProperty("textColor");
 			var bg = st.GetProperty("background");
-			return new GUIStyleState { textColor = new Color(c[0].GetSingle(), c[1].GetSingle(), c[2].GetSingle(), c[3].GetSingle()),
+			return new UiStyleState { textColor = new Color(c[0].GetSingle(), c[1].GetSingle(), c[2].GetSingle(), c[3].GetSingle()),
 				background = bg.ValueKind == JsonValueKind.Number ? Background(bg.GetInt32()) : null };
 		}
 

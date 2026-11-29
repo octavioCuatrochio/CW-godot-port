@@ -1,9 +1,11 @@
+using CW.Port;
+using CW.UI;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using G = Godot;
 
-namespace UnityEngine
+namespace CW.Port
 {
 	/// Realtime directional-light shadows exactly as the Unity 4 player computes them (decompiled CWClient.exe, see
 	/// _reference/unity_player_decomp/README.md; verified against two apitrace captures of the original in a match):
@@ -141,7 +143,7 @@ namespace UnityEngine
 			if (DumpPrefix != null)
 			{
 				for (int i = 0; i < n; i++) s_Casc[i].vp.GetTexture().GetImage()?.SavePng($"{DumpPrefix}{i}.png");
-				Debug.Log($"[shadow] dumped {n} cascades h {h}");
+				CW.Port.Log.Info($"[shadow] dumped {n} cascades h {h}");
 				// ground truth for the dump: rays toward the light from the camera and from the surface at the view centre
 				var toLight = -lF;
 				// only colliders of visible shadow casters count (trigger volumes like 'shadowZone' are game logic, not geometry)
@@ -152,15 +154,15 @@ namespace UnityEngine
 					var all = Physics.RaycastAll(from + toLight * 0.05f, toLight, 2000f).OrderBy(x => x.distance).Take(3).Select(x => $"{x.collider?.gameObject.name}{(x.collider != null && x.collider.isTrigger ? "(trigger)" : "")}@{x.distance:F1}");
 					return (hs.Count > 0 ? $"blocked by caster '{hs[0].collider.gameObject.name}' at {hs[0].distance:F1} m" : "no caster toward the sun") + $" [all hits: {string.Join(", ", all)}]";
 				}
-				Debug.Log($"[shadow] sun ray from camera {camPos}: {Ray(camPos)}");
+				CW.Port.Log.Info($"[shadow] sun ray from camera {camPos}: {Ray(camPos)}");
 				var vhits = Physics.RaycastAll(camPos, fwd, 200f).Where(x => x.collider != null && !x.collider.gameObject.name.StartsWith("NPC_")).OrderBy(x => x.distance).ToList();
-				if (vhits.Count > 0 && vhits[0] is var vh) Debug.Log($"[shadow] sun ray from view centre '{vh.collider?.gameObject.name}' {vh.point}: {Ray(vh.point + vh.normal * 0.02f)}; N.L {Vector3.Dot(vh.normal, toLight):F2}");
+				if (vhits.Count > 0 && vhits[0] is var vh) CW.Port.Log.Info($"[shadow] sun ray from view centre '{vh.collider?.gameObject.name}' {vh.point}: {Ray(vh.point + vh.normal * 0.02f)}; N.L {Vector3.Dot(vh.normal, toLight):F2}");
 				DumpPrefix = null;
 			}
 			if (CW.CWBoot.DebugMode && (s_LastCam != cam || s_LastF != F))
 			{
 				s_LastCam = cam; s_LastF = F;
-				Debug.Log($"[shadow] cam '{cam.name}' fov {fov} aspect {aspect} light '{Light.name}' D {D} t {t} F {F} cascades {n} map {size} (res {res}) h {h} sphere0 {s_Radius[0]} sphere1 {s_Radius[1]}");
+				CW.Port.Log.Info($"[shadow] cam '{cam.name}' fov {fov} aspect {aspect} light '{Light.name}' D {D} t {t} F {F} cascades {n} map {size} (res {res}) h {h} sphere0 {s_Radius[0]} sphere1 {s_Radius[1]}");
 			}
 		}
 		// ---------------------------------------------------------------- spot / point shadows (SHADOWS_DEPTH, SHADOWS_CUBE)
@@ -304,7 +306,7 @@ namespace UnityEngine
 			if (CW.CWBoot.DebugMode && (s_LastSpots != Spots.Count || s_LastPoint != (pl != null)))
 			{
 				s_LastSpots = Spots.Count; s_LastPoint = pl != null;
-				Debug.Log($"[shadow] spot shadow lights {Spots.Count} (scale {scale}), point shadow '{pl?.name}'");
+				CW.Port.Log.Info($"[shadow] spot shadow lights {Spots.Count} (scale {scale}), point shadow '{pl?.name}'");
 			}
 		}
 		static int s_LastSpots = -1; static bool s_LastPoint;

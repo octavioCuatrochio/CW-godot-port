@@ -1,10 +1,12 @@
+using CW.Port;
+using CW.UI;
 using System.Collections.Generic;
 using G = Godot;
 
 namespace CW.UI
 {
 	/// Chat (ChatGUI), ui/ChatGUI.tscn. Port of ChatGUI.GameGUI / DrawMsg: group at ChatGUI.Rect (13,265,1024,1024); the
-	/// input line (GUI.TextArea "chat" in the label style, Tahoma 10, max 100) over `background`, then the messages bottom-up.
+	/// input line (UiState.TextArea "chat" in the label style, Tahoma 10, max 100) over `background`, then the messages bottom-up.
 	/// Message text is Unity rich text (nick in <color>) drawn as BBCode; heights = MainGUI.CalcHeight (skin.textArea).
 	/// Keys go to ChatGUI.KeyDown first (PreGUI ran before the text area), so Return never reaches the edit box.
 	public partial class ChatView : UiView
@@ -26,7 +28,7 @@ namespace CW.UI
 			m_Edit = m_Group.GetNode<G.TextEdit>("Edit");
 			m_Edit.TextChanged += () =>
 			{
-				// GUI.TextArea(rect, text, maxLength = gui.textMaxSize = 100)
+				// UiState.TextArea(rect, text, maxLength = gui.textMaxSize = 100)
 				if (m_Edit.Text.Length > 100) { m_Edit.Text = m_Edit.Text[..100]; m_Edit.SetCaretColumn(100); }
 				if (m_Form != null) m_Form.Msg = m_Edit.Text;
 			};
@@ -69,7 +71,7 @@ namespace CW.UI
 				m_InputBg.Size = new G.Vector2(Background.GetWidth() - 17, num);
 				string prefix = f.TalkAll ? Language.ChToAll : Language.ChToTeam;
 				UiText.Set(m_Prefix, prefix + ": ", 10, Colors.RadarYellowWeb + "_Tahoma", G.Colors.White);
-				UiText.Place(m_Prefix, 2f, -1f, 155f, 30f, UnityEngine.TextAnchor.UpperLeft, true);
+				UiText.Place(m_Prefix, 2f, -1f, 155f, 30f, CW.UI.TextAnchor.UpperLeft, true);
 				var r = f.TalkAll ? new G.Rect2(30f, -1f, 155f, num) : new G.Rect2(50f, -1f, 135f, num);
 				// TextField(editable) = TextArea in the label style: text at the padding (0, 3), no background
 				m_Edit.Position = new G.Vector2(r.Position.X, r.Position.Y + 3f);
@@ -77,7 +79,7 @@ namespace CW.UI
 				m_Edit.AddThemeFontOverride("font", tahoma);
 				m_Edit.AddThemeFontSizeOverride("font_size", 10);
 				if (m_Edit.Text != f.Msg) m_Edit.Text = f.Msg;
-				if (!m_Edit.HasFocus()) m_Edit.GrabFocus();   // GUI.FocusControl("chat")
+				if (!m_Edit.HasFocus()) m_Edit.GrabFocus();   // UiState.FocusControl("chat")
 			}
 			else m_Edit.ReleaseFocus();
 

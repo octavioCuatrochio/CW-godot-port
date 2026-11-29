@@ -1,8 +1,10 @@
+using CW.Port;
+using CW.UI;
 using System.Collections.Generic;
 using System.Linq;
 using G = Godot;
 
-namespace UnityEngine
+namespace CW.Port
 {
 	/// Unity cameras -> one Godot Camera3D (first step of the render bridge).
 	/// Unity draws enabled cameras in ascending `depth`; a camera with clear flags Skybox/SolidColor wipes everything drawn
@@ -120,7 +122,7 @@ namespace UnityEngine
 				var m = UnityRuntime.Method(mb.GetType(), "OnWillRenderObject");
 				if (m != null) s_WillRender.Add((mb, m));
 			}
-			s_WillFrame = Time.frameCount;
+			s_WillFrame = CW.Port.GameTime.frameCount;
 		}
 		static void CallCameraMessage(Camera cam, string msg)
 		{
@@ -130,7 +132,7 @@ namespace UnityEngine
 		}
 		static void CallWillRender(Camera cam)
 		{
-			if (Time.frameCount - s_WillFrame > 30 || s_WillRender.Count == 0) RefreshWillRender();
+			if (CW.Port.GameTime.frameCount - s_WillFrame > 30 || s_WillRender.Count == 0) RefreshWillRender();
 			Camera prev = Camera.s_Current; Camera.s_Current = cam;
 			try
 			{

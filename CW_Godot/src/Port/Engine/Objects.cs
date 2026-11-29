@@ -1,10 +1,12 @@
+using CW.Port;
+using CW.UI;
 using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 
-namespace UnityEngine
+namespace CW.Port
 {
 	public enum HideFlags { None = 0, HideInHierarchy = 1, HideInInspector = 2, DontSaveInEditor = 4, NotEditable = 8, DontSaveInBuild = 16, DontUnloadUnusedAsset = 32, DontSave = 52, HideAndDontSave = 61 }
 	public enum SendMessageOptions { RequireReceiver, DontRequireReceiver }
@@ -171,6 +173,7 @@ namespace UnityEngine
 			if (m_Destroyed || m_Destroying) return;
 			m_Destroying = true;
 			foreach (var ch in transform.m_Children.ToArray()) ch.gameObject.DestroyNow();
+			foreach (var c in m_Components.ToArray()) if (c is MonoBehaviour mb && !mb.m_Destroyed) UnityRuntime.SendDestroyMessages(mb);
 			foreach (var c in m_Components.ToArray()) if (!(c is Transform)) c.DestroyNow();
 			var tr = transform; tr.SetParent(null, false);
 			if (tr.m_Node != null && Godot.GodotObject.IsInstanceValid(tr.m_Node)) tr.m_Node.QueueFree();
@@ -242,34 +245,10 @@ namespace UnityEngine
 	{
 		internal System.Collections.Generic.List<Godot.Node> m_Hosts;   // REWRITE 3.6c: its Update/LateUpdate host nodes (CW.Port.BehaviourNode)
 		public bool useGUILayout { get; set; } = true;
-		public void Invoke(string methodName, float time) => UnityRuntime.Invoke(this, methodName, time, -1f);
-		public void InvokeRepeating(string methodName, float time, float repeatRate) => UnityRuntime.Invoke(this, methodName, time, repeatRate);
-		public void CancelInvoke() => UnityRuntime.CancelInvoke(this, null);
-		public void CancelInvoke(string methodName) => UnityRuntime.CancelInvoke(this, methodName);
-		public bool IsInvoking() => UnityRuntime.IsInvoking(this, null);
-		public bool IsInvoking(string methodName) => UnityRuntime.IsInvoking(this, methodName);
-		public Coroutine StartCoroutine(IEnumerator routine) => UnityRuntime.StartCoroutine(this, routine, null);
-		public Coroutine StartCoroutine(string methodName) => StartCoroutine(methodName, null);
-		public Coroutine StartCoroutine(string methodName, object value)
-		{
-			var m = GetType().GetMethod(methodName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-			var e = (IEnumerator)m.Invoke(this, m.GetParameters().Length == 0 ? null : new[] { value });
-			return UnityRuntime.StartCoroutine(this, e, methodName);
-		}
-		public Coroutine StartCoroutine_Auto(IEnumerator routine) => StartCoroutine(routine);
-		public void StopCoroutine(string methodName) => UnityRuntime.StopCoroutines(this, methodName);
-		public void StopCoroutine(IEnumerator routine) => UnityRuntime.StopCoroutine(this, routine);
-		public void StopCoroutine(Coroutine routine) => UnityRuntime.StopCoroutine(this, routine);
-		public void StopAllCoroutines() => UnityRuntime.StopCoroutines(this, null);
-		public static void print(object message) => Debug.Log(message);
+		public static void print(object message) => Log.Info(message);
 	}
 
-	public class YieldInstruction { }
-	public sealed class Coroutine : YieldInstruction { internal IEnumerator routine; internal string name; internal MonoBehaviour owner; internal bool done; }
-	public sealed class WaitForSeconds : YieldInstruction { internal float m_Seconds; public WaitForSeconds(float seconds) { m_Seconds = seconds; } }
-	public sealed class WaitForEndOfFrame : YieldInstruction { }
-	public sealed class WaitForFixedUpdate : YieldInstruction { }
-	public class AsyncOperation : YieldInstruction
+	public class AsyncOperation
 	{
 		public bool isDone { get; internal set; } = true;
 		public float progress { get; internal set; } = 1f;

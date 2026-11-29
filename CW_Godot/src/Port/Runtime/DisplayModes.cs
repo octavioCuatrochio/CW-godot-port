@@ -2,11 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
-using UnityEngine;
+using CW.Port;
+using CW.UI;
 
 namespace CW.Port
 {
-	/// Screen.resolutions: Unity lists the monitor's fullscreen modes, sorted by width (lower first). Godot cannot enumerate
+	/// CW.Port.Display.resolutions: Unity lists the monitor's fullscreen modes, sorted by width (lower first). Godot cannot enumerate
 	/// display modes, so they come from the OS like Unity's did: EnumDisplaySettings on Windows, the primary output's XRandR
 	/// modes (xrandr) on Linux/X11. Read once; anything else falls back to the current mode.
 	internal static class DisplayModes
@@ -21,7 +22,7 @@ namespace CW.Port
 				if (OperatingSystem.IsWindows()) Windows(list);
 				else if (OperatingSystem.IsLinux()) Xrandr(list);
 			}
-			catch (Exception e) { Debug.LogWarning("[screen] display modes: " + e.Message); }
+			catch (Exception e) { CW.Port.Log.Warning("[screen] display modes: " + e.Message); }
 			if (list.Count == 0) list.Add(current);
 			s_Modes = list.GroupBy(r => (r.width, r.height, r.refreshRate)).Select(g => g.First())
 				.OrderBy(r => r.width).ThenBy(r => r.height).ThenBy(r => r.refreshRate).ToArray();

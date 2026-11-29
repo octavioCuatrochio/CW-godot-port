@@ -1,3 +1,5 @@
+using CW.Port;
+using CW.UI;
 using System;
 using G = Godot;
 
@@ -6,9 +8,9 @@ namespace CW.UI
 	/// MainGUI.Button as a Godot control. The two ways the original draws it are kept:
 	///  - not hovered (or disabled): PictureSized(idle, size) + TextLabel(rect, text, size, colour, anchor) = label padding
 	///    0/0/3/3, word wrap;
-	///  - hovered: GUI.Button with skin.button = background over (pressed: selected, none if null), 9-slice border
+	///  - hovered: UiState.Button with skin.button = background over (pressed: selected, none if null), 9-slice border
 	///    6/6/6/4, padding 6/6/3/3, no wrap.
-	/// size = over's size (64x64 without one) x scale. Click = release over the button (GUI.Button); plays the click sound,
+	/// size = over's size (64x64 without one) x scale. Click = release over the button (UiState.Button); plays the click sound,
 	/// toggles Selected when a selected texture and a state are used; entering plays the hover sound.
 	public partial class UiButton : G.Control, IImguiClick
 	{
@@ -16,12 +18,12 @@ namespace CW.UI
 		public string Text = "";
 		public int TextSize = 24;
 		public string TextColor = "#ffffff";
-		public UnityEngine.TextAnchor Anchor = UnityEngine.TextAnchor.MiddleCenter;
+		public CW.UI.TextAnchor Anchor = CW.UI.TextAnchor.MiddleCenter;
 		public G.Vector2? Scale;
 		public bool Disabled;
 		/// ButtonState.Selected when the caller passes a state (null = no state)
 		public bool? Selected;
-		public UnityEngine.AudioClip HoverSound, ClickSound;
+		public CW.Port.AudioClip HoverSound, ClickSound;
 		public G.Color Tint = G.Colors.White;
 		public event Action Clicked;
 		/// false when UiDraw keeps the ButtonState (it toggles Selected itself)
@@ -70,7 +72,7 @@ namespace CW.UI
 			if (!m_Pressed) return;
 			m_Pressed = false;
 			if (!inside) return;
-			Audio.Play(UnityEngine.Vector3.zero, ClickSound ?? MainGUI.Instance.clickSoundPrefab, -1f, -1f);
+			Audio.Play(CW.Port.Vector3.zero, ClickSound ?? MainGUI.Instance.clickSoundPrefab, -1f, -1f);
 			if (AutoToggle && SelectedTex != null && Selected.HasValue) Selected = !Selected.Value;
 			m_Clicked = true;
 			Clicked?.Invoke();
@@ -83,7 +85,7 @@ namespace CW.UI
 			Size = ButtonSize;
 			bool isSelected = sel != null && Selected == true;
 			Hover = !Disabled && UiRoot.MouseIn(this);
-			if (Hover && !m_WasHover && !m_Pressed) Audio.Play(UnityEngine.Vector3.zero, HoverSound ?? MainGUI.Instance.hoverSoundPrefab, -1f, -1f);
+			if (Hover && !m_WasHover && !m_Pressed) Audio.Play(CW.Port.Vector3.zero, HoverSound ?? MainGUI.Instance.hoverSoundPrefab, -1f, -1f);
 			m_WasHover = Hover;
 			if (!Hover) m_Pressed = false;
 

@@ -1,10 +1,11 @@
 using System.Collections.Generic;
 using G = Godot;
-using UnityEngine;
+using CW.Port;
+using CW.UI;
 
 namespace CW.Port
 {
-	/// UnityEngine.Input on Godot's input system (REWRITE 3.3).
+	/// CW.Port.Input on Godot's input system (REWRITE 3.3).
 	///  - Every Unity KeyCode the game asks about becomes a Godot InputMap action (`unity_key_<KeyCode>`) holding its
 	///    key (physical keycode; right-hand Shift/Ctrl/Alt by key location) or mouse button. Held state is
 	///    `Godot.Input.IsActionPressed`; the frame edges are `IsActionJustPressed`/`IsActionJustReleased`, plus a press
@@ -45,7 +46,7 @@ namespace CW.Port
 		}
 
 		static Dictionary<KeyCode, List<G.Key>> s_Reverse;
-		/// Godot keys whose Unity KeyCode (Input.FromGodot, the event mapping) is kc
+		/// Godot keys whose Unity KeyCode (CW.Port.GameInput.FromGodot, the event mapping) is kc
 		static List<G.Key> GodotKeys(KeyCode kc)
 		{
 			if (s_Reverse == null)
@@ -53,7 +54,7 @@ namespace CW.Port
 				s_Reverse = new();
 				foreach (G.Key gk in System.Enum.GetValues(typeof(G.Key)))
 				{
-					var u = Input.FromGodot(gk);
+					var u = CW.Port.GameInput.FromGodot(gk);
 					if (u == KeyCode.None) continue;
 					if (!s_Reverse.TryGetValue(u, out var l)) s_Reverse[u] = l = new();
 					if (!l.Contains(gk)) l.Add(gk);
@@ -90,7 +91,7 @@ namespace CW.Port
 				G.InputMap.AddAction(name, 0f);
 				foreach (var btn in positive ? new[] { "positiveButton", "altPositiveButton" } : new[] { "negativeButton", "altNegativeButton" })
 				{
-					var kc = Input.KeyFromName(axis.GetValueOrDefault(btn));
+					var kc = CW.Port.GameInput.KeyFromName(axis.GetValueOrDefault(btn));
 					if (kc != KeyCode.None) foreach (var ev in Events(kc)) G.InputMap.ActionAddEvent(name, ev);
 				}
 			}

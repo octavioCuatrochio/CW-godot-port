@@ -1,10 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using UnityEngine;
+using CW.Port;
+using CW.UI;
 using GD = Godot;
 
-// NATIVE_PLAN 3.1: the game's networking on Godot ENet (replaces the UnityEngine.Network emulation + its TCP transport).
+// NATIVE_PLAN 3.1: the game's networking on Godot ENet (replaces the CW.Port.Network emulation + its TCP transport).
 // Semantics stay Unity 4 legacy networking: server-authoritative relay, RPCs by view id + method name, owner-sent state
 // at Network.sendRate, per-player scope, send/receive groups. Peers are Godot peer ids: the server is
 // MultiplayerPeer.TargetPeerServer (1, Unity's player index 0); clients get ENet's ids. 0 = unset (Unity's default
@@ -112,7 +113,7 @@ namespace CW.Net
 		{
 			CWBoot.Event("rpc " + name);   // dev switches: "@rpc <name>+<s>" triggers
 			var views = s_All.Where(v => v && v.m_ID == id).ToArray();
-			if (views.Length == 0) { Debug.LogWarning($"[net] RPC {name}: no NetworkView {id} (owner {id.Owner})"); return; }
+			if (views.Length == 0) { CW.Port.Log.Warning($"[net] RPC {name}: no NetworkView {id} (owner {id.Owner})"); return; }
 			foreach (var v in views) if (GameNet.RecvAllowedFrom(info.Sender, v.Group)) v.Deliver(name, args, info, keepPassedInfo: false);
 		}
 
@@ -144,7 +145,7 @@ namespace CW.Net
 			var m = UnityRuntime.Method(mb.GetType(), "OnSerializeNetworkView");
 			if (m == null) return;
 			try { m.Invoke(mb, new object[] { st, info }); }
-			catch (System.Reflection.TargetInvocationException ex) { Debug.LogException(ex.InnerException ?? ex); }
+			catch (System.Reflection.TargetInvocationException ex) { CW.Port.Log.Exception(ex.InnerException ?? ex); }
 		}
 		internal static void SendAllStates() { foreach (var v in s_All.ToArray()) if (v) v.SendState(); }
 
@@ -161,7 +162,7 @@ namespace CW.Net
 					bool nmi = ps[i].ParameterType == typeof(NetMessageInfo);
 					a[i] = nmi && (!keepPassedInfo || i >= args.Length) ? info : i < args.Length ? args[i] : null;
 				}
-				try { m.Invoke(mb, a); } catch (System.Reflection.TargetInvocationException ex) { Debug.LogException(ex.InnerException ?? ex); }
+				try { m.Invoke(mb, a); } catch (System.Reflection.TargetInvocationException ex) { CW.Port.Log.Exception(ex.InnerException ?? ex); }
 			}
 		}
 
@@ -177,7 +178,7 @@ namespace CW.Net
 		}
 	}
 
-	/// UnityEngine.Network on ENetMultiplayerPeer. Polled on the main thread before Update (UnityRuntime), held while
+	/// CW.Port.Network on ENetMultiplayerPeer. Polled on the main thread before Update (UnityRuntime), held while
 	/// IsMessageQueueRunning is false; states sent after LateUpdate.
 	public static class GameNet
 	{
@@ -217,8 +218,8 @@ namespace CW.Net
 		{
 			var p = new GD.ENetMultiplayerPeer();
 			var err = p.CreateServer(port, maxConnections);
-			if (err == GD.Error.Ok) { Attach(p); Debug.Log($"[net] server listening on {port}"); }
-			else Debug.LogWarning($"[net] port {port} unavailable ({err}): in-process server only");
+			if (err == GD.Error.Ok) { Attach(p); CW.Port.Log.Info($"[net] server listening on {port}"); }
+			else CW.Port.Log.Warning($"[net] port {port} unavailable ({err}): in-process server only");
 			s_Local = ServerId; s_TimeOffset = 0;
 			PeerType = NetPeerType.Server;
 			UnityRuntime.BroadcastAll("OnServerInitialized");
@@ -234,7 +235,7 @@ namespace CW.Net
 			PeerType = NetPeerType.Connecting;
 			if (err != GD.Error.Ok)
 			{
-				Debug.LogWarning($"[net] connect {ip}:{port} failed: {err}");
+				CW.Port.Log.Warning($"[net] connect {ip}:{port} failed: {err}");
 				Enqueue('f', 0, null);
 				return NetError.NoError;
 			}
@@ -455,7 +456,7 @@ namespace CW.Net
 			catch (NotSupportedException e)
 			{
 				// Unity 4 logs an unsupported RPC parameter and drops that call; the caller carries on
-				Debug.LogError($"RPC {name}: {e.Message}");
+				CW.Port.Log.Error($"RPC {name}: {e.Message}");
 				return;
 			}
 			// clients only talk to the server, which relays
@@ -514,6 +515,7 @@ namespace CW.Net
 					case double d: w.PutU8(12); w.PutDouble(d); break;
 					case long l: w.PutU8(13); w.Put64(l); break;
 					case NetMessageInfo: w.PutU8(14); break;   // filled in by the receiver
+					case int[] ints: w.PutU8(15); w.Put32(ints.Length); foreach (int x in ints) w.Put32(x); break;   // ClientNetPlayer SendAdditionalData
 					default: throw new NotSupportedException("network argument type " + a.GetType());
 				}
 			}
@@ -532,11 +534,17 @@ namespace CW.Net
 					5 => new Vector3(r.GetFloat(), r.GetFloat(), r.GetFloat()),
 					6 => new Quaternion(r.GetFloat(), r.GetFloat(), r.GetFloat(), r.GetFloat()),
 					7 => ReadViewId(r), 9 => ReadBytes(r, r.Get32()),
-					10 => r.Get16(), 11 => (char)r.GetU16(), 12 => r.GetDouble(), 13 => r.Get64(), 14 => (object)default(NetMessageInfo),
+					10 => r.Get16(), 11 => (char)r.GetU16(), 12 => r.GetDouble(), 13 => r.Get64(), 14 => (object)default(NetMessageInfo), 15 => ReadInts(r),
 					_ => throw new System.IO.IOException("bad arg type " + t),
 				};
 			}
 			return a;
+		}
+		static int[] ReadInts(GD.StreamPeerBuffer r)
+		{
+			var v = new int[r.Get32()];
+			for (int i = 0; i < v.Length; i++) v[i] = r.Get32();
+			return v;
 		}
 		static byte[] ReadBytes(GD.StreamPeerBuffer r, int n)
 		{
@@ -548,7 +556,7 @@ namespace CW.Net
 
 		// ------------------------------------------------------------------ CW_NETLOG=1 trace
 		static readonly bool s_Trace = CW.Dev.DevFlags.NetLog;
-		internal static void Trace(string msg) { if (s_Trace) Debug.Log("[net] " + msg); }
+		internal static void Trace(string msg) { if (s_Trace) CW.Port.Log.Info("[net] " + msg); }
 		static readonly Dictionary<string, int> s_StateCount = new();
 		/// the flags ClientNetPlayer.Recieve requires before it applies server state
 		static string GateFlags()

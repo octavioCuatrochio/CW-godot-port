@@ -1,3 +1,5 @@
+using CW.Port;
+using CW.UI;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -7,7 +9,7 @@ using System.Reflection;
 using System.Text.Json;
 using G = Godot;
 
-namespace UnityEngine
+namespace CW.Port
 {
 	/// Rebuilds Unity scenes/prefabs/assets from data/unity/*.json (converted from the original YAML by
 	/// _tools/unity_to_json.py). Unity semantics: objects + components are created and ALL serialized fields are
@@ -127,7 +129,7 @@ namespace UnityEngine
 			{
 				if (comp is Transform) continue;
 				try { ReadComponent(comp, data, ctx); }
-				catch (Exception ex) { Debug.LogError($"Load {ctx.file} {comp.gameObject.name}/{comp.GetType().Name}: {ex.Message}"); }
+				catch (Exception ex) { CW.Port.Log.Error($"Load {ctx.file} {comp.gameObject.name}/{comp.GetType().Name}: {ex.Message}"); }
 			}
 			if (!asPrefab)
 			{
@@ -180,7 +182,7 @@ namespace UnityEngine
 				if (ie == null) { if (data.TryGetProperty("m_TerrainData", out _)) return typeof(Terrain); return null; } // builtin 114 (terrain in 3.x)
 				var name = Str(ie.Value, "script"); var ns = Str(ie.Value, "namespace");
 				var t = UnityRuntime.ResolveType(string.IsNullOrEmpty(ns) ? name : ns + "." + name) ?? UnityRuntime.ResolveType(name);
-				if (t == null) Debug.LogWarning($"script type not found: {name}");
+				if (t == null) CW.Port.Log.Warning($"script type not found: {name}");
 				return t;
 			}
 			return s_Builtin.TryGetValue(cls, out var bt) ? bt : null;
