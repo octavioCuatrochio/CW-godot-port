@@ -1,12 +1,12 @@
 #!/bin/bash
-# Offline multiplayer test: server/ backend + a dedicated match server + one client, each its own account, all on
+# Offline multiplayer test: LegacyBackend/ backend + a dedicated match server + one client, each its own account, all on
 # loopback, under Xvfb (nothing on the desktop, nothing to the internet). Logs/screens -> $OUT.
 #   _tools/mp_test.sh [map] [outdir]     (CW_EXTRA="--cw-transport raknet": extra switches for both instances)
 MAP=${1:-bay7}; OUT=${2:-/tmp/cw_mp}; BPORT=18090; GPORT=27015
 mkdir -p "$OUT/data"; cd ~/Desktop/CW
 # a backend from an earlier run still on the port would make this one fail to bind
 for i in $(seq 30); do ss -ltn | grep -q ":$BPORT " || break; sleep 2; done
-(cd server && exec timeout 250 dotnet bin/Debug/net10.0/CWServer.dll --port $BPORT --data "$OUT/data" > "$OUT/backend.log" 2>&1) &
+(cd LegacyBackend && exec timeout 250 dotnet bin/Debug/net10.0/CWServer.dll --port $BPORT --data "$OUT/data" > "$OUT/backend.log" 2>&1) &
 BACK=$!; trap 'kill $BACK 2>/dev/null' EXIT
 until curl -s -o /dev/null http://127.0.0.1:$BPORT/; do sleep 1; done
 G=(godot-mono --display-driver x11 --rendering-driver opengl3 --resolution 1366x768 --max-fps 60 --)

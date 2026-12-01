@@ -19,7 +19,9 @@ playable in Godot and looking the same as the original.
 | Path | Contents |
 |---|---|
 | `CW_Godot/` | The Godot project: the game code, the engine side (`src/Port`), shaders, UI |
-| `server/` | Offline backend for both the original client and the port (see `server/README.md`) |
+| `LegacyBackend/` | The original game's backend, rebuilt: web API, accounts, profiles, clans, server list, CDN. Kept for compatibility with the original client and servers (see `LegacyBackend/README.md`) |
+| `MatchServer/` | The match server people play on: the game headless in dedicated mode; config, run and standalone-build scripts (see `MatchServer/README.md`) |
+| `MasterServer/` | The remaster's own backend: accounts and login, player profiles, match-server list (see `MasterServer/README.md`) |
 | `Unity/` | The original client: decompiled assemblies, extracted assets, CDN mirror (not in the repo) |
 | `_tools/` | Dev converters, run scripts and test harnesses |
 | `_reference/` | Captures of the original client, for comparison |

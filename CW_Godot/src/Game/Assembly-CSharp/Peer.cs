@@ -273,7 +273,7 @@ internal class Peer : SingletoneForm<Peer>
 		PeerType = NetPeerType.Connecting;
 		GameNet.SendRate = CVars.n_cmdrate;
 		CW.Port.Invokes.Invoke(SingletoneForm<Peer>.Instance, "OnDelayedDisconnect", 10f);
-		if (eNetwork.Connect(hostGame.Ip, hostGame.Port) == NetError.NoError)
+		if (eNetwork.Connect(hostGame.Ip, hostGame.Port, hostGame.IsLegacy) == NetError.NoError)
 		{
 			return true;
 		}
@@ -722,16 +722,19 @@ internal class Peer : SingletoneForm<Peer>
 		PingManager.Clear();
 		games.Clear();
 		HostInfo[] array = HttpMasterServer.PollHostList();
-		if (array != null && LegacyServers.ListIsLegacy && !LegacyServers.Enabled)
-		{
-			array = null;
-			HttpMasterServer.ClearHostList();
-		}
 		if (array != null)
 		{
+			// each host says which protocol it speaks (HostInfo "proto"): legacy ones only with Options > Legacy servers,
+			// new ones only with a protocol version this build speaks
 			for (int i = 0; i < array.Length; i++)
 			{
-				games.Add(array[i]);
+				HostInfo h = array[i];
+				LegacyServers.Remember(h.Ip, h.Port, h.IsLegacy);
+				if (h.IsLegacy ? !LegacyServers.Enabled : !LegacyServers.IsCompatible(h.Proto))
+				{
+					continue;
+				}
+				games.Add(h);
 			}
 			HttpMasterServer.ClearHostList();
 		}

@@ -280,7 +280,15 @@ namespace CW.Port
 		}
 		internal static bool CapsuleCast(Vector3 p1, Vector3 p2, float radius, Vector3 dir, out RaycastHit hit, float distance, int mask, bool overlapOnly = false)
 		{
-			if (!overlapOnly && CW.Port.Px.PxEngine.Active) return CW.Port.Px.PxQuery.CapsuleCast(p1, p2, radius, dir, out hit, distance, mask);   // CheckCapsule stays on Jolt
+			if (CW.Port.Px.PxEngine.Active)
+			{
+				if (overlapOnly) { hit = default; return CW.Port.Px.PxQuery.CheckCapsule(p1, p2, radius, mask); }
+				return CW.Port.Px.PxQuery.CapsuleCast(p1, p2, radius, dir, out hit, distance, mask);
+			}
+			return CapsuleCastJolt(p1, p2, radius, dir, out hit, distance, mask, overlapOnly);
+		}
+		internal static bool CapsuleCastJolt(Vector3 p1, Vector3 p2, float radius, Vector3 dir, out RaycastHit hit, float distance, int mask, bool overlapOnly = false)
+		{
 			hit = default; var space = Space; if (space == null) return false;
 			Vector3 mid = (p1 + p2) * 0.5f; float len = (p2 - p1).magnitude;
 			G.Shape3D shape = len < 1e-5f ? new G.SphereShape3D { Radius = radius } : new G.CapsuleShape3D { Radius = radius, Height = len + 2 * radius };

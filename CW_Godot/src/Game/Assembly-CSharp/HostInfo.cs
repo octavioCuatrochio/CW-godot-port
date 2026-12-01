@@ -9,6 +9,13 @@ internal class HostInfo : HostData, Convertible
 {
 	private string _name = "New Game";
 
+	/// LegacyServers.Protocol on this port's own servers, empty on the original ones (and on a port server speaking RakNet)
+	private string _proto = string.Empty;
+
+	public string Proto => _proto;
+
+	public bool IsLegacy => CW.Port.LegacyServers.IsLegacyProto(_proto);
+
 	private string _debug = string.Empty;
 
 	private float _currentTime;
@@ -334,6 +341,18 @@ internal class HostInfo : HostData, Convertible
 		JSON.ReadWrite(dict, "debug", ref _debug, isWrite);
 		JSON.ReadWrite(dict, "ip", ref ip, isWrite);
 		JSON.ReadWrite(dict, "port", ref port, isWrite);
+		if (isWrite)
+		{
+			if (!CW.Net.GameNet.Raknet)
+			{
+				string proto = CW.Port.LegacyServers.Protocol;
+				JSON.ReadWrite(dict, "proto", ref proto, isWrite: true);
+			}
+		}
+		else
+		{
+			JSON.ReadWrite(dict, "proto", ref _proto, isWrite: false);
+		}
 		if (isWrite)
 		{
 			int obj = Utility.IntPlatform();

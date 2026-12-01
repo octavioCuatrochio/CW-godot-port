@@ -117,6 +117,12 @@ internal class eNetwork : SingletoneForm<eNetwork>
 		return GameNet.Connect(Ip, port);
 	}
 
+	/// legacy: the host's own protocol (HostInfo.IsLegacy): RakNet + PhysX, or ENet + Jolt
+	public static NetError Connect(string Ip, int port, bool legacy)
+	{
+		return GameNet.Connect(Ip, port, legacy);
+	}
+
 	public static void CloseConnection(eNetworkPlayer player, string title = "", string reason = "")
 	{
 		if (Peer.PeerType != NetPeerType.Server)

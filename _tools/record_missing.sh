@@ -1,9 +1,9 @@
 #!/bin/bash
-# Record the never-recorded web API reads (server/ACTIONS.md "READ missing") from the live server with the saved login.
+# Record the never-recorded web API reads (LegacyBackend/ACTIONS.md "READ missing") from the live server with the saved login.
 # Record mode: only WebArchive.IsWrite reads leave the machine; writes (incl. GetDailyBonus) are blocked and logged.
 # Needs a valid saved session, or a fresh login: CW_LOGIN_PASS=<password> (env only; never written to disk)
 # Needs a valid saved session (PlayerPrefs "Password" = last init's sessionHash; it rotates every login and expires).
-#   _tools/record_missing.sh > record.log 2>&1 ; then: python3 -I server/tools/inventory.py
+#   _tools/record_missing.sh > record.log 2>&1 ; then: python3 -I LegacyBackend/tools/inventory.py
 cd ~/Desktop/CW/CW_Godot
 cp data/server/archive.jsonl "data/server/archive.jsonl.bak"
 U=(

@@ -653,7 +653,7 @@ internal class SearchGamesGUI : Form, CW.UI.INativeDraw
 		{
 			ui.DrawTexture(new Rect(icolHC.xMin, num + (FillDensity - gui.server_window[5].height) / 2, gui.server_window[5].width, gui.server_window[5].height), gui.server_window[5]);
 		}
-		ui.Label(new Rect(icolServerName.x, (!info.Friends) ? num : (num - 7), icolServerName.width, FillDensity), info.Name, gameServerNameStyle);
+		ui.Label(new Rect(icolServerName.x, (!info.Friends) ? num : (num - 7), icolServerName.width, FillDensity), info.IsLegacy ? ("[Legacy] " + info.Name) : info.Name, gameServerNameStyle);
 		if (info.Friends)
 		{
 			string text = info.FriendNick;

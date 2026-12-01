@@ -264,10 +264,13 @@ namespace CW.Net
 		}
 
 		/// asynchronous like Unity: NoError now, then OnConnectedToServer or OnFailedToConnect
-		public static NetError Connect(string ip, int port)
+		/// legacy: what the host announced (HostInfo "proto" absent = original protocol). A join by address alone uses the last
+		/// host list's entry for it, else --cw-transport raknet / Options > Legacy servers for a host not on this machine.
+		public static NetError Connect(string ip, int port, bool? legacy = null)
 		{
 			if (PeerType != NetPeerType.Disconnected) return NetError.AlreadyConnectedToAnotherServer;
-			Raknet = RaknetSwitch || (LegacyServers.Enabled && !IsLoopback(ip));   // legacy servers are never on this machine
+			Raknet = legacy ?? LegacyServers.KnownLegacy(ip, port) ?? (RaknetSwitch || (LegacyServers.Enabled && !IsLoopback(ip)));
+			CW.Port.Log.Info($"[net] connect {ip}:{port}: {(Raknet ? "legacy (RakNet + PhysX)" : "new (ENet + Jolt)")}{(legacy.HasValue ? " as listed" : "")}");
 			if (Raknet) return RakConnect(ip, port);
 			var p = new GD.ENetMultiplayerPeer();
 			var err = p.CreateClient(ip, port);

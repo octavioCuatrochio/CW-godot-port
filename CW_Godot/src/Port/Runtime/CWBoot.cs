@@ -128,6 +128,12 @@ namespace CW
 				var pg = CW.Port.Object.FindObjectOfType<PopupGUI>();
 				if (pg != null) { Main.PassHashed = false; s_PassField.SetValue(pg, s_LoginPass); s_UseHashed.SetValue(pg, false); }
 			}
+			// dedicated (MatchServer/): nobody clicks Sign In, so send the login popup's own login as soon as it can be sent
+			// (SendStandaloneLogin returns false until then, and again during its 2 s retry cooldown after a failure)
+			// (after the game's "Login" step plus the same 1.5 s the test scripts waited before clicking: Main has built Login)
+			if (s_Dedicated && !Main.StandaloneLogined && ConsoleSeen.TryGetValue("Login", out float loginAt) && CW.Port.GameTime.realtimeSinceStartup - loginAt > 1.5f
+				&& CW.Port.Object.FindObjectOfType<PopupGUI>() is { } dpg && dpg.SendStandaloneLogin())
+				G.GD.Print($"[cw] dedicated: login sent as {Main.StandaloneMail}");
 			// set after the login (Main.Init must still build the GUI for the login popup) and before Login.OnInitUserSuccess,
 			// which then runs LoadProfile.ServerInit instead of the player's menu
 			if (s_Dedicated && !s_DedicatedSet && ConsoleSeen.ContainsKey("Login Finished") && CW.Port.Object.FindObjectOfType<Peer>() != null) { Peer.Dedicated = true; s_DedicatedSet = true; G.GD.Print("[cw] dedicated server mode"); }

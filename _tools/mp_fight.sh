@@ -1,11 +1,11 @@
 #!/bin/bash
-# Two-player fight test: server/ backend + dedicated Deathmatch server (match ends at --cw-match-points kills) + two
+# Two-player fight test: LegacyBackend/ backend + dedicated Deathmatch server (match ends at --cw-match-points kills) + two
 # clients (alice aims at and shoots bob via --cw-aimfire). Nothing rendered (software GL is too slow), all loopback/Xvfb.
 #   _tools/mp_fight.sh [map] [outdir]      -> $OUT/{backend,ded,alice,bob}.log, data/profiles/<uid>.json
 MAP=${1:-bay7}; OUT=${2:-/tmp/cw_fight}; BPORT=18090; GPORT=27015
 mkdir -p "$OUT/data"; cd ~/Desktop/CW
 for i in $(seq 30); do ss -ltn | grep -q ":$BPORT \|:$GPORT " || break; sleep 2; done
-(cd server && exec timeout 220 dotnet bin/Debug/net10.0/CWServer.dll --port $BPORT --data "$OUT/data" > "$OUT/backend.log" 2>&1) &
+(cd LegacyBackend && exec timeout 220 dotnet bin/Debug/net10.0/CWServer.dll --port $BPORT --data "$OUT/data" > "$OUT/backend.log" 2>&1) &
 BACK=$!; trap 'kill $BACK $DED 2>/dev/null' EXIT
 until curl -s -o /dev/null http://127.0.0.1:$BPORT/; do sleep 1; done
 G=(godot-mono --display-driver x11 --rendering-driver opengl3 --resolution 1366x768 --max-fps 60 --)
