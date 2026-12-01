@@ -12,6 +12,7 @@ namespace CW.Dev
 	/// where CWBoot's driver ran them, in the same order (TickA, game console mirror, TickB, game login/dedicated, TickC).
 	public partial class DevHarness : G.Node
 	{
+		public override void _Notification(int what) { }   // perf: see BehaviourNode._Notification
 		/// Peer.ServerGame, or null before the Peer singleton exists (Peer.ServerGame dereferences it)
 		/// (reads the protected singleton field: the Instance getter logs "Peer instance not found." on every miss)
 		static readonly System.Reflection.FieldInfo s_PeerField = typeof(SingletoneForm<Peer>).GetField("instance", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
@@ -20,7 +21,7 @@ namespace CW.Dev
 
 		internal static DevHarness Instance;
 		/// the switches that are run modes of the game itself, not test tooling (handled by CWBoot)
-		static readonly string[] s_GameSwitches = { "--cw-debug", "--cw-scene", "--cw-dedicated", "--cw-game-args", "--cw-net" };
+		static readonly string[] s_GameSwitches = { "--cw-debug", "--cw-scene", "--cw-dedicated", "--cw-game-args", "--cw-net", "--cw-transport", "--cw-physics" };
 		internal static bool Wanted(string[] args) => args.Any(a => a.StartsWith("--cw-") && !s_GameSwitches.Contains(a)) || DevFlags.NetLog;
 		/// switches read before the first level loads
 		internal void ParseEarly(string[] args)
@@ -61,6 +62,7 @@ namespace CW.Dev
 				if (p.Length != 2 || Trigger.Parse(p[0]) is not { } t) { if (args[k] == "--cw-host") s_HostMap = a1; continue; }
 				if (args[k] == "--cw-host") { s_HostAt = t; s_HostMap = p[1]; }
 				else if (args[k] == "--cw-shot") s_Shots.Add((t, p[1]));
+				else if (args[k] == "--cw-ray") s_Rays.Add((t, p[1]));
 				else if (args[k] == "--cw-key") s_Keys.Add((t, p[1]));
 				else if (args[k] == "--cw-chat") s_Chat.Add((t, p[1]));   // --cw-chat <when>:<text>: a gameflow chat message (EventFactory "ChatMessage")
 				else if (args[k] == "--cw-event") s_Events.Add((t, p[1]));
@@ -148,6 +150,7 @@ namespace CW.Dev
 		/// --cw-http <when>:<relative url>: sends the game's own HtmlLayer.Request (same signing, same WebArchive gate:
 		/// in record mode writes are still blocked). {userID} / {socialID} are replaced with Main.UserInfo's values.
 		static readonly System.Collections.Generic.List<(Trigger t, string url)> s_Http = new();
+		static readonly System.Collections.Generic.List<(Trigger t, string xyz)> s_Rays = new();
 		static readonly System.Collections.Generic.List<(Trigger t, float sec)> s_RHold = new();
 		static readonly System.Collections.Generic.List<(Trigger t, string prefix)> s_ShadowDump = new();
 		static float s_RReleaseAt = -1f;
@@ -193,7 +196,71 @@ namespace CW.Dev
 			foreach (var rr in CW.Port.Object.FindObjectsOfType<CW.Port.Renderer>()) { string pp = ""; for (var t = rr.transform; t != null; t = t.parent) pp = t.name + (pp == "" ? "" : "/" + pp); if (!pp.Contains("client_weapon") && !pp.Contains("weapon_wv") && !pp.Contains("WeaponView") && !pp.Contains("pm_")) continue; G.GD.Print($"[cw-dump] wpn {pp} en={rr.enabled} act={rr.gameObject.activeInHierarchy} vis={(rr.m_Godot as G.Node3D)?.IsVisibleInTree()} layer={rr.gameObject.layer} mats={string.Join(",", rr.m_Materials.Select(m => m?.name + "/" + m?.shader?.m_Name))}"); }
 			foreach (var l in CW.Port.Object.FindObjectsOfType<CW.Port.Light>()) G.GD.Print($"[cw-dump] light {l.gameObject.name} enabled={l.isActiveAndEnabled} type={l.type} pos={l.transform.position} fwd={l.transform.forward} col={l.color} int={l.intensity} range={l.range} mask={l.cullingMask:X}");
 			foreach (var c in CW.Port.Object.FindObjectsOfType<CW.Port.Camera>())
-				G.GD.Print($"[cw-dump] camera {c.gameObject.name} active={c.gameObject.activeInHierarchy} enabled={c.enabled} depth={c.depth} clear={c.clearFlags} mask={c.cullingMask:X} pos={c.transform.position} euler={c.transform.eulerAngles} rt={(c.targetTexture != null)}");
+				G.GD.Print($"[cw-dump] camera {c.gameObject.name} active={c.gameObject.activeInHierarchy} enabled={c.enabled} depth={c.depth} clear={c.clearFlags} mask={c.cullingMask:X} pos={c.transform.position} euler={c.transform.eulerAngles} rt={(c.targetTexture != null)} godotMask=0x{(c.m_Godot != null && G.GodotObject.IsInstanceValid(c.m_Godot) ? c.m_Godot.CullMask : 0):X}");
+			foreach (var smr in CW.Port.Object.FindObjectsOfType<CW.Port.SkinnedMeshRenderer>())
+			{
+				if (smr.m_Godot is not G.MeshInstance3D smi || !G.GodotObject.IsInstanceValid(smi)) { G.GD.Print($"[cw-dump] skinned {smr.transform.root.name}/../{smr.gameObject.name}: no instance"); continue; }
+				var sk = smi.GetParent() as G.Skeleton3D; var b0 = smr.bones.FirstOrDefault(b => b != null);
+				G.GD.Print($"[cw-dump] skinned {smr.transform.root.name}/../{smr.gameObject.name} vis={smi.IsVisibleInTree()} layer={smr.gameObject.layer} layers=0x{smi.Layers:X} mats={string.Join(",", smr.m_Materials.Select(m => m?.name + "/" + m?.shader?.m_Name))} surf={smi.Mesh?.GetSurfaceCount()} fmt={(smi.Mesh is G.ArrayMesh fam && fam.GetSurfaceCount() > 0 ? ((fam.SurfaceGetFormat(0) & G.Mesh.ArrayFormat.FormatBones) != 0 ? "bones" : "NO-bones") + "/" + ((fam.SurfaceGetFormat(0) & G.Mesh.ArrayFormat.FormatWeights) != 0 ? "weights" : "NO-weights") + "/aabb=" + fam.GetAabb() : "-")} skin={smi.Skin?.GetBindCount()} skelPath={smi.Skeleton} over={string.Join(",", Enumerable.Range(0, smi.Mesh?.GetSurfaceCount() ?? 0).Select(i => smi.GetSurfaceOverrideMaterial(i)?.GetType().Name ?? "null"))} skel={sk?.GetParent()?.Name}/{sk?.Name} skelPos={sk?.GlobalPosition} bone0={b0?.name} bone0Node={b0?.GodotPosition} bone0Skel={(sk != null && b0 != null && b0.m_Bone >= 0 && b0.m_Skeleton == sk ? (sk.GlobalTransform * sk.GetBoneGlobalPose(b0.m_Bone)).Origin.ToString() : "-")}");
+			}
+			{
+				// every skinned renderer: has an instance with a skeleton path; every bound bone's skeleton pose == its Transform's world pose
+				int n = 0, noInst = 0, noPath = 0, bonesChecked = 0; float worst = 0f; string worstName = "-";
+				foreach (var smr in CW.Port.Object.FindObjectsOfType<CW.Port.SkinnedMeshRenderer>())
+				{
+					n++;
+					if (smr.m_Godot is not G.MeshInstance3D smi || !G.GodotObject.IsInstanceValid(smi)) { noInst++; G.GD.Print($"[cw-skincheck] no instance: {smr.transform.root.name}/../{smr.gameObject.name}"); continue; }
+					if (smi.Skeleton.IsEmpty || smi.GetNodeOrNull<G.Skeleton3D>(smi.Skeleton) is not G.Skeleton3D sk) { noPath++; G.GD.Print($"[cw-skincheck] no skeleton: {smr.transform.root.name}/../{smr.gameObject.name}"); continue; }
+					foreach (var b in smr.bones)
+					{
+						if (b == null || b.m_Skeleton != sk || b.m_Bone < 0) continue;
+						bonesChecked++;
+						float dd = (sk.GlobalTransform * sk.GetBoneGlobalPose(b.m_Bone)).Origin.DistanceTo(b.GodotPosition);
+						if (dd > worst) { worst = dd; worstName = smr.gameObject.name + ":" + b.name; }
+					}
+				}
+				G.GD.Print($"[cw-skincheck] skinned {n}, no instance {noInst}, no skeleton {noPath}, bones checked {bonesChecked}, max bone offset {worst:F5} m ({worstName})");
+			}
+			{
+				// reflections: every material of a live renderer whose shader takes a cubemap (_Cube) -> is a Godot cube bound
+				int mats = 0, bound = 0; var missing = new System.Collections.Generic.SortedDictionary<string, int>();
+				var seen = new System.Collections.Generic.HashSet<CW.Port.Material>();
+				foreach (var rr in CW.Port.Object.FindObjectsOfType<CW.Port.Renderer>())
+					foreach (var mm in rr.m_Materials)
+					{
+						if (mm == null || !mm.m_Props.ContainsKey("_Cube") || !seen.Add(mm)) continue;
+						mats++;
+						if (mm.m_Props["_Cube"] is CW.Port.Cubemap cm && cm.m_GodotCube != null) bound++;
+						else { string k = mm.name + " (" + (mm.m_Props["_Cube"] is CW.Port.Texture tx ? tx.name + ":" + tx.GetType().Name : "none") + ")"; missing.TryGetValue(k, out int c); missing[k] = c + 1; }
+					}
+				G.GD.Print($"[cw-refl] materials with _Cube {mats}, cubemap bound {bound}, missing {mats - bound}");
+				foreach (var (k, c) in missing) G.GD.Print($"[cw-refl]   missing: {k} x{c}");
+			}
+			foreach (var an in CW.Port.Object.FindObjectsOfType<CW.Port.Animation>())
+			{
+				if (!an.gameObject.activeInHierarchy) continue;
+				string ap = ""; for (var t = an.transform; t != null; t = t.parent) ap = t.name + (ap == "" ? "" : "/" + ap);
+				var playing = an.m_States.Where(s => s.m_Enabled && s.m_Weight > 0f).Select(s => $"{s.m_Name}@{s.m_Time:F2}/{s.m_Clip?.length:F2}w{s.m_Weight:F2}");
+				G.GD.Print($"[cw-anim] {ap} clips={an.m_States.Count} playing=[{string.Join(",", playing)}]");
+			}
+			// CW_PICK=x,y[;x,y]: every visible renderer whose world AABB the main camera's ray through that pixel crosses
+			if (CW.Dev.DevFlags.Pick is { Length: > 0 } pick && CW.Port.CameraBridge.MainCamera is { } pc && G.GodotObject.IsInstanceValid(pc))
+				foreach (var xy in pick.Split(';'))
+				{
+					var p = xy.Split(','); if (p.Length != 2 || !float.TryParse(p[0], out float px) || !float.TryParse(p[1], out float py)) continue;
+					var o = pc.ProjectRayOrigin(new G.Vector2(px, py)); var dir = pc.ProjectRayNormal(new G.Vector2(px, py));
+					var hits = new System.Collections.Generic.List<(float d, string s)>();
+					foreach (var rr in CW.Port.Object.FindObjectsOfType<CW.Port.Renderer>())
+					{
+						if (rr.m_Godot is not G.GeometryInstance3D gi || !G.GodotObject.IsInstanceValid(gi) || !gi.IsVisibleInTree()) continue;
+						var box = gi.GlobalTransform * gi.GetAabb();
+						if (!box.IntersectsSegment(o, o + dir * 5000f)) continue;
+						string path = ""; for (var t = rr.transform; t != null; t = t.parent) path = t.name + (path == "" ? "" : "/" + path);
+						hits.Add((o.DistanceTo(box.GetCenter()),$"{path} [{rr.GetType().Name}] layer={rr.gameObject.layer} vl=0x{gi.Layers:X} size={box.Size} mats={string.Join(",", rr.m_Materials.Select(m => m?.name + "/" + m?.shader?.m_Name))}"));
+					}
+					G.GD.Print($"[cw-pick] ({px},{py}) cam={pc.GlobalPosition} dir={dir} far={pc.Far}: {hits.Count} renderers");
+					foreach (var (d, s) in hits.OrderBy(h => h.d)) G.GD.Print($"[cw-pick]   {d,8:F1} {s}");
+				}
 			try
 			{
 				var lp = ClientGameOrNull?.LocalPlayer; var w = lp?.Ammo?.CurrentWeapon;
@@ -264,7 +331,7 @@ namespace CW.Dev
 					foreach (var (d, pth) in near.OrderBy(x => x.d).Take(8))
 					{
 						var mi = GetNode<G.MeshInstance3D>(pth);
-						string mats = string.Join(",", Enumerable.Range(0, mi.GetSurfaceOverrideMaterialCount()).Select(i => mi.GetActiveMaterial(i) is G.ShaderMaterial sm2 ? System.IO.Path.GetFileNameWithoutExtension(sm2.Shader?.ResourcePath) + "/lm=" + sm2.GetShaderParameter("use_lightmap") + "/tex=" + ((sm2.GetShaderParameter("main_tex").AsGodotObject() as G.Texture2D)?.ResourcePath ?? "?") : mi.GetActiveMaterial(i)?.GetType().Name));
+						string mats = string.Join(",", Enumerable.Range(0, mi.GetSurfaceOverrideMaterialCount()).Select(i => mi.GetActiveMaterial(i) is G.ShaderMaterial sm2 ? System.IO.Path.GetFileNameWithoutExtension(sm2.Shader?.ResourcePath) + "/lm=" + sm2.GetShaderParameter(SN.Of("use_lightmap")) + "/tex=" + ((sm2.GetShaderParameter(SN.Of("main_tex")).AsGodotObject() as G.Texture2D)?.ResourcePath ?? "?") : mi.GetActiveMaterial(i)?.GetType().Name));
 						G.GD.Print($"[cw-dump] near camera {d:F2} m: {pth.Substring(Math.Max(0, pth.Length - 70))} [{mats}]");
 					}
 					var alphaList = new System.Collections.Generic.List<string>();
@@ -273,7 +340,7 @@ namespace CW.Dev
 						if (n is G.MeshInstance3D mi2 && mi2.IsVisibleInTree() && mi2.Mesh != null)
 							for (int i = 0; i < mi2.GetSurfaceOverrideMaterialCount(); i++)
 								if (mi2.GetActiveMaterial(i) is G.ShaderMaterial a2 && a2.Shader?.ResourcePath?.Contains("alpha") == true)
-								{ var bb = mi2.GlobalTransform * mi2.GetAabb(); alphaList.Add($"{mi2.GetPath().ToString().Split('/').Last()} size={bb.Size} col={a2.GetShaderParameter("color")} tex={(a2.GetShaderParameter("main_tex").AsGodotObject() as G.Texture2D)?.ResourcePath}"); }
+								{ var bb = mi2.GlobalTransform * mi2.GetAabb(); alphaList.Add($"{mi2.GetPath().ToString().Split('/').Last()} size={bb.Size} col={a2.GetShaderParameter(SN.Of("color"))} tex={(a2.GetShaderParameter(SN.Of("main_tex")).AsGodotObject() as G.Texture2D)?.ResourcePath}"); }
 						foreach (var ch in n.GetChildren()) A(ch);
 					}
 					A(GetTree().Root);
@@ -284,7 +351,7 @@ namespace CW.Dev
 						{
 							if (mr.m_Godot is not G.MeshInstance3D gmi || !gmi.IsVisibleInTree()) continue;
 							var m0 = gmi.GetSurfaceOverrideMaterialCount() > 0 ? gmi.GetActiveMaterial(0) : null;
-							string k = $"lmIdx={(mr.lightmapIndex is >= 0 and < 254 ? "in" : mr.lightmapIndex.ToString())} lmCount={CW.Port.SceneVisuals.Lightmaps.Count} mat={(m0 is G.ShaderMaterial q ? System.IO.Path.GetFileNameWithoutExtension(q.Shader.ResourcePath) + ":lm=" + q.GetShaderParameter("use_lightmap") : m0?.GetType().Name ?? "none")}";
+							string k = $"lmIdx={(mr.lightmapIndex is >= 0 and < 254 ? "in" : mr.lightmapIndex.ToString())} lmCount={CW.Port.SceneVisuals.Lightmaps.Count} mat={(m0 is G.ShaderMaterial q ? System.IO.Path.GetFileNameWithoutExtension(q.Shader.ResourcePath) + ":lm=" + q.GetShaderParameter(SN.Of("use_lightmap")) : m0?.GetType().Name ?? "none")}";
 							hist[k] = (hist.TryGetValue(k, out var hv) ? hv : 0) + 1;
 							if (m0 is G.ShaderMaterial q2 && q2.Shader?.ResourcePath?.Contains("/gen/") != true && hist[k] <= 3) G.GD.Print($"[cw-dump] legacy {mr.gameObject.name} {string.Join(",", mr.m_Materials.Select(x => x?.name + "/" + x?.shader?.m_Name))}");
 							if (m0 is G.StandardMaterial3D && hist[k] <= 6) { string pp = ""; for (var t = mr.transform; t != null; t = t.parent) pp = t.name + (pp == "" ? "" : "/" + pp); G.GD.Print($"[cw-dump] stdmat {pp} mats={mr.m_Materials.Length}:{string.Join(",", mr.m_Materials.Select(x => x == null ? "null" : x.name + "/" + x.shader?.m_Name))} lmIdx={mr.lightmapIndex}"); }
@@ -319,8 +386,8 @@ namespace CW.Dev
 						var m = mi.GetSurfaceOverrideMaterial(si);
 						if (m is G.ShaderMaterial sm)
 						{
-							lm++; if (sm.GetShaderParameter("main_tex").VariantType == G.Variant.Type.Nil) lmNoTex++;
-							if (sm.GetShaderParameter("lightmap").VariantType == G.Variant.Type.Nil) lmNoLm++;
+							lm++; if (sm.GetShaderParameter(SN.Of("main_tex")).VariantType == G.Variant.Type.Nil) lmNoTex++;
+							if (sm.GetShaderParameter(SN.Of("lightmap")).VariantType == G.Variant.Type.Nil) lmNoLm++;
 							if (mi.Mesh is G.ArrayMesh am2 && (am2.SurfaceGetFormat(si) & G.Mesh.ArrayFormat.FormatTexUV2) == 0) noUv2++;
 						}
 						else if (m is G.StandardMaterial3D st) { std++; if (st.AlbedoTexture == null) stdNoTex++; }
@@ -367,7 +434,7 @@ namespace CW.Dev
 			{
 				var acl = r.transform.parent?.GetComponent<AutoCustomLod>();
 				string pathx = ""; for (var t = r.transform; t != null; t = t.parent) pathx = t.name + (pathx == "" ? "" : "/" + pathx);
-				G.GD.Print($"[cw-dump] VISIBLE skinned {pathx} unityEnabled={r.enabled} acl={(acl == null ? "none" : "locked=" + acl.locked)} ent={(r.transform.root.GetComponentInChildren<EntityNetPlayer>()?.playerInfo.Nick ?? "-")} mats=[{string.Join(",", r.sharedMaterials.Select(m => m == null ? "null" : $"{m.name}/{m.shader?.name}/fk={(m.m_Props.TryGetValue("_IsFakePlayer", out var fv) ? fv + ":" + fv?.GetType().Name : "none")}"))}] godotMat=[{string.Join(",", Enumerable.Range(0, ((G.MeshInstance3D)r.m_Godot).GetSurfaceOverrideMaterialCount()).Select(i => ((G.MeshInstance3D)r.m_Godot).GetActiveMaterial(i) is G.ShaderMaterial sm ? sm.Shader?.ResourcePath + ":clip=" + sm.GetShaderParameter("fake_player_clip") : ((G.MeshInstance3D)r.m_Godot).GetActiveMaterial(i)?.GetType().Name))}]");
+				G.GD.Print($"[cw-dump] VISIBLE skinned {pathx} unityEnabled={r.enabled} acl={(acl == null ? "none" : "locked=" + acl.locked)} ent={(r.transform.root.GetComponentInChildren<EntityNetPlayer>()?.playerInfo.Nick ?? "-")} mats=[{string.Join(",", r.sharedMaterials.Select(m => m == null ? "null" : $"{m.name}/{m.shader?.name}/fk={(m.m_Props.TryGetValue("_IsFakePlayer", out var fv) ? fv + ":" + fv?.GetType().Name : "none")}"))}] godotMat=[{string.Join(",", Enumerable.Range(0, ((G.MeshInstance3D)r.m_Godot).GetSurfaceOverrideMaterialCount()).Select(i => ((G.MeshInstance3D)r.m_Godot).GetActiveMaterial(i) is G.ShaderMaterial sm ? sm.Shader?.ResourcePath + ":clip=" + sm.GetShaderParameter(SN.Of("fake_player_clip")) : ((G.MeshInstance3D)r.m_Godot).GetActiveMaterial(i)?.GetType().Name))}]");
 			}
 			foreach (var r in CW.Port.Object.FindObjectsOfType<CW.Port.SkinnedMeshRenderer>().Where(r => r.gameObject.activeInHierarchy).Take(0))
 			{
@@ -620,6 +687,14 @@ namespace CW.Dev
 						(e, u) => G.GD.Print($"[cw-http] FAIL {url}: {e?.Message}"), string.Empty, string.Empty);
 				}
 			foreach (var (t, pre) in s_ShadowDump) if (t.Due(m_Frame)) ShadowBridge.DumpPrefix = pre;
+			foreach (var (t, xyz) in s_Rays)
+				if (t.Due(m_Frame))
+				{
+					var f = xyz.Split(',');
+					var o = new CW.Port.Vector3(float.Parse(f[0], System.Globalization.CultureInfo.InvariantCulture), float.Parse(f[1], System.Globalization.CultureInfo.InvariantCulture), float.Parse(f[2], System.Globalization.CultureInfo.InvariantCulture));
+					bool hit = CW.Port.Physics.Raycast(o, CW.Port.Vector3.down, out var rh, 400f, ~0);
+					G.GD.Print(hit ? $"[cw-ray] from {o} down: hit {(rh.collider != null ? rh.collider.gameObject.name + "/L" + rh.collider.gameObject.layer : "?")} at y={rh.point.y:F2} (dist {rh.distance:F2})" : $"[cw-ray] from {o} down: NOTHING within 400");
+				}
 			foreach (var (t, sec) in s_RHold)
 				if (t.Due(m_Frame))
 				{
@@ -685,7 +760,8 @@ namespace CW.Dev
 				{
 					G.GD.Print($"[cw-event] {name}");
 					// NewPlayerTutorial: what LoadProfile does for a level-0 profile (hint list + MainGUIShowTutor)
-					if (name == "NewPlayerTutorial") { MainGUI.Instance.tutor.InitHintList(); EventFactory.Call("MainGUIShowTutor"); }
+					if (name.StartsWith("Quality=")) { var g = Main.UserInfo.settings.graphics; g.Level = (QualityLevelUser)int.Parse(name.Substring(8)); g.OnProfileChanged(true); G.GD.Print($"[cw-quality] level {g.Level} post {g.PostEffects} shadowDist {g.ShadowDistance} qs {QualitySettings.GetQualityLevel()}"); }   // --cw-event <when>:Quality=0..6 (0 = VeryLow ... 5 = Max)
+					else if (name == "NewPlayerTutorial") { MainGUI.Instance.tutor.InitHintList(); EventFactory.Call("MainGUIShowTutor"); }
 					else EventFactory.Call(name);
 				}
 			foreach (var (t, text) in s_Chat)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes the native UI scenes CW_Godot/ui/<Form>.tscn (NATIVE_PLAN 3.7, REWRITE.md).
+"""Writes the native UI scenes CW_Godot/ui/<Form>.tscn (NATIVE_PLAN 3.7, HISTORY.md (REWRITE)).
 Art = the form's serialized fields (ui_refs.py), node rects = the numbers in the form's former OnGUI code (cited per
 form below), texture sizes = the PNGs. Nothing hand-placed.
   _tools/venv/bin/python -I _tools/ui_scenes.py [Form ...]     (default: all)

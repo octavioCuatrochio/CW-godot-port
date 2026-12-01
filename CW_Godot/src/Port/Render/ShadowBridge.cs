@@ -205,9 +205,42 @@ namespace CW.Port
 		{
 			Spots.Clear(); PointLight = null;
 			if (QualitySettings.shadows == 0) return;
-			var lights = CW.Port.RenderCache.Lights.Where(l => l.shadows != LightShadows.None && l.isActiveAndEnabled && l.intensity > 0f);
+			// perf: a light whose range sphere is outside every camera's view frustum lights no visible pixel, so its shadow map
+			// is never sampled (Unity culls such lights too); it gets no shadow slot and its map is not rendered
+			var cams = Camera.allCameras;
+			var lights = CW.Port.RenderCache.Lights.Where(l => l.shadows != LightShadows.None && l.isActiveAndEnabled && l.intensity > 0f && (l.type == LightType.Directional || InAnyView(cams, l))).ToList();   // perf: one frustum test per light (was lazily run per query)
 			foreach (var l in lights.Where(l => l.type == LightType.Spot).OrderByDescending(l => l.intensity).Take(MaxSpotShadows)) Spots.Add(l);
 			PointLight = lights.Where(l => l.type == LightType.Point).OrderByDescending(l => l.intensity).FirstOrDefault();
+		}
+		static readonly HashSet<(int, bool)> s_CullLog = new();
+		static bool InAnyView(Camera[] cams, Light l)
+		{
+			var c = l.transform.GodotPosition; float r = Mathf.Max(l.range, 0f);
+			bool vis = false;
+			foreach (var cam in cams)
+			{
+				// Unity: QualitySettings.shadowDistance cuts the shadows of every light type; a light whose range sphere lies
+				// wholly beyond it (from the camera) casts no shadow into the visible range
+				if ((c - cam.transform.GodotPosition).Length() - r > QualitySettings.shadowDistance) continue;
+				if (cam.orthographic || SphereInView(cam, c, r)) { vis = true; break; }
+			}
+			if (CW.CWBoot.DebugMode && s_CullLog.Add((l.GetInstanceID(), vis)))
+				CW.Port.Log.Info($"[shadow-cull] '{l.name}' {l.type} pos {c} range {r} visible {vis}; cams " + string.Join(", ", System.Linq.Enumerable.Select(cams, x => $"{x.name} pos {x.transform.GodotPosition} fov {x.fieldOfView} asp {x.aspect} near {x.nearClipPlane} far {x.farClipPlane} in {SphereInView(x, c, r)}")));
+			return vis;
+		}
+		/// sphere (Godot space) against the camera's perspective frustum, as CameraBridge.Pose places the Godot camera
+		static bool SphereInView(Camera cam, G.Vector3 centre, float r)
+		{
+			var t = cam.transform;
+			var v = new G.Transform3D(new G.Basis(t.GodotRotation.Normalized()) * s_FlipY, t.GodotPosition).AffineInverse() * centre;
+			float z = -v.Z;   // depth along the view direction
+			float near = Mathf.Max(cam.nearClipPlane, 0.001f), far = cam.farClipPlane;
+			if (z + r < near || z - r > far) return false;
+			float tv = Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad), th = tv * Mathf.Max(cam.aspect, 1e-4f);
+			float nh = Mathf.Sqrt(1f + th * th), nv = Mathf.Sqrt(1f + tv * tv);
+			if ((v.X - th * z) / nh > r || (-v.X - th * z) / nh > r) return false;
+			if ((v.Y - tv * z) / nv > r || (-v.Y - tv * z) / nv > r) return false;
+			return true;
 		}
 		internal static int SpotSlot(Light l) => l == null ? -1 : Spots.IndexOf(l);
 		internal static bool IsPointShadow(Light l) => l != null && l == PointLight;

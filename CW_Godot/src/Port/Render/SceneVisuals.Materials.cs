@@ -23,7 +23,7 @@ namespace CW.Port
 				if (r is SkinnedMeshRenderer)
 				{
 					gi = FindSkinnedInstance(r);
-					if (gi == null && CW.CWBoot.DebugMode) CW.Port.Log.Warning($"[SceneVisuals] skinned '{go.name}' has no Godot instance");
+					if (gi == null && CW.CWBoot.DebugMode) CW.Port.Log.Warning($"[SceneVisuals] skinned '{go.name}' (root {go.transform.root.name}) has no Godot instance; from {string.Join(" < ", new System.Diagnostics.StackTrace(1).GetFrames().Take(4).Select(f => f.GetMethod()?.DeclaringType?.Name + "." + f.GetMethod()?.Name))}");
 				}
 				else if (r is MeshRenderer && r.m_SubsetIndices.Length > 0 && StaticBatchOn(go.name) && go.GetComponent<MeshFilter>()?.sharedMesh is Mesh um
 					&& um.m_AllSubMeshes is { } cm && r.m_SubsetIndices.All(i => i >= 0 && i < cm.Count) && UnityRuntime.WorldRoot != null)
@@ -60,15 +60,16 @@ namespace CW.Port
 		{
 			// skinned instances are named after the renderer GameObject and live under the Skeleton3D of its bones
 			var smr = (SkinnedMeshRenderer)r;
+			if (BuiltSkinnedInstance(smr) is { } built) return Mark(built);   // converted scenes: BuildSkinned made it for this renderer
 			var bone = smr.bones.FirstOrDefault(b => b != null && b.m_Skeleton != null);
 			var sk = bone?.m_Skeleton;
 			if (sk == null) return null;
-			var free = sk.GetChildren().OfType<G.MeshInstance3D>().Where(m => m.GetMeta("cw_bound", false).AsBool() == false).ToList();
+			var free = sk.GetChildren().OfType<G.MeshInstance3D>().Where(m => m.GetMeta(SN.Of("cw_bound"), false).AsBool() == false).ToList();
 			var found = free.FirstOrDefault(m => m.Name == SceneBridge.SafeName(r.gameObject.name)) ?? free.FirstOrDefault(m => SameBase(m.Name, r.gameObject.name));
-			if (found == null && CW.CWBoot.DebugMode) CW.Port.Log.Warning($"[SceneVisuals] no skinned instance for '{r.gameObject.name}' under skeleton '{sk.Name}': [{string.Join(",", sk.GetChildren().Select(c => c.Name + ":" + c.GetClass() + (c.GetMeta("cw_bound", false).AsBool() ? "(bound)" : "")))}] free={free.Count} same=[{string.Join(",", free.Select(m => SameBase(m.Name, r.gameObject.name)))}]");
+			if (found == null && CW.CWBoot.DebugMode) CW.Port.Log.Warning($"[SceneVisuals] no skinned instance for '{r.gameObject.name}' under skeleton '{sk.Name}': [{string.Join(",", sk.GetChildren().Select(c => c.Name + ":" + c.GetClass() + (c.GetMeta(SN.Of("cw_bound"), false).AsBool() ? "(bound)" : "")))}] free={free.Count} same=[{string.Join(",", free.Select(m => SameBase(m.Name, r.gameObject.name)))}]");
 			return found != null ? Mark(found) : null;
 		}
-		static G.MeshInstance3D Mark(G.MeshInstance3D m) { m.SetMeta("cw_bound", true); return m; }
+		static G.MeshInstance3D Mark(G.MeshInstance3D m) { m.SetMeta(SN.Of("cw_bound"), true); return m; }
 
 		internal static void ApplyMaterials(Renderer r)
 		{
@@ -81,10 +82,10 @@ namespace CW.Port
 				if (um == null) continue;
 				bool noUv2 = mi.Mesh is G.ArrayMesh am && (am.SurfaceGetFormat(s) & G.Mesh.ArrayFormat.FormatTexUV2) == 0;
 				var gm = GodotMaterial(um, r, mi.Mesh.SurfaceGetMaterial(s), noUv2);
-				if (gm is G.ShaderMaterial sm && noUv2 && !sm.HasMeta("cw_shared"))
+				if (gm is G.ShaderMaterial sm && noUv2 && !sm.HasMeta(SN.Of("cw_shared")))
 				{
-					sm.SetShaderParameter("lightmap_from_uv1", true);
-					sm.SetShaderParameter("u_lm_from_uv1", true);   // Unity: a mesh without UV2 is lightmapped with UV1
+					sm.SetShaderParameter(SN.Of("lightmap_from_uv1"), true);
+					sm.SetShaderParameter(SN.Of("u_lm_from_uv1"), true);   // Unity: a mesh without UV2 is lightmapped with UV1
 				}
 				mi.SetSurfaceOverrideMaterial(s, gm);
 				Watch(um, r);
@@ -101,9 +102,9 @@ namespace CW.Port
 				if (r.m_Godot is not G.MeshInstance3D mi || !G.GodotObject.IsInstanceValid(mi) || mi.Mesh == null) return;
 				int idx = Array.IndexOf(r.m_Materials, um);
 				if (idx < 0) return;
-				if (mi.GetSurfaceOverrideMaterial(idx) is G.ShaderMaterial gm && gm.HasMeta("cw_gen_variant") && GeneratedShaders.Has(um.shader?.m_Name ?? ""))
+				if (mi.GetSurfaceOverrideMaterial(idx) is G.ShaderMaterial gm && gm.HasMeta(SN.Of("cw_gen_variant")) && GeneratedShaders.Has(um.shader?.m_Name ?? ""))
 				{
-					bool lm = (string)gm.GetMeta("cw_gen_variant") == "lm";
+					bool lm = (string)gm.GetMeta(SN.Of("cw_gen_variant")) == "lm";
 					GeneratedShaders.Fill(gm, um, r, lm, lm && r.lightmapIndex >= 0 && r.lightmapIndex < Lightmaps.Count ? Lightmaps[r.lightmapIndex] : null);
 				}
 				else ApplyMaterials(r);
@@ -127,19 +128,19 @@ namespace CW.Port
 			if (sh == "Particles/VertexLit Blended")
 			{
 				var pv = new G.ShaderMaterial { Shader = s_ParticleVertexLitShader };
-				pv.SetShaderParameter("main_tex", main?.GodotTexture);
-				pv.SetShaderParameter("main_tex_st", new G.Vector4(st.Item1.x, st.Item1.y, st.Item2.x, st.Item2.y));
+				pv.SetShaderParameter(SN.Of("main_tex"), main?.GodotTexture);
+				pv.SetShaderParameter(SN.Of("main_tex_st"), new G.Vector4(st.Item1.x, st.Item1.y, st.Item2.x, st.Item2.y));
 				var ec = um.m_Props.ContainsKey("_EmisColor") ? um.GetColor("_EmisColor") : new Color(0.2f, 0.2f, 0.2f, 0f);
-				pv.SetShaderParameter("emis_color", new G.Vector4(ec.r, ec.g, ec.b, ec.a));
+				pv.SetShaderParameter(SN.Of("emis_color"), new G.Vector4(ec.r, ec.g, ec.b, ec.a));
 				return pv;
 			}
 			if (sh == "Particles/Additive")
 			{
 				var pm = new G.ShaderMaterial { Shader = s_ParticleAddShader };
-				pm.SetShaderParameter("main_tex", main?.GodotTexture);
-				pm.SetShaderParameter("main_tex_st", new G.Vector4(st.Item1.x, st.Item1.y, st.Item2.x, st.Item2.y));
+				pm.SetShaderParameter(SN.Of("main_tex"), main?.GodotTexture);
+				pm.SetShaderParameter(SN.Of("main_tex_st"), new G.Vector4(st.Item1.x, st.Item1.y, st.Item2.x, st.Item2.y));
 				var tc = um.m_Props.ContainsKey("_TintColor") ? um.GetColor("_TintColor") : new Color(0.5f, 0.5f, 0.5f, 0.5f);
-				pm.SetShaderParameter("tint_color", new G.Vector4(tc.r, tc.g, tc.b, tc.a));
+				pm.SetShaderParameter(SN.Of("tint_color"), new G.Vector4(tc.r, tc.g, tc.b, tc.a));
 				return pm;
 			}
 			if (LegacyShaderKnown(sh))
@@ -148,15 +149,15 @@ namespace CW.Port
 				bool blend = sh.StartsWith("Transparent/") && !sh.Contains("Cutout");
 				var m = new G.ShaderMaterial { Shader = blend ? s_AlphaShader : s_LightmapShader };
 				if (blend && um.renderQueue > 0) m.RenderPriority = Math.Clamp((um.renderQueue - 3000) / 10, -128, 127);
-				m.SetShaderParameter("main_tex", main?.GodotTexture);
-				m.SetShaderParameter("main_tex_st", new G.Vector4(st.Item1.x, st.Item1.y, st.Item2.x, st.Item2.y));
-				m.SetShaderParameter("color", new G.Vector4(col.r, col.g, col.b, col.a));
-				m.SetShaderParameter("u_layer", r?.gameObject.layer ?? 0);
-				m.SetShaderParameter("use_lightmap", lightmapped);
+				m.SetShaderParameter(SN.Of("main_tex"), main?.GodotTexture);
+				m.SetShaderParameter(SN.Of("main_tex_st"), new G.Vector4(st.Item1.x, st.Item1.y, st.Item2.x, st.Item2.y));
+				m.SetShaderParameter(SN.Of("color"), new G.Vector4(col.r, col.g, col.b, col.a));
+				m.SetShaderParameter(SN.Of("u_layer"), r?.gameObject.layer ?? 0);
+				m.SetShaderParameter(SN.Of("use_lightmap"), lightmapped);
 				if (lightmapped)
 				{
-					m.SetShaderParameter("lightmap", Lightmaps[r.lightmapIndex].GodotTexture);
-					var lt = r.lightmapTilingOffset; m.SetShaderParameter("lightmap_st", new G.Vector4(lt.x, lt.y, lt.z, lt.w));
+					m.SetShaderParameter(SN.Of("lightmap"), Lightmaps[r.lightmapIndex].GodotTexture);
+					var lt = r.lightmapTilingOffset; m.SetShaderParameter(SN.Of("lightmap_st"), new G.Vector4(lt.x, lt.y, lt.z, lt.w));
 				}
 				bool detailed = sh.Contains("Detailed") && lightmapped;   // p0/Detailed Bumped Specular: lightmapped variant = plain
 				bool useBump = !detailed && sh.Contains("Bumped");
@@ -164,33 +165,33 @@ namespace CW.Port
 				bool fresnel = sh.StartsWith("p0/") && !detailed && (cube || sh.Contains("Bumped Specular"));
 				if (useBump && um.GetTexture("_BumpMap") is Texture bt && bt.GodotTexture != null)
 				{
-					m.SetShaderParameter("use_bump", true); m.SetShaderParameter("bump_map", bt.GodotTexture);
+					m.SetShaderParameter(SN.Of("use_bump"), true); m.SetShaderParameter(SN.Of("bump_map"), bt.GodotTexture);
 					var bst = um.m_TexST.TryGetValue("_BumpMap", out var b2) ? b2 : (Vector2.one, Vector2.zero);
-					m.SetShaderParameter("bump_st", new G.Vector4(bst.Item1.x, bst.Item1.y, bst.Item2.x, bst.Item2.y));
+					m.SetShaderParameter(SN.Of("bump_st"), new G.Vector4(bst.Item1.x, bst.Item1.y, bst.Item2.x, bst.Item2.y));
 				}
 				if (cube && um.GetTexture("_Cube") is Cubemap cm && cm.m_GodotCube != null)
 				{
-					m.SetShaderParameter("use_cube", true); m.SetShaderParameter("cube", cm.m_GodotCube);
+					m.SetShaderParameter(SN.Of("use_cube"), true); m.SetShaderParameter(SN.Of("cube"), cm.m_GodotCube);
 					var rc = um.m_Props.ContainsKey("_ReflectColor") ? um.GetColor("_ReflectColor") : new Color(1, 1, 1, 0.5f);
-					m.SetShaderParameter("reflect_color", new G.Vector4(rc.r, rc.g, rc.b, rc.a));
+					m.SetShaderParameter(SN.Of("reflect_color"), new G.Vector4(rc.r, rc.g, rc.b, rc.a));
 				}
 				if (fresnel)
 				{
-					m.SetShaderParameter("use_fresnel", true);
-					if (um.m_Props.ContainsKey("_SpecVals")) { var v = um.GetColor("_SpecVals"); m.SetShaderParameter("spec_vals", new G.Vector4(v.r, v.g, v.b, v.a)); }
-					if (um.m_Props.ContainsKey("_DefVals")) { var v = um.GetColor("_DefVals"); m.SetShaderParameter("def_vals", new G.Vector4(v.r, v.g, v.b, v.a)); }
+					m.SetShaderParameter(SN.Of("use_fresnel"), true);
+					if (um.m_Props.ContainsKey("_SpecVals")) { var v = um.GetColor("_SpecVals"); m.SetShaderParameter(SN.Of("spec_vals"), new G.Vector4(v.r, v.g, v.b, v.a)); }
+					if (um.m_Props.ContainsKey("_DefVals")) { var v = um.GetColor("_DefVals"); m.SetShaderParameter(SN.Of("def_vals"), new G.Vector4(v.r, v.g, v.b, v.a)); }
 				}
 				// specular of the LIGHTMAP_OFF (forward) programs: _SpecColor/_Shininess (+ _SpecPower on the p0 variants)
 				if (!lightmapped && sh.Contains("Specular"))
 				{
-					m.SetShaderParameter("use_specular", true);
+					m.SetShaderParameter(SN.Of("use_specular"), true);
 					var sc = um.m_Props.ContainsKey("_SpecColor") ? um.GetColor("_SpecColor") : new Color(0.5f, 0.5f, 0.5f, 1f);
-					m.SetShaderParameter("spec_color", new G.Vector4(sc.r, sc.g, sc.b, sc.a));
-					m.SetShaderParameter("shininess", um.m_Props.TryGetValue("_Shininess", out var shv) && shv is float shf ? shf : 0.078125f);
-					if (um.m_Props.TryGetValue("_SpecPower", out var spv) && spv is float spf) { m.SetShaderParameter("use_spec_power", true); m.SetShaderParameter("spec_power", spf); }
+					m.SetShaderParameter(SN.Of("spec_color"), new G.Vector4(sc.r, sc.g, sc.b, sc.a));
+					m.SetShaderParameter(SN.Of("shininess"), um.m_Props.TryGetValue("_Shininess", out var shv) && shv is float shf ? shf : 0.078125f);
+					if (um.m_Props.TryGetValue("_SpecPower", out var spv) && spv is float spf) { m.SetShaderParameter(SN.Of("use_spec_power"), true); m.SetShaderParameter(SN.Of("spec_power"), spf); }
 				}
-				if (um.m_Props.TryGetValue("_IsFakePlayer", out var fk) && fk is float fkv && fkv < 0f) m.SetShaderParameter("fake_player_clip", true);
-			if (sh.Contains("Cutout") || sh.Contains("AlphaTest")) { m.SetShaderParameter("alpha_test", true); m.SetShaderParameter("cutoff", um.m_Props.TryGetValue("_Cutoff", out var co) ? (float)co : 0.5f); }
+				if (um.m_Props.TryGetValue("_IsFakePlayer", out var fk) && fk is float fkv && fkv < 0f) m.SetShaderParameter(SN.Of("fake_player_clip"), true);
+			if (sh.Contains("Cutout") || sh.Contains("AlphaTest")) { m.SetShaderParameter(SN.Of("alpha_test"), true); m.SetShaderParameter(SN.Of("cutoff"), um.m_Props.TryGetValue("_Cutoff", out var co) ? (float)co : 0.5f); }
 				return m;
 			}
 			if (s_Unknown.Add(sh)) G.GD.Print($"[visuals] shader '{sh}' not ported: StandardMaterial3D fallback ({um.name})");

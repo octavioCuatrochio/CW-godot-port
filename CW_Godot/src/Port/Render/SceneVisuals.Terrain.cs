@@ -160,12 +160,12 @@ namespace CW.Port
 					bool lm = te.lightmapIndex >= 0 && te.lightmapIndex < 254 && te.lightmapIndex < Lightmaps.Count && Lightmaps[te.lightmapIndex] != null;
 					var gm = GeneratedShaders.Build(um, null, lm, null);
 					if (gm == null) return;
-					gm.SetShaderParameter("u_layer", te.gameObject.layer);
-					gm.SetShaderParameter("u_lm_from_uv1", true);   // terrain mesh: one UV set (Unity lightmaps terrain with it)
+					gm.SetShaderParameter(SN.Of("u_layer"), te.gameObject.layer);
+					gm.SetShaderParameter(SN.Of("u_lm_from_uv1"), true);   // terrain mesh: one UV set (Unity lightmaps terrain with it)
 					if (lm)
 					{
-						gm.SetShaderParameter("u_lightmap", Lightmaps[te.lightmapIndex].GodotTexture);
-						gm.SetShaderParameter("u_lightmap_st", new G.Vector4(1, 1, 0, 0));   // Unity 4 terrain: whole lightmap
+						gm.SetShaderParameter(SN.Of("u_lightmap"), Lightmaps[te.lightmapIndex].GodotTexture);
+						gm.SetShaderParameter(SN.Of("u_lightmap_st"), new G.Vector4(1, 1, 0, 0));   // Unity 4 terrain: whole lightmap
 					}
 					foreach (var mi in mis) { mi.MaterialOverride = gm; mi.Layers = RenderLayersBit(te.gameObject.layer) | (te.castShadows ? RenderLayers.CasterBits : 0u); }
 				}
@@ -178,15 +178,15 @@ namespace CW.Port
 				var sp = td.splatPrototypes[i];
 				if (sp.texture?.GodotTexture != null) m.SetShaderParameter("splat" + i, sp.texture.GodotTexture);
 				float tx = Math.Max(sp.tileSize.x, 1e-4f), ty = Math.Max(sp.tileSize.y, 1e-4f);
-				m.SetShaderParameter($"splat{i}_st", new G.Vector4(size.x / tx, size.z / ty, sp.tileOffset.x / tx, sp.tileOffset.y / ty));
+				m.SetShaderParameter(SN.Of($"splat{i}_st"), new G.Vector4(size.x / tx, size.z / ty, sp.tileOffset.x / tx, sp.tileOffset.y / ty));
 			}
-			if (td.m_Alphamaps.Length > 0 && td.m_Alphamaps[0]?.GodotTexture != null) m.SetShaderParameter("control_tex", td.m_Alphamaps[0].GodotTexture);
+			if (td.m_Alphamaps.Length > 0 && td.m_Alphamaps[0]?.GodotTexture != null) m.SetShaderParameter(SN.Of("control_tex"), td.m_Alphamaps[0].GodotTexture);
 			if (td.splatPrototypes.Length > 4) CW.Port.Log.Warning($"terrain {td.name}: {td.splatPrototypes.Length} splats, only the first 4 drawn");
 			void Lm()
 			{
 				bool lm = te.lightmapIndex >= 0 && te.lightmapIndex < 254 && te.lightmapIndex < Lightmaps.Count && Lightmaps[te.lightmapIndex] != null;
-				m.SetShaderParameter("use_lightmap", lm);
-				if (lm) m.SetShaderParameter("lightmap", Lightmaps[te.lightmapIndex].GodotTexture);
+				m.SetShaderParameter(SN.Of("use_lightmap"), lm);
+				if (lm) m.SetShaderParameter(SN.Of("lightmap"), Lightmaps[te.lightmapIndex].GodotTexture);
 			}
 			Lm(); te.LightmapChanged += Lm;
 			foreach (var mi in inst.FindChildren("*", "MeshInstance3D", true, false).OfType<G.MeshInstance3D>())
@@ -253,11 +253,11 @@ namespace CW.Port
 					// (attachment keyed by the bone's Godot name, which the importer may have uniquified; child names too)
 					string bn = sk.GetBoneName(b);
 					var att = sk.GetChildren().OfType<G.BoneAttachment3D>().FirstOrDefault(a => a.BoneName == bn || a.BoneName == t.gameObject.name);
-					var kids = att?.GetChildren().OfType<G.Node3D>().Where(x => !x.HasMeta("cw_bound_tree")).ToList();
+					var kids = att?.GetChildren().OfType<G.Node3D>().Where(x => !x.HasMeta(SN.Of("cw_bound_tree"))).ToList();
 					var g = kids?.FirstOrDefault(x => x.Name == SceneBridge.SafeName(c.gameObject.name)) ?? kids?.FirstOrDefault(x => SameBase(x.Name, c.gameObject.name));
 					// REWRITE 3.6d: the node goes under the bone Transform's own node (which carries the bone's local pose), so the
 					// node tree is the Unity hierarchy; the BoneAttachment3D is left empty
-					if (g != null) { g.SetMeta("cw_bound_tree", true); BindTree(c, g); g.GetParent().RemoveChild(g); t.m_Node.AddChild(g); c.SortChildNodes(); }
+					if (g != null) { g.SetMeta(SN.Of("cw_bound_tree"), true); BindTree(c, g); g.GetParent().RemoveChild(g); t.m_Node.AddChild(g); c.SortChildNodes(); }
 				}
 			}
 			return true;

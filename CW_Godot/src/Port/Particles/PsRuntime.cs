@@ -53,7 +53,7 @@ namespace CW.Port
 			if (m_Node == null || !G.GodotObject.IsInstanceValid(m_Node)) return;
 			m_Mesh.ClearSurfaces();
 			if (verts.Length == 0) { m_Node.Visible = false; return; }
-			var arr = new Godot.Collections.Array();
+			using var arr = new Godot.Collections.Array();   // perf: freed now, not by the finalizer thread
 			arr.Resize((int)G.Mesh.ArrayType.Max);
 			arr[(int)G.Mesh.ArrayType.Vertex] = verts;
 			if (norms != null) arr[(int)G.Mesh.ArrayType.Normal] = norms;

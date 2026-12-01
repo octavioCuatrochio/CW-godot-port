@@ -9,6 +9,7 @@ namespace CW.Net
 	/// before Update (held while Network.isMessageQueueRunning is false), as Unity did.
 	public partial class NetNode : GD.Node
 	{
+		public override void _Notification(int what) { }   // perf: see BehaviourNode._Notification
 		internal static NetNode I;
 		public override void _EnterTree()
 		{

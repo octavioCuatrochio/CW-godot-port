@@ -6,6 +6,9 @@
     <Nullable>disable</Nullable>
     <LangVersion>latest</LangVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- perf: the editor runs the Debug build; JIT-optimized code is the same program (semantics kept), ~2x faster frames.
+         Symbols stay (portable pdb) for exception line numbers. -->
+    <Optimize>true</Optimize>
     <!-- decompiled game code: keep warnings from drowning real errors -->
     <EnableUnsafeBinaryFormatterSerialization>true</EnableUnsafeBinaryFormatterSerialization>
     <NoWarn>$(NoWarn);SYSLIB0011;CS0108;CS0114;CS0162;CS0168;CS0169;CS0219;CS0414;CS0649;CS0618;CS0672;CS8981</NoWarn>

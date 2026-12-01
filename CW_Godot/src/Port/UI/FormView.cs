@@ -99,7 +99,7 @@ namespace CW.UI
 					}
 					if (any && s_DebugLevel == "2" + FormType)
 						foreach (var ch in GetChildren())
-							if (ch is G.Control cc) G.GD.Print($"[ui]   node {cc.GetType().Name} pos={cc.GlobalPosition} size={cc.Size} rot={cc.Rotation:F2} vis={cc.IsVisibleInTree()} mod={cc.Modulate} self={cc.SelfModulate} tex={(cc is G.TextureRect tr ? tr.Texture?.GetSize().ToString() ?? "null" : cc is G.Label lb ? "'" + lb.Text + "' " + lb.GetThemeColor("font_color") : "-")} kids={cc.GetChildCount()}");
+							if (ch is G.Control cc) G.GD.Print($"[ui]   node {cc.GetType().Name} pos={cc.GlobalPosition} size={cc.Size} rot={cc.Rotation:F2} vis={cc.IsVisibleInTree()} mod={cc.Modulate} self={cc.SelfModulate} tex={(cc is G.TextureRect tr ? tr.Texture?.GetSize().ToString() ?? "null" : cc is G.Label lb ? "'" + lb.Text + "' " + lb.GetThemeColor(SN.Of("font_color")) : "-")} kids={cc.GetChildCount()}");
 					if (any && s_DebugLevel.StartsWith("2") && s_DebugLevel.Length > 2 && s_DebugLevel[2..] == FormType && m_Dumps++ == 0) Dump(this, 0);
 				}
 				return;

@@ -1,0 +1,10 @@
+public enum CarrierState
+{
+	OVERVIEW,
+	RATING,
+	ACHIEVEMENTS,
+	CONTRACTS,
+	STATISTICS,
+	SKILLS,
+	CLANS
+}

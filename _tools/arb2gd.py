@@ -22,6 +22,21 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "CW_Godot/shaders/gen"
 
 # ------------------------------------------------------------------------------------------- shader sources by name
+
+DEFERRED_INC = '#include "res://shaders/unity_deferred_common.gdshaderinc"'
+def notan(src):
+    """perf defines before the include: CW_NO_TANGENT when the program never reads the tangent (the include then does not
+    touch TANGENT/BINORMAL, so Godot does not require mesh tangents: it warned on every draw of a tangent-less mesh, e.g.
+    particles); CW_HAS_SHADOW_SKIP for passes without a ShadowCaster."""
+    i = src.find(DEFERRED_INC)
+    if i < 0: return src
+    body = src[i + len(DEFERRED_INC):]
+    pre = ""
+    if not ("u_vtangent" in body or re.search(r"\b(TANGENT|BINORMAL)\b", body)): pre += "#define CW_NO_TANGENT\n"
+    # perf: passes without a ShadowCaster discard at the start of the fragment in the shadow-map cameras (see the include)
+    if "CW_SHADOW_SKIP" in body: pre += "#define CW_HAS_SHADOW_SKIP\n"
+    return src[:i] + pre + src[i:]
+
 def shader_asset_texts():
     """main project Shader/*.asset (class 48): the compiled ShaderLab text is the YAML string m_Script. The map-project
     .shader copies of these are AssetRipper placeholders ("DummyShaderTextExporter"), so these take priority."""
@@ -376,7 +391,7 @@ class Ctx:
         if name in ("_Object2World", "_World2Object", "U_MVP", "U_MV", "U_P"):
             return {"_Object2World": "U_O2W", "_World2Object": "U_W2O"}.get(name, name)
         engine = {"_WorldSpaceCameraPos": "U_CAMPOS", "unity_Scale": "U_SCALE", "_ProjectionParams": "cw_proj_params",
-                  "unity_SHAr": "U_SHAr", "unity_SHAg": "U_SHAg", "unity_SHAb": "U_SHAb", "unity_SHBr": "U_ZERO",
+                  "unity_Ambient": "cw_ambient", "unity_SHAr": "U_SHAr", "unity_SHAg": "U_SHAg", "unity_SHAb": "U_SHAb", "unity_SHBr": "U_ZERO",
                   "unity_SHBg": "U_ZERO", "unity_SHBb": "U_ZERO", "unity_SHC": "U_ZERO", "unity_LightmapFade": "cw_lightmap_fade",
                   "_Time": "U_TIME", "_ZBufferParams": "U_ZBUF", "unity_LightmapST": "u_lightmap_st", "_WorldSpaceLightPos0": "U_LIGHTPOS0",
                   "_LightColor0": "U_LIGHTCOL0", "unity_4LightPosX0": "U_ZERO", "unity_4LightPosY0": "U_ZERO",
@@ -1155,7 +1170,7 @@ def main():
             if ws:
                 for key, wsrc, wmeta in ws:
                     fn = f"{safe(n)}_{key}"
-                    (OUT / f"{fn}.gdshader").write_text(wsrc)
+                    (OUT / f"{fn}.gdshader").write_text(notan(wsrc))
                     index.setdefault(n, {})[key] = {**wmeta, "gdshader": f"res://shaders/gen/{fn}.gdshader"}
                     ok += 1
                 continue
@@ -1169,7 +1184,7 @@ def main():
                     print(f"FAIL {n} fwd lm={lm}: {e}"); fail += 1; continue
                 if not r: continue
                 src, meta = r; fn = f"{safe(n)}_fwd{'_lm' if lm else ''}"
-                (OUT / f"{fn}.gdshader").write_text(src)
+                (OUT / f"{fn}.gdshader").write_text(notan(src))
                 index.setdefault(n, {})["lm" if lm else "nolm"] = {**meta, "lod": lod, "gdshader": f"res://shaders/gen/{fn}.gdshader"}; ok += 1
             continue
         if '"PrePassFinal"' not in text and '"ForwardBase"' not in text and ('"LIGHTMODE"="Vertex"' in text or 'Program "' not in text.split("Fallback")[0]):
@@ -1179,7 +1194,7 @@ def main():
                 print(f"FAIL {n} (ff): {e}"); fail += 1; continue
             if r:
                 src, meta = r; fn = f"{safe(n)}_ff"
-                (OUT / f"{fn}.gdshader").write_text(src)
+                (OUT / f"{fn}.gdshader").write_text(notan(src))
                 index.setdefault(n, {})["nolm"] = {**meta, "lod": lod, "gdshader": f"res://shaders/gen/{fn}.gdshader"}; ok += 1
                 continue
             # a Vertex pass with its own programs is not fixed function: the program generators below take it
@@ -1190,9 +1205,9 @@ def main():
                 print(f"FAIL {n} (always soft): {e}"); fail += 1; r = None
             if r:
                 src, meta = r; fn = safe(n) + "_soft"
-                (OUT / f"{fn}.gdshader").write_text(src)
+                (OUT / f"{fn}.gdshader").write_text(notan(src))
                 if "next_pass_src" in meta:
-                    (OUT / f"{fn}_pass2.gdshader").write_text(meta.pop("next_pass_src")); meta["next_pass"] = f"res://shaders/gen/{fn}_pass2.gdshader"
+                    (OUT / f"{fn}_pass2.gdshader").write_text(notan(meta.pop("next_pass_src"))); meta["next_pass"] = f"res://shaders/gen/{fn}_pass2.gdshader"
                 index.setdefault(n, {})["soft"] = {**meta, "lod": lod, "gdshader": f"res://shaders/gen/{fn}.gdshader"}; ok += 1
         if '"PrePassFinal"' not in text:
             try:
@@ -1201,9 +1216,9 @@ def main():
                 print(f"FAIL {n} (always): {e}"); fail += 1; continue
             if r:
                 src, meta = r; fn = safe(n)
-                (OUT / f"{fn}.gdshader").write_text(src)
+                (OUT / f"{fn}.gdshader").write_text(notan(src))
                 if "next_pass_src" in meta:
-                    (OUT / f"{fn}_pass2.gdshader").write_text(meta.pop("next_pass_src")); meta["next_pass"] = f"res://shaders/gen/{fn}_pass2.gdshader"
+                    (OUT / f"{fn}_pass2.gdshader").write_text(notan(meta.pop("next_pass_src"))); meta["next_pass"] = f"res://shaders/gen/{fn}_pass2.gdshader"
                 index.setdefault(n, {})["nolm"] = {**meta, "lod": lod, "gdshader": f"res://shaders/gen/{fn}.gdshader"}; ok += 1
             continue
         for lm in (False, True):
@@ -1214,7 +1229,7 @@ def main():
             if not r: continue
             src, meta = r
             fn = f"{safe(n)}{'_lm' if lm else ''}"
-            (OUT / f"{fn}.gdshader").write_text(src)
+            (OUT / f"{fn}.gdshader").write_text(notan(src))
             index.setdefault(n, {})["lm" if lm else "nolm"] = {**meta, "lod": lod, "gdshader": f"res://shaders/gen/{fn}.gdshader"}
             ok += 1
     # image-effect shaders (Hidden/*, Graphics.Blit): every pass
@@ -1230,7 +1245,7 @@ def main():
         for pi, r in enumerate(passes):
             if not r: entry.append(None); continue
             src_, meta = r; fn = f"{safe(n)}_p{pi}"
-            (OUT / "blit" / f"{fn}.gdshader").write_text(src_)
+            (OUT / "blit" / f"{fn}.gdshader").write_text(notan(src_))
             entry.append({**meta, "lod": lod, "gdshader": f"res://shaders/gen/blit/{fn}.gdshader"}); ok += 1
         if any(entry): blit_index[n] = entry
     (OUT / "blit_index.json").write_text(json.dumps(blit_index, indent=1))

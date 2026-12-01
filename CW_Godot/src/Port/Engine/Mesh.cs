@@ -76,7 +76,6 @@ namespace CW.Port
 		public int vertexCount => m_Vertices.Length;
 		public int subMeshCount { get => m_SubMeshes.Count; set { while (m_SubMeshes.Count < value) m_SubMeshes.Add(Array.Empty<int>()); while (m_SubMeshes.Count > value) m_SubMeshes.RemoveAt(m_SubMeshes.Count - 1); } }
 		public int[] GetTriangles(int submesh) => (int[])m_SubMeshes[submesh].Clone();
-		public int[] GetIndices(int submesh) => GetTriangles(submesh);
 		public void SetTriangles(int[] triangles, int submesh) { subMeshCount = Math.Max(subMeshCount, submesh + 1); m_SubMeshes[submesh] = triangles ?? Array.Empty<int>(); Touch(); }
 		public Bounds bounds { get => m_Bounds; set => m_Bounds = value; }
 		public void Clear() { m_Vertices = Array.Empty<Vector3>(); m_Normals = Array.Empty<Vector3>(); m_Tangents = Array.Empty<Vector4>(); m_UV = m_UV2 = Array.Empty<Vector2>(); m_Colors = Array.Empty<Color>(); m_SubMeshes = new List<int[]> { Array.Empty<int>() }; Touch(); }
@@ -144,7 +143,7 @@ namespace CW.Port
 				if (sub.Any(i => i < 0 || i >= pv.Length)) continue;   // Unity tolerates stale indices; skip such a submesh
 				var idx = new int[sub.Length];
 				for (int i = 0; i + 2 < sub.Length; i += 3) { idx[i] = sub[i]; idx[i + 1] = sub[i + 2]; idx[i + 2] = sub[i + 1]; }
-				var arr = new Godot.Collections.Array();
+				using var arr = new Godot.Collections.Array();
 				arr.Resize((int)Godot.Mesh.ArrayType.Max);
 				arr[(int)Godot.Mesh.ArrayType.Vertex] = pv;
 				if (nv != null) arr[(int)Godot.Mesh.ArrayType.Normal] = nv;

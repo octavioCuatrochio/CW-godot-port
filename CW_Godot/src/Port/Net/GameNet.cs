@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using CW.Port;
+using CW.Net.RakNet;
 using CW.UI;
 using GD = Godot;
 
@@ -10,6 +11,7 @@ using GD = Godot;
 // at Network.sendRate, per-player scope, send/receive groups. Peers are Godot peer ids: the server is
 // MultiplayerPeer.TargetPeerServer (1, Unity's player index 0); clients get ENet's ids. 0 = unset (Unity's default
 // NetworkPlayer, which is the server), normalised to the server wherever a peer is read back.
+// --cw-transport raknet replaces ENet with the original's RakNet protocol (RakNet/UnityNet.cs).
 namespace CW.Net
 {
 	public enum NetPeerType { Disconnected = 0, Server = 1, Client = 2, Connecting = 3 }
@@ -48,30 +50,58 @@ namespace CW.Net
 		internal readonly GD.StreamPeerBuffer buf = new();
 		public bool IsWriting { get; internal set; } = true;
 		public bool IsReading => !IsWriting;
+		/// RakNet transport: values go into Unity's own BitStream layout instead of <see cref="buf"/>
+		internal readonly RakBits bits;
 		internal NetStream() { }
 		internal NetStream(byte[] data) { IsWriting = false; buf.DataArray = data; }
-		internal int Size => (int)buf.GetSize();
-		public void Serialize(ref bool v) { if (IsWriting) buf.PutU8(v ? (byte)1 : (byte)0); else v = buf.GetU8() != 0; }
-		public void Serialize(ref char v) { if (IsWriting) buf.PutU16(v); else v = (char)buf.GetU16(); }
-		public void Serialize(ref short v) { if (IsWriting) buf.Put16(v); else v = buf.Get16(); }
-		public void Serialize(ref int v) { if (IsWriting) buf.Put32(v); else v = buf.Get32(); }
-		public void Serialize(ref float v) { if (IsWriting) buf.PutFloat(v); else v = buf.GetFloat(); }
+		internal NetStream(RakBits bits, bool writing) { this.bits = bits; IsWriting = writing; }
+		internal int Size => bits != null ? bits.BitLength : (int)buf.GetSize();
+		/// Bits left to read in the current message (a message may carry a trailer the reader does not know).
+		internal int RemainingBits => bits != null ? bits.Remaining : ((int)buf.GetSize() - (int)buf.GetPosition()) * 8;
+		public void Serialize(ref bool v)
+		{
+			if (bits != null) { if (IsWriting) bits.WriteBit(v); else v = bits.ReadBit(); }
+			else if (IsWriting) buf.PutU8(v ? (byte)1 : (byte)0); else v = buf.GetU8() != 0;
+		}
+		public void Serialize(ref char v)
+		{
+			if (bits != null) { if (IsWriting) bits.WriteByte((byte)v); else v = (char)bits.ReadByte(); }   // Unity 4 sends 8 bits
+			else if (IsWriting) buf.PutU16(v); else v = (char)buf.GetU16();
+		}
+		public void Serialize(ref short v)
+		{
+			if (bits != null) { if (IsWriting) bits.WriteUInt16((ushort)v); else v = (short)bits.ReadUInt16(); }
+			else if (IsWriting) buf.Put16(v); else v = buf.Get16();
+		}
+		public void Serialize(ref int v)
+		{
+			if (bits != null) { if (IsWriting) bits.WriteInt32(v); else v = bits.ReadInt32(); }
+			else if (IsWriting) buf.Put32(v); else v = buf.Get32();
+		}
+		public void Serialize(ref float v)
+		{
+			if (bits != null) { if (IsWriting) bits.WriteSingle(v); else v = bits.ReadSingle(); }
+			else if (IsWriting) buf.PutFloat(v); else v = buf.GetFloat();
+		}
 		public void Serialize(ref float v, float maxDelta) => Serialize(ref v);
 		public void Serialize(ref Vector3 v)
 		{
-			if (IsWriting) { buf.PutFloat(v.x); buf.PutFloat(v.y); buf.PutFloat(v.z); }
-			else v = new Vector3(buf.GetFloat(), buf.GetFloat(), buf.GetFloat());
+			float x = v.x, y = v.y, z = v.z;
+			Serialize(ref x); Serialize(ref y); Serialize(ref z);
+			if (IsReading) v = new Vector3(x, y, z);
 		}
 		public void Serialize(ref Vector3 v, float maxDelta) => Serialize(ref v);
 		public void Serialize(ref Quaternion v)
 		{
-			if (IsWriting) { buf.PutFloat(v.x); buf.PutFloat(v.y); buf.PutFloat(v.z); buf.PutFloat(v.w); }
-			else v = new Quaternion(buf.GetFloat(), buf.GetFloat(), buf.GetFloat(), buf.GetFloat());
+			float x = v.x, y = v.y, z = v.z, w = v.w;
+			Serialize(ref x); Serialize(ref y); Serialize(ref z); Serialize(ref w);
+			if (IsReading) v = new Quaternion(x, y, z, w);
 		}
 		public void Serialize(ref Quaternion v, float maxDelta) => Serialize(ref v);
 		public void Serialize(ref NetViewId v)
 		{
-			if (IsWriting) GameNet.WriteViewId(buf, v); else v = GameNet.ReadViewId(buf);
+			if (bits != null) { if (IsWriting) GameNet.WriteViewId(bits, v); else v = GameNet.ReadViewId(bits); }
+			else if (IsWriting) GameNet.WriteViewId(buf, v); else v = GameNet.ReadViewId(buf);
 		}
 	}
 
@@ -118,13 +148,13 @@ namespace CW.Net
 		}
 
 		/// state from the view's owner: OnSerializeNetworkView(reading stream, info) on the observed script
-		internal static void ReceiveState(NetViewId id, byte[] data, NetMessageInfo info)
+		internal static void ReceiveState(NetViewId id, Func<NetStream> reader, NetMessageInfo info)
 		{
 			if (!s_All.Any(v => v && v.m_ID == id && !v.IsMine)) GameNet.CountState("in-noview", id);
 			foreach (var v in s_All.Where(v => v && v.m_ID == id && !v.IsMine).ToArray())
 			{
 				if (!GameNet.RecvAllowedFrom(info.Sender, v.Group) || v.Observed is not MonoBehaviour mb) continue;
-				v.Serialize(mb, new NetStream(data), info);
+				v.Serialize(mb, reader(), info);
 			}
 		}
 
@@ -136,9 +166,9 @@ namespace CW.Net
 				if (m_ID.id != 0 && IsMine) GameNet.CountState(Observed == null ? "skip-noobserved" : "skip-" + Observed.GetType().Name, m_ID);
 				return;
 			}
-			var st = new NetStream();
+			var st = GameNet.NewStateStream();
 			Serialize(mb, st, new NetMessageInfo { time = GameNet.Time, sender = GameNet.Player, view = m_ID });
-			if (st.Size > 0) GameNet.SendState(this, st.buf.DataArray);
+			if (st.Size > 0) GameNet.SendState(this, st);
 		}
 		void Serialize(MonoBehaviour mb, NetStream st, NetMessageInfo info)
 		{
@@ -180,7 +210,7 @@ namespace CW.Net
 
 	/// CW.Port.Network on ENetMultiplayerPeer. Polled on the main thread before Update (UnityRuntime), held while
 	/// IsMessageQueueRunning is false; states sent after LateUpdate.
-	public static class GameNet
+	public static partial class GameNet
 	{
 		public const int ServerId = (int)GD.MultiplayerPeer.TargetPeerServer;
 		const byte MsgWelcome = 1, MsgRpc = 2, MsgState = 3, MsgKick = 4;
@@ -202,13 +232,15 @@ namespace CW.Net
 		public static int[] Connections { get; private set; } = Array.Empty<int>();
 		static double Clock => GD.Time.GetTicksUsec() / 1e6;
 		/// clients: the server's clock (offset from the welcome)
-		public static double Time => Clock + s_TimeOffset;
+		/// (RakNet: this machine's RakNet clock in seconds, incoming timestamps are converted to it)
+		public static double Time => Raknet ? RakPeer.NowMs / 1000.0 : Clock + s_TimeOffset;
 		public static float SendRate { get; set; } = 15f;
 		public static bool IsMessageQueueRunning { get; set; } = true;
-		internal static bool Active => s_Peer != null;
+		internal static bool Active => s_Peer != null || s_Rak != null;
 		internal static int Norm(int p) => p == 0 ? ServerId : p;
 
-		public static NetViewId AllocateViewId() => new NetViewId { id = s_NextView++, owner = s_Local };
+		public static NetViewId AllocateViewId()
+			=> Raknet && PeerType != NetPeerType.Disconnected ? RakAllocateViewId() : new NetViewId { id = s_NextView++, owner = s_Local };
 		internal static NetViewId SceneViewId(int id, bool scene) => new NetViewId { id = id, owner = ServerId, scene = scene };
 
 		// ------------------------------------------------------------------ lifecycle
@@ -216,10 +248,15 @@ namespace CW.Net
 		/// bots), so a single-player match never fails on a busy port.
 		public static NetError InitializeServer(int maxConnections, int port)
 		{
-			var p = new GD.ENetMultiplayerPeer();
-			var err = p.CreateServer(port, maxConnections);
-			if (err == GD.Error.Ok) { Attach(p); CW.Port.Log.Info($"[net] server listening on {port}"); }
-			else CW.Port.Log.Warning($"[net] port {port} unavailable ({err}): in-process server only");
+			Raknet = RaknetSwitch;   // hosting stays ENet unless --cw-transport raknet (a legacy session set it for its client)
+			if (Raknet) RakListen(maxConnections, port);
+			else
+			{
+				var p = new GD.ENetMultiplayerPeer();
+				var err = p.CreateServer(port, maxConnections);
+				if (err == GD.Error.Ok) { Attach(p); CW.Port.Log.Info($"[net] server listening on {port}"); }
+				else CW.Port.Log.Warning($"[net] port {port} unavailable ({err}): in-process server only");
+			}
 			s_Local = ServerId; s_TimeOffset = 0;
 			PeerType = NetPeerType.Server;
 			UnityRuntime.BroadcastAll("OnServerInitialized");
@@ -230,6 +267,8 @@ namespace CW.Net
 		public static NetError Connect(string ip, int port)
 		{
 			if (PeerType != NetPeerType.Disconnected) return NetError.AlreadyConnectedToAnotherServer;
+			Raknet = RaknetSwitch || (LegacyServers.Enabled && !IsLoopback(ip));   // legacy servers are never on this machine
+			if (Raknet) return RakConnect(ip, port);
 			var p = new GD.ENetMultiplayerPeer();
 			var err = p.CreateClient(ip, port);
 			PeerType = NetPeerType.Connecting;
@@ -244,6 +283,7 @@ namespace CW.Net
 			Attach(p);
 			return NetError.NoError;
 		}
+		static bool IsLoopback(string ip) => ip == "127.0.0.1" || ip == "localhost" || ip == "::1";
 		/// NAT punch-through (GUID) is not available
 		public static NetError ConnectGuid(string guid) => NetError.ConnectionFailed;
 
@@ -261,6 +301,7 @@ namespace CW.Net
 			Session++;   // anything still queued or deferred for this peer is dropped
 			if (p != null && NetNode.I.Multiplayer.MultiplayerPeer == p) NetNode.I.Multiplayer.MultiplayerPeer = null;
 			p?.Close();
+			RakShutdown();
 			s_Local = ServerId; s_TimeOffset = 0;
 			s_In.Clear();
 		}
@@ -284,6 +325,7 @@ namespace CW.Net
 				Send(target, Packet(MsgKick, _ => { }), true);
 				s_Peer.DisconnectPeer(target);
 			}
+			RakClose(target, sendDisconnectionNotification);
 			var list = Connections.Where(c => c != target).ToArray();
 			if (list.Length == Connections.Length) return;
 			Connections = list;
@@ -297,6 +339,7 @@ namespace CW.Net
 		/// Network.GetAveragePing: ENet's mean round-trip time (ms)
 		public static int GetAveragePing(int peer)
 		{
+			if (Raknet) return RakAveragePing(Norm(peer));
 			var pp = RemotePeer(peer);
 			return pp == null ? 0 : (int)pp.GetStatistic(GD.ENetPacketPeer.PeerStatistic.RoundTripTime);
 		}
@@ -306,6 +349,7 @@ namespace CW.Net
 			peer = Norm(peer);
 			if (peer == Player)
 				return GD.IP.GetLocalAddresses().FirstOrDefault(a => a.Contains('.') && !a.StartsWith("127.")) ?? "127.0.0.1";
+			if (Raknet) return RakAddress(peer);
 			return RemotePeer(peer)?.GetRemoteAddress() ?? "";
 		}
 		/// only connected remote peers (ENet errors on any other id, e.g. the server asking about itself)
@@ -341,6 +385,7 @@ namespace CW.Net
 				{ s_FailQueued = true; Enqueue('f', 0, null); }
 			}
 			if (!IsMessageQueueRunning) return;
+			RakPoll();
 			int budget = 4096;
 			while (budget-- > 0 && s_In.TryDequeue(out var e))
 			{
@@ -425,7 +470,7 @@ namespace CW.Net
 						foreach (var c in Connections) if (c != sender && (v == null || v.InScope(c))) Send(c, data, reliable);
 					}
 					CountState("in", view);
-					NetView.ReceiveState(view, payload, new NetMessageInfo { sender = sender, time = time, view = view });
+					NetView.ReceiveState(view, () => new NetStream(payload), new NetMessageInfo { sender = sender, time = time, view = view });
 					break;
 				}
 			}
@@ -444,6 +489,7 @@ namespace CW.Net
 		internal static void SendRpc(int target, NetViewId view, string name, object[] args)
 		{
 			Trace($"rpc out {name} to {target} view {view.id}/{view.Owner}");
+			if (Raknet) { RakSendRpc(Norm(target), view, name, args); return; }
 			byte[] packet;
 			try
 			{
@@ -464,9 +510,11 @@ namespace CW.Net
 		}
 
 		/// owner -> others: the server sends to every client in scope, a client to the server (which forwards)
-		internal static void SendState(NetView v, byte[] payload)
+		internal static void SendState(NetView v, NetStream st)
 		{
 			CountState("out", v.ViewId);
+			if (Raknet) { RakSendState(v, st.bits); return; }
+			var payload = st.buf.DataArray;
 			bool reliable = v.StateSync != NetSync.Unreliable;
 			var packet = Packet(MsgState, w => { w.Put32(Player); WriteViewId(w, v.ViewId); w.PutDouble(Time); w.PutU8(reliable ? (byte)1 : (byte)0); w.PutData(payload); });
 			if (IsServer) { foreach (var c in Connections) if (v.InScope(c) && SendAllowedTo(c, v.Group)) Send(c, packet, reliable); }
@@ -556,7 +604,7 @@ namespace CW.Net
 
 		// ------------------------------------------------------------------ CW_NETLOG=1 trace
 		static readonly bool s_Trace = CW.Dev.DevFlags.NetLog;
-		internal static void Trace(string msg) { if (s_Trace) CW.Port.Log.Info("[net] " + msg); }
+		internal static void Trace(string msg) { if (s_Trace) CW.Port.Log.Info($"[net] {RakNet.RakPeer.NowMs % 1000000} {msg}"); }
 		static readonly Dictionary<string, int> s_StateCount = new();
 		/// the flags ClientNetPlayer.Recieve requires before it applies server state
 		static string GateFlags()

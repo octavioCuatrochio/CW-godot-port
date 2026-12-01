@@ -40,7 +40,7 @@ namespace CW.Port
 			try { call = (Action)Delegate.CreateDelegate(typeof(Action), mb, m); }
 			catch (ArgumentException) { call = () => m.Invoke(mb, null); }
 			var n = new BehaviourNode { m_Behaviour = mb, m_Call = call, m_What = what, Name = $"{what}_{mb.GetType().Name}", ProcessPriority = priority };
-			n.SetMeta("cw_host", true);
+			n.SetMeta(SN.Of("cw_host"), true);
 			(mb.m_Hosts ??= new()).Add(n);
 			parent.AddChild(n);
 		}
@@ -52,6 +52,10 @@ namespace CW.Port
 			mb.m_Hosts = null;
 		}
 
+		/// perf: Godot calls every script's _notification for every notification (twice a frame for a processing node); with
+		/// no override the call walks the whole generated method chain before missing. Empty: the engine's own handling is
+		/// separate (C++ side), so this only ends the lookup at the first check.
+		public override void _Notification(int what) { }
 		public override void _Process(double delta)
 		{
 			var mb = m_Behaviour;
@@ -66,6 +70,7 @@ namespace CW.Port
 	internal sealed partial class FramePhase : G.Node
 	{
 		internal Action Step;
+		public override void _Notification(int what) { }   // perf: see BehaviourNode._Notification
 		public override void _Process(double delta) { if (UnityRuntime.FrameRunning) Step?.Invoke(); }
 	}
 }

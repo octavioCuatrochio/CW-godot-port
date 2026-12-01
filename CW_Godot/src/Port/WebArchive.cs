@@ -54,6 +54,15 @@ namespace CW.Port
 			CW.Port.Log.Info($"[WebArchive] mode={Current} recorded={s_Entries.Count}");
 		}
 
+		/// the launcher's server choice (Port/Launcher), made before the game's first web request: Record = the official
+		/// servers (reads only, writes blocked as always), Server = the offline backend at <host:port>
+		internal static void Select(Mode mode, string serverAddress = null)
+		{
+			Current = mode;
+			if (mode == Mode.Server) s_ServerBase = "http://" + (serverAddress ?? "127.0.0.1:80").TrimEnd('/');
+			CW.Port.Log.Info($"[WebArchive] launcher selected mode={Current}" + (mode == Mode.Server ? " " + s_ServerBase : ""));
+		}
+
 		// ------------------------------------------------------------------ game socket client (Request.Send)
 		/// Called at the start of the network part of `Request.Send()`. Returns true when the request was taken over.
 		static string s_ServerBase;

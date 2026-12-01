@@ -84,32 +84,41 @@ namespace CW.Port
 			return o;
 		}
 
-		static byte[] s_Last;
+		internal static int LastCount;   // --cw-debug [cw-fps]
+		static float[] s_Last;
+		static readonly float[] s_Buf = new float[8 * MaxLights * 4];   // 8 x MaxLights RGBAF, row-major like the image
+		static void Px(int x, int y, float r, float g, float b, float a) { int o = (y * 8 + x) * 4; s_Buf[o] = r; s_Buf[o + 1] = g; s_Buf[o + 2] = b; s_Buf[o + 3] = a; }
 		internal static void Sync()
 		{
 			if (!s_Init) Init();
 			ShadowBridge.Light = ShadowBridge.PickLight();
 			ShadowBridge.UpdateSpotList();
 			var lights = CW.Port.RenderCache.Lights.Where(l => l.isActiveAndEnabled && l.intensity > 0f).Take(MaxLights).ToList();
+			// perf: the table is built in a C# buffer (was 6 native Image.SetPixel calls per light plus a GetData copy per frame);
+			// rows past the light count keep their old values, as the image did
 			for (int i = 0; i < lights.Count; i++)
 			{
 				var l = lights[i]; var t = l.transform;
 				var p = CW.Port.UnitySpace.Point(t.position); var d = CW.Port.UnitySpace.Point(t.forward.normalized);   // texture read by Unity-space shaders
 				float invR2 = 1f / Mathf.Max(l.range * l.range, 1e-6f);
-				s_Image.SetPixel(0, i, new G.Color(p.x, p.y, p.z, (float)(int)l.type));
-				s_Image.SetPixel(1, i, new G.Color(l.color.r * l.intensity, l.color.g * l.intensity, l.color.b * l.intensity, invR2));
-				s_Image.SetPixel(2, i, new G.Color(d.x, d.y, d.z, l.spotAngle));
+				Px(0, i, p.x, p.y, p.z, (float)(int)l.type);
+				Px(1, i, l.color.r * l.intensity, l.color.g * l.intensity, l.color.b * l.intensity, invR2);
+				Px(2, i, d.x, d.y, d.z, l.spotAngle);
 				var cr = l.type == LightType.Spot ? CookieSlot(l.cookie) : Vector4.zero;
-				s_Image.SetPixel(4, i, new G.Color(cr.x, cr.y, cr.z, cr.w));
-				s_Image.SetPixel(5, i, new G.Color(l.shadowBias, l.shadowStrength, l.range, 0f));
+				Px(4, i, cr.x, cr.y, cr.z, cr.w);
+				Px(5, i, l.shadowBias, l.shadowStrength, l.range, 0f);
 				int spot = ShadowBridge.SpotSlot(l);
 				float shadowSlot = spot >= 0 ? spot + 1 : ShadowBridge.IsPointShadow(l) ? 5 : 0;
-				s_Image.SetPixel(3, i, new G.Color(BitConverter.Int32BitsToSingle(l.cullingMask), l.m_Lightmapping, l == ShadowBridge.Light ? 1f : 0f, shadowSlot));
+				Px(3, i, BitConverter.Int32BitsToSingle(l.cullingMask), l.m_Lightmapping, l == ShadowBridge.Light ? 1f : 0f, shadowSlot);
 			}
 			// the light table goes to the GPU only when a row changed (REWRITE 2.4)
-			var data = s_Image.GetData();
-			if (s_Last == null || !System.MemoryExtensions.SequenceEqual<byte>(data, s_Last)) { s_Tex.Update(s_Image); s_Last = data; }
-			CW.Port.RenderCache.Global("cw_light_count", lights.Count);
+			if (s_Last == null || !System.MemoryExtensions.SequenceEqual<float>(s_Buf, s_Last))
+			{
+				s_Last = (float[])s_Buf.Clone();
+				s_Image.SetData(8, MaxLights, false, G.Image.Format.Rgbaf, System.Runtime.InteropServices.MemoryMarshal.AsBytes<float>(s_Buf).ToArray());
+				s_Tex.Update(s_Image);
+			}
+			CW.Port.RenderCache.Global("cw_light_count", lights.Count); LastCount = lights.Count;
 			// ForwardAdd pixel lights (Unity: QualitySettings.pixelLightCount per-pixel lights including the base one)
 			CW.Port.RenderCache.Global("cw_pixel_light_count", Mathf.Max(0, QualitySettings.pixelLightCount));
 		}

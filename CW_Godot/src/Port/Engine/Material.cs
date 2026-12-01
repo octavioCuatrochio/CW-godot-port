@@ -30,8 +30,6 @@ namespace CW.Port
 		public static void SetGlobalTexture(string propertyName, Texture tex) { Material.s_Globals[propertyName] = tex; GeneratedShaders.OnGlobalChanged(propertyName, tex); }
 		public static void SetGlobalVector(string propertyName, Vector4 vec) { vec = CW.Port.UnitySpace.ShaderVector(propertyName, vec); Material.s_Globals[propertyName] = vec; GeneratedShaders.OnGlobalChanged(propertyName, vec); }
 		public static void SetGlobalMatrix(string propertyName, Matrix4x4 mat) => Material.s_Globals[propertyName] = CW.Port.UnitySpace.ShaderMatrix(propertyName, mat);
-		public static int PropertyToID(string name) => name.GetHashCode();
-		public static void WarmupAllShaders() { }
 	}
 
 	/// Unity Material: named properties (as in the .mat asset) + optional Godot material it drives.
@@ -46,7 +44,7 @@ namespace CW.Port
 		internal event Action Changed;
 		Shader m_Shader;
 		public Material(Shader shader) { m_Shader = shader; }
-		public Material(Material source) { m_Shader = source.m_Shader; foreach (var kv in source.m_Props) m_Props[kv.Key] = kv.Value; foreach (var kv in source.m_TexST) m_TexST[kv.Key] = kv.Value; foreach (var k in source.m_Keywords) m_Keywords.Add(k); m_Godot = source.m_Godot?.Duplicate() as Godot.Material; name = source.name; renderQueue = source.renderQueue; m_CustomRenderQueue = source.m_CustomRenderQueue; }
+		public Material(Material source) { if (source == null) return; m_Shader = source.m_Shader; foreach (var kv in source.m_Props) m_Props[kv.Key] = kv.Value; foreach (var kv in source.m_TexST) m_TexST[kv.Key] = kv.Value; foreach (var k in source.m_Keywords) m_Keywords.Add(k); m_Godot = source.m_Godot?.Duplicate() as Godot.Material; name = source.name; renderQueue = source.renderQueue; m_CustomRenderQueue = source.m_CustomRenderQueue; }
 		/// Unity compiles ShaderLab source at run time. The game's runtime sources (SunOnGlass, Thermal, GUIMaskTex) are generated
 		/// ahead of time from their strings (_tools/runtime_shaders, arb2gd): the shader is found by the name in the source. A
 		/// literal `constantColor (r,g,b,a)` (built from game values at run time) is the generated shader's _CWConstant property.
@@ -98,7 +96,6 @@ namespace CW.Port
 		public Vector2 GetTextureOffset(string n) => m_TexST.TryGetValue(n, out var x) ? x.offset : Vector2.zero;
 		public void SetTextureScale(string n, Vector2 s) { (Vector2 scale, Vector2 offset) st = m_TexST.TryGetValue(n, out var x) ? x : (Vector2.one, Vector2.zero); m_TexST[n] = (s, st.offset); Changed?.Invoke(); }
 		public Vector2 GetTextureScale(string n) => m_TexST.TryGetValue(n, out var x) ? x.scale : Vector2.one;
-		public void CopyPropertiesFromMaterial(Material m) { foreach (var kv in m.m_Props) m_Props[kv.Key] = kv.Value; foreach (var kv in m.m_TexST) m_TexST[kv.Key] = kv.Value; Changed?.Invoke(); }
 		public string GetTag(string tag, bool searchFallbacks, string defaultValue = "") => defaultValue;
 		public void Lerp(Material start, Material end, float t) { }
 	}

@@ -26,7 +26,7 @@ namespace CW
 			AddChild(new CW.Port.FramePhase { Name = "FrameEnd", ProcessPriority = 2000, Step = AfterFrame });
 			var layer = new G.CanvasLayer { Name = "UnityGUI", Layer = 100 };
 			AddChild(layer);
-			CW.UI.UiRoot.Install(layer);   // the native UI (REWRITE.md 3.7)
+			CW.UI.UiRoot.Install(layer);   // the native UI (HISTORY.md (REWRITE) 3.7)
 			ProcessPriority = -1000;
 			UnityLoader.Init();
 			LevelLoader.Init();
@@ -36,6 +36,7 @@ namespace CW
 		}
 		public override void _Ready()
 		{
+			StartAudioRec();
 			// dev switch: --cw-scene <name> loads one converted scene directly; default = the game's own boot (splash)
 			var args = G.OS.GetCmdlineUserArgs();
 			if (G.DisplayServer.GetName() == "headless")
@@ -44,12 +45,21 @@ namespace CW
 				var wh = (ri >= 0 && ri + 1 < eargs.Length ? eargs[ri + 1] : "1366x768").Split('x');
 				CW.Port.Display.HeadlessSize = new G.Vector2I(int.Parse(wh[0]), int.Parse(wh[1]));
 			}
+			else
+			{
+				// windowed play: the window is freely resizable (the menu re-lays out from the window size every frame);
+				// below 800x600 the original fixed-size forms no longer fit
+				G.DisplayServer.WindowSetFlag(G.DisplayServer.WindowFlags.ResizeDisabled, false);
+				G.DisplayServer.WindowSetMinSize(new G.Vector2I(800, 600));
+			}
 			// game run modes: --cw-dedicated (the original's dedicated-server path) and --cw-game-args "<args>" (the game's own
 			// command-line switches); test tooling goes to the dev harness (Port/Dev), added only when a test switch is given
 			for (int k = 0; k < args.Length; k++)
 			{
 				if (args[k] == "--cw-dedicated") { s_Dedicated = true; AnyConsole = true; }
 				if (args[k] == "--cw-game-args" && k + 1 < args.Length) s_GameArgs = args[k + 1];
+				// HISTORY.md (CONVERTER): the bundle converter's test over a folder of CDN bundles, then quit
+				if (args[k] == "--cw-convert-test") { CW.Port.Bundles.ConvertTest.Run(k + 1 < args.Length ? args[k + 1] : null); GetTree().Quit(); return; }
 			}
 			if (CW.Dev.DevHarness.Wanted(args))
 			{
@@ -69,7 +79,11 @@ namespace CW
 			} // the game's own switch: log caught exceptions
 			int i = System.Array.IndexOf(args, "--cw-scene");
 			string level = i >= 0 && i + 1 < args.Length ? args[i + 1] : "splash";
-			SceneManagerShim.LoadLevel(level, false);
+			// a player's start: the launcher (file check / download, server choice, login) boots the game when they log in
+			if (CW.Port.Launcher.Wanted(args, s_Dedicated, s_LoginPass != null))
+				AddChild(new CW.Port.Launcher { Name = "Launcher", Boot = () => SceneManagerShim.LoadLevel(level, false) });
+			else
+				SceneManagerShim.LoadLevel(level, false);
 			CW.Dev.DevHarness.Instance?.Parse(args);
 		}
 		/// game console lines seen so far (text -> real time first seen): the game root mirrors the in-game console; the dev
@@ -133,15 +147,44 @@ namespace CW
 			}
 			dh?.TickC();
 		}
-		public override void _Input(G.InputEvent e) => CW.Port.GameInput.HandleGodotEvent(e);
+		public override void _Input(G.InputEvent e)
+		{
+			// the launcher sits on top of the booting game: its clicks and typing must not reach the game's GUI underneath
+			if (CW.Port.Launcher.Instance != null) return;
+			CW.Port.GameInput.HandleGodotEvent(e);
+		}
 		bool m_Focused = true;
 		public override void _Process(double delta)
 		{
 			// Application.runInBackground == false: Unity stops updating/rendering while the window is not focused
 			if (!CW.Port.App.runInBackground && !m_Focused) return;
+			if (DebugMode) FpsTick(delta);
 			CW.Port.GameInput.BeginFrame();
 			UnityRuntime.FrameRunning = true;
 			UnityRuntime.FrameBegin(delta);   // Update / Mid / LateUpdate / End follow in Godot's process order (REWRITE 3.6c)
+		}
+		// --cw-debug: frame-time summary every 5 s (perf work: "[cw-fps] n frames, avg/max ms")
+		readonly System.Collections.Generic.HashSet<G.Rid> m_Measured = new();
+		int m_FpsN; double m_FpsSum, m_FpsMax, m_FpsT; ulong m_FpsLast;
+		void FpsTick(double _)
+		{
+			ulong now = G.Time.GetTicksUsec(); double dt = m_FpsLast == 0 ? 0 : (now - m_FpsLast) / 1e6; m_FpsLast = now;   // wall clock (Godot caps delta)
+			m_FpsN++; m_FpsSum += dt; m_FpsMax = System.Math.Max(m_FpsMax, dt); m_FpsT += dt;
+			if (m_FpsT < 5.0) return;
+			G.GD.Print($"[cw-fps] {m_FpsN} frames, avg {m_FpsSum / m_FpsN * 1000:F1} ms, max {m_FpsMax * 1000:F0} ms, cpu process {G.Performance.GetMonitor(G.Performance.Monitor.TimeProcess) * 1000:F1} ms, draws {G.Performance.GetMonitor(G.Performance.Monitor.RenderTotalDrawCallsInFrame)}, objects {G.Performance.GetMonitor(G.Performance.Monitor.RenderTotalObjectsInFrame)}, prims {G.Performance.GetMonitor(G.Performance.Monitor.RenderTotalPrimitivesInFrame)}, nodes {G.Performance.GetMonitor(G.Performance.Monitor.ObjectNodeCount)}, lights {CW.Port.LightBridge.LastCount}, mats built {CW.Port.GeneratedShaders.SharedBuilt} reused {CW.Port.GeneratedShaders.SharedReused} unshared {CW.Port.GeneratedShaders.Unshared}");
+			m_FpsN = 0; m_FpsSum = m_FpsMax = m_FpsT = 0;
+			var vps = new System.Text.StringBuilder();
+			void Walk(G.Node n) { foreach (var c in n.GetChildren()) { if (c is G.SubViewport sv && sv.RenderTargetUpdateMode != G.SubViewport.UpdateMode.Disabled) vps.Append($" {sv.Name}:{sv.Size.X}x{sv.Size.Y}{(sv.Disable3D ? "/2d" : "")}{(sv.RenderTargetUpdateMode == G.SubViewport.UpdateMode.Always ? "" : "/" + sv.RenderTargetUpdateMode)}{VpTime(sv)}"); Walk(c); } }
+			// perf work: render time per viewport (CPU submit ms / GPU ms, last frame), measured from the next report on
+			string VpTime(G.Viewport v)
+			{
+				var rid = v.GetViewportRid();
+				if (!m_Measured.Add(rid)) return $" [{G.RenderingServer.ViewportGetMeasuredRenderTimeCpu(rid):F1}/{G.RenderingServer.ViewportGetMeasuredRenderTimeGpu(rid):F1}ms]";
+				G.RenderingServer.ViewportSetMeasureRenderTime(rid, true); return "";
+			}
+			vps.Append(" root" + VpTime(GetTree().Root));
+			Walk(GetTree().Root);
+			G.GD.Print("[cw-fps] viewports:" + vps);
 		}
 		/// the end of the Unity frame (FramePhase "End", after every LateUpdate host)
 		void AfterFrame()
@@ -158,7 +201,23 @@ namespace CW
 			SceneVisuals.FitPending();
 			CW.Port.LocalDataServer.Tick();
 			FrameDriver();
-			if (UnityRuntime.QuitRequested) { CW.Port.LoadTiming.Print("quit"); UnityRuntime.ApplicationQuit(); GetTree().Quit(); }
+			if (UnityRuntime.QuitRequested) { CW.Port.LoadTiming.Print("quit"); SaveAudioRec(); UnityRuntime.ApplicationQuit(); GetTree().Quit(); }
+		}
+		static G.AudioEffectRecord s_Rec;
+		/// CW_AUDIO_REC: start recording the Master bus
+		internal static void StartAudioRec()
+		{
+			if (CW.Dev.DevFlags.AudioRec == null || s_Rec != null) return;
+			s_Rec = new G.AudioEffectRecord { Format = G.AudioStreamWav.FormatEnum.Format16Bits };
+			G.AudioServer.AddBusEffect(0, s_Rec);
+			s_Rec.SetRecordingActive(true);
+		}
+		static void SaveAudioRec()
+		{
+			if (s_Rec == null) return;
+			var wav = s_Rec.GetRecording(); s_Rec.SetRecordingActive(false);
+			var err = wav?.SaveToWav(CW.Dev.DevFlags.AudioRec);
+			G.GD.Print($"[audio-rec] {CW.Dev.DevFlags.AudioRec}: {(wav == null ? "no audio" : err.ToString())}");
 		}
 		public override void _Notification(int what)
 		{

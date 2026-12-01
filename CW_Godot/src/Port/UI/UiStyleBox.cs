@@ -38,7 +38,19 @@ namespace CW.UI
 		void IImguiClick.Press() => m_Pressed = true;
 		void IImguiClick.Release(bool inside) { if (m_Pressed && inside) m_Clicked = true; m_Pressed = false; }
 
+		// perf: a hidden node's _Process computes the same state every frame (not hovered, not pressed, unchanged fields:
+		// only UiDraw changes them, and it shows the node when it does), so after one pass while hidden it stops processing
+		// until it is visible again (Godot sends VisibilityChanged down to visible children when an ancestor is shown)
+		public override void _Notification(int what)
+		{
+			if (what == NotificationVisibilityChanged && !IsProcessing() && IsVisibleInTree()) SetProcess(true);
+		}
 		public override void _Process(double delta)
+		{
+			Step();
+			if (!IsVisibleInTree()) SetProcess(false);
+		}
+		void Step()
 		{
 			MouseFilter = Interactive ? MouseFilterEnum.Stop : MouseFilterEnum.Ignore;
 			var s = Style;
@@ -65,12 +77,10 @@ namespace CW.UI
 			var font = UiText.FontOf(s.font ?? CW.UI.UiState.skin.font);
 			int fs = s.fontSize > 0 ? s.fontSize : (s.font ?? CW.UI.UiState.skin.font) is { m_NativeSize: > 0 } f ? f.m_NativeSize : 16;
 			string text = s.richText ? UiText.Strip(Text) : Text;
-			if (m_Label.Text != text) m_Label.Text = text;
-			m_Label.AddThemeFontOverride("font", font);
-			m_Label.AddThemeFontSizeOverride("font_size", fs);
+			UiText.SetText(m_Label, text);
 			var col = new G.Color(tc.r * Tint.R, tc.g * Tint.G, tc.b * Tint.B, tc.a * Tint.A);
 			if (s.richText && UiText.FirstColorTag(Text) is { } rc) col = new G.Color(rc.R, rc.G, rc.B, rc.A * Tint.A);   // as the IMGUI path
-			m_Label.AddThemeColorOverride("font_color", col);
+			UiText.Style(m_Label, font, fs, col);
 			UiText.Place(m_Label, s.contentOffset.x, s.contentOffset.y, Size.X, Size.Y, s.alignment, s.wordWrap, s.padding.left, s.padding.right, s.padding.top, s.padding.bottom);
 		}
 	}

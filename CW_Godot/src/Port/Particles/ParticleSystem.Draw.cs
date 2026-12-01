@@ -49,12 +49,17 @@ namespace CW.Port
 				// scaled by its size, coloured by the particle colour (baked in Godot space: a mirror in x makes the rotation
 				// about z change sign).
 				norms = new List<G.Vector3>();
-				var src = pmesh.SurfaceGetArrays(0);
-				var sv = src[(int)G.Mesh.ArrayType.Vertex].AsVector3Array();
-				var sn = src[(int)G.Mesh.ArrayType.Normal].AsVector3Array();
-				var suv = src[(int)G.Mesh.ArrayType.TexUV].AsVector2Array();
-				var si = src[(int)G.Mesh.ArrayType.Index].AsInt32Array();
-				var seq = si.Length == 0 ? Enumerable.Range(0, sv.Length).ToArray() : si;   // non-indexed mesh
+				// perf: the source mesh arrays are read from Godot once per mesh (they were copied over interop every frame)
+				if (!s_MeshArrays.TryGetValue(pmesh, out var ma))
+				{
+					var src = pmesh.SurfaceGetArrays(0);
+					var av = src[(int)G.Mesh.ArrayType.Vertex].AsVector3Array();
+					var ai = src[(int)G.Mesh.ArrayType.Index].AsInt32Array();
+					ma = Tuple.Create(av, src[(int)G.Mesh.ArrayType.Normal].AsVector3Array(), src[(int)G.Mesh.ArrayType.TexUV].AsVector2Array(),
+						ai.Length == 0 ? Enumerable.Range(0, av.Length).ToArray() : ai);   // non-indexed mesh
+					s_MeshArrays.AddOrUpdate(pmesh, ma);
+				}
+				var (sv, sn, suv, seq) = (ma.Item1, ma.Item2, ma.Item3, ma.Item4);
 				foreach (var p in rt.Parts)
 				{
 					float tn = p.Life > 0f ? Mathf.Clamp01(p.Age / p.Life) : 1f;
@@ -132,6 +137,7 @@ namespace CW.Port
 			}
 		}
 
+		static readonly System.Runtime.CompilerServices.ConditionalWeakTable<G.ArrayMesh, Tuple<G.Vector3[], G.Vector3[], G.Vector2[], int[]>> s_MeshArrays = new();
 		static readonly bool s_NearDebug = CW.Dev.DevFlags.ParticlesNear;
 		static Color Mul(Color a, Color b) => new Color(a.r * b.r, a.g * b.g, a.b * b.b, a.a * b.a);
 

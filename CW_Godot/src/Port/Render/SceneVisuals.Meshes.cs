@@ -27,9 +27,16 @@ namespace CW.Port
 			string res = arGlbRel.StartsWith("maps/") || arGlbRel.StartsWith("entities/") || arGlbRel.StartsWith("builtin/") ? $"res://assets/{arGlbRel}"
 				: arGlbRel.StartsWith("Mesh/") ? $"res://assets/models/meshes/{file}" : $"res://assets/models/weapons/{file}";
 			m = new Mesh { name = name };
-			if (G.ResourceLoader.Exists(res))
+			G.Node convScene = null;
+			if (arGlbRel.StartsWith(UnityLoader.ConvertedScheme))
 			{
-				var scene = G.GD.Load<G.PackedScene>(res).Instantiate();
+				// HISTORY.md (CONVERTER): a glb the in-game converter wrote, read at run time (no editor import)
+				var doc = new G.GltfDocument(); var st = new G.GltfState();
+				if (doc.AppendFromFile(UnityLoader.ConvertedAbs(arGlbRel), st) == G.Error.Ok) convScene = doc.GenerateScene(st);
+			}
+			if (convScene != null || G.ResourceLoader.Exists(res))
+			{
+				var scene = convScene ?? G.GD.Load<G.PackedScene>(res).Instantiate();
 				// a Unity mesh with N submeshes is exported as N "SubMesh_i" nodes, one glTF mesh each: merge them in order into
 				// one ArrayMesh with N surfaces (Unity submesh i <-> renderer material i). Single-mesh glbs pass through.
 				var mis = scene.FindChildren("*", "MeshInstance3D", true, false).OfType<G.MeshInstance3D>().Where(x => x.Mesh is G.ArrayMesh).ToList();

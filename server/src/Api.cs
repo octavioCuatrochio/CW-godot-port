@@ -110,6 +110,10 @@ sealed class Api(Archive archive, Accounts accounts, GameData g, Clans clans, Ma
 			case "idsave":
 				if (forUid == "-999") return HttpResponse.Text("{\"result\":0}");
 				return profile.Save(r.Body, action) ? HttpResponse.Text("{\"result\":0}") : null;
+			// the client's anti-cheat keepalive (CygWin32L, NetEmulation on join/leave): the live endpoint replies
+			// {"result":0,"data":1} and the client only re-inits the session when data is false
+			case "keepalive":
+				return HttpResponse.Text("{\"result\":0,\"data\":1}");
 			// login (InitUser): the account for this email (created on first login), a new rotating sessionHash
 			// (PlayerPrefs "Password"), a session cookie; the rest of the reply = the recorded live answer
 			case "init":

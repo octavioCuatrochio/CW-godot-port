@@ -17,7 +17,8 @@ namespace CW.Port
 	{
 		static int s_NextId = 1;
 		internal readonly int m_InstanceID = s_NextId++;
-		internal bool m_Destroyed;
+		bool m_DestroyedF;
+		internal bool m_Destroyed { get => m_DestroyedF; set { if (m_DestroyedF != value) { m_DestroyedF = value; GameObject.s_HierStamp++; } } }
 		string m_Name = "";
 		public virtual string name { get => m_Name; set => m_Name = value ?? ""; }
 		public HideFlags hideFlags { get; set; }
@@ -51,7 +52,7 @@ namespace CW.Port
 		public static T Instantiate<T>(T original) where T : Object => (T)UnityRuntime.Instantiate(original, null, null);
 
 		public static T FindObjectOfType<T>() where T : Object => (T)FindObjectOfType(typeof(T));
-		public static Object FindObjectOfType(Type type) => FindObjectsOfType(type).FirstOrDefault();
+		public static Object FindObjectOfType(Type type) => UnityRuntime.FindObjectOfType(type);
 		public static T[] FindObjectsOfType<T>() where T : Object => FindObjectsOfType(typeof(T)).Cast<T>().ToArray();
 		public static Object[] FindObjectsOfType(Type type) => UnityRuntime.FindObjectsOfType(type);
 		public static Object[] FindObjectsOfTypeAll(Type type) => UnityRuntime.FindObjectsOfType(type, includeInactive: true);
@@ -61,7 +62,11 @@ namespace CW.Port
 	public sealed class GameObject : Object
 	{
 		internal readonly List<Component> m_Components = new();
-		internal bool m_ActiveSelf = true;
+		bool m_ActiveSelfF = true;
+		internal bool m_ActiveSelf { get => m_ActiveSelfF; set { if (m_ActiveSelfF != value) { m_ActiveSelfF = value; s_HierStamp++; } } }
+		/// perf: bumps on any change that can alter an activeInHierarchy result (active flag, parent, destroy)
+		internal static long s_HierStamp;
+		long m_ActiveStamp = -1; bool m_ActiveCache;
 		internal bool m_DontDestroy;
 		internal bool m_Destroying;
 		internal int m_Layer;
@@ -75,7 +80,7 @@ namespace CW.Port
 		internal GameObject(string name, bool live)
 		{
 			this.name = name;
-			var tr = new Transform(); tr.m_GameObject = this; m_Components.Add(tr); tr.RegisterNode();
+			var tr = new Transform(); tr.m_GameObject = this; m_Components.Add(tr); UnityRuntime.ComponentCreated(tr); tr.RegisterNode();
 			tr.m_Node.Name = SceneBridge.SafeName(name);
 			if (live) { UnityRuntime.Register(this); SceneBridge.AttachRoot(tr); }
 		}
@@ -95,7 +100,16 @@ namespace CW.Port
 		public string tag { get => m_Tag; set => m_Tag = value; }
 		public bool CompareTag(string t) => m_Tag == t;
 		public bool activeSelf => m_ActiveSelf;
-		public bool activeInHierarchy { get { var t = transform; while (t != null) { if (!t.gameObject.m_ActiveSelf) return false; t = t.parent; } return true; } }
+		public bool activeInHierarchy
+		{
+			get
+			{
+				if (m_ActiveStamp == s_HierStamp) return m_ActiveCache;
+				bool r = true; var t = transform;
+				while (t != null) { if (!t.gameObject.m_ActiveSelf) { r = false; break; } t = t.parent; }
+				m_ActiveCache = r; m_ActiveStamp = s_HierStamp; return r;
+			}
+		}
 		public bool active { get => activeInHierarchy; set => SetActive(value); }
 		public void SetActive(bool value)
 		{
@@ -118,7 +132,7 @@ namespace CW.Port
 		{
 			AddRequiredComponents(type);
 			var c = (Component)Activator.CreateInstance(type, true);
-			c.m_GameObject = this; m_Components.Add(c);
+			c.m_GameObject = this; m_Components.Add(c); UnityRuntime.ComponentCreated(c);
 			UnityRuntime.OnComponentAdded(c);
 			return c;
 		}
@@ -151,7 +165,6 @@ namespace CW.Port
 
 		public static GameObject Find(string name) => UnityRuntime.FindGameObject(name);
 		public static GameObject FindWithTag(string tag) => UnityRuntime.FindGameObjectsWithTag(tag).FirstOrDefault();
-		public static GameObject FindGameObjectWithTag(string tag) => FindWithTag(tag);
 		public static GameObject[] FindGameObjectsWithTag(string tag) => UnityRuntime.FindGameObjectsWithTag(tag).ToArray();
 		public static GameObject CreatePrimitive(PrimitiveType type) => UnityRuntime.CreatePrimitive(type);
 
@@ -253,6 +266,5 @@ namespace CW.Port
 		public bool isDone { get; internal set; } = true;
 		public float progress { get; internal set; } = 1f;
 		public int priority { get; set; }
-		public bool allowSceneActivation { get; set; } = true;
 	}
 }

@@ -13,7 +13,12 @@ namespace CW.Port
 		public static float unscaledTime { get; internal set; }
 		public static float fixedUnscaledTime { get; internal set; }
 		public static float fixedUnscaledDeltaTime => fixedDeltaTime;
-		public static float realtimeSinceStartup => Godot.Time.GetTicksUsec() / 1e6f;   // since engine start, like Unity (REWRITE 3.9)
+		public static float realtimeSinceStartup => TicksUsec() / 1e6f;   // since engine start, like Unity (REWRITE 3.9)
+		// perf: Godot's ticks are CLOCK_MONOTONIC minus the engine start, as is Stopwatch on Linux: the offset is taken once,
+		// then the clock is read without an engine call (the menus read it thousands of times a frame)
+		static readonly long s_TickBase = CalibrateTicks();
+		static long CalibrateTicks() { ulong g = Godot.Time.GetTicksUsec(); long sw = System.Diagnostics.Stopwatch.GetTimestamp(); return sw - (long)(g * (System.Diagnostics.Stopwatch.Frequency / 1e6)); }
+		internal static ulong TicksUsec() => (ulong)((System.Diagnostics.Stopwatch.GetTimestamp() - s_TickBase) * (1e6 / System.Diagnostics.Stopwatch.Frequency));
 		public static float timeSinceLevelLoad => time - s_LevelLoad;
 		public static float fixedTime { get; internal set; }
 		public static float fixedDeltaTime { get; set; } = 0.02f;   // Unity default TimeManager

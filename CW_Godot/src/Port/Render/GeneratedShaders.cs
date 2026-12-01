@@ -132,7 +132,7 @@ namespace CW.Port
 			}
 			e.Shader ??= G.GD.Load<G.Shader>(e.Path);
 			var m = new G.ShaderMaterial { Shader = e.Shader };
-			m.SetMeta("cw_gen_variant", key);
+			m.SetMeta(SN.Of("cw_gen_variant"), key);
 			if (CW.CWBoot.DebugMode && s_Missing.Add("variant:" + um.shader?.m_Name + ":" + key)) G.GD.Print($"[gen] {um.shader?.m_Name} -> {key} ({e.Path})");
 			// Unity draw order for transparent queues (material renderQueue overrides the shader's Queue tag)
 			int queue = um.m_CustomRenderQueue >= 0 ? um.m_CustomRenderQueue : e.Queue;
@@ -142,7 +142,7 @@ namespace CW.Port
 				// second pass of a blend mode split in two (e.g. One OneMinusSrcColor), same uniforms
 				e.NextShader ??= G.GD.Load<G.Shader>(e.NextPath);
 				m.NextPass = new G.ShaderMaterial { Shader = e.NextShader, RenderPriority = Math.Min(127, m.RenderPriority + 1) };   // drawn after pass 1
-				m.NextPass.SetMeta("cw_gen_variant", key);
+				m.NextPass.SetMeta(SN.Of("cw_gen_variant"), key);
 			}
 			Fill(m, um, r, lightmapped, lightmap);
 			return m;
@@ -176,11 +176,11 @@ namespace CW.Port
 			if (m == null) return null;
 			if (lmFromUv1)
 			{
-				m.SetShaderParameter("lightmap_from_uv1", true);
-				m.SetShaderParameter("u_lm_from_uv1", true);   // Unity: a mesh without UV2 is lightmapped with UV1
+				m.SetShaderParameter(SN.Of("lightmap_from_uv1"), true);
+				m.SetShaderParameter(SN.Of("u_lm_from_uv1"), true);   // Unity: a mesh without UV2 is lightmapped with UV1
 			}
 			if (UsesRadius(m)) { Unshared++; return m; }
-			m.SetMeta("cw_shared", true);
+			m.SetMeta(SN.Of("cw_shared"), true);
 			map[key] = m; SharedBuilt++;
 			return m;
 		}
@@ -207,12 +207,12 @@ namespace CW.Port
 				if (!wm.TryGetTarget(out var m)) continue;
 				switch (value)
 				{
-					case float f when kind == "float": m.SetShaderParameter(u, f); break;
-					case float f when kind == "vec": m.SetShaderParameter(u, new G.Vector4(f, 0, 0, 0)); break;
-					case Vector4 v when kind == "vec": m.SetShaderParameter(u, new G.Vector4(v.x, v.y, v.z, v.w)); break;
-					case Color c when kind == "vec": m.SetShaderParameter(u, new G.Vector4(c.r, c.g, c.b, c.a)); break;
-					case Texture t when kind == "tex" && t.GodotTexture != null: m.SetShaderParameter(u, t.GodotTexture); break;
-					case Cubemap cm when kind == "cube" && cm.m_GodotCube != null: m.SetShaderParameter(u, cm.m_GodotCube); break;
+					case float f when kind == "float": m.SetShaderParameter(SN.Of(u), f); break;
+					case float f when kind == "vec": m.SetShaderParameter(SN.Of(u), new G.Vector4(f, 0, 0, 0)); break;
+					case Vector4 v when kind == "vec": m.SetShaderParameter(SN.Of(u), new G.Vector4(v.x, v.y, v.z, v.w)); break;
+					case Color c when kind == "vec": m.SetShaderParameter(SN.Of(u), new G.Vector4(c.r, c.g, c.b, c.a)); break;
+					case Texture t when kind == "tex" && t.GodotTexture != null: m.SetShaderParameter(SN.Of(u), t.GodotTexture); break;
+					case Cubemap cm when kind == "cube" && cm.m_GodotCube != null: m.SetShaderParameter(SN.Of(u), cm.m_GodotCube); break;
 				}
 			}
 		}
@@ -225,7 +225,7 @@ namespace CW.Port
 		static void FillOne(G.ShaderMaterial m, Material um, Renderer r, bool lightmapped, Texture lightmap)
 		{
 			if (!s_Index.TryGetValue(um.shader?.m_Name ?? "", out var variants)) return;
-			string key = m.HasMeta("cw_gen_variant") ? (string)m.GetMeta("cw_gen_variant") : (lightmapped ? "lm" : "nolm");
+			string key = m.HasMeta(SN.Of("cw_gen_variant")) ? (string)m.GetMeta(SN.Of("cw_gen_variant")) : (lightmapped ? "lm" : "nolm");
 			if (!variants.TryGetValue(key, out var e) && !variants.TryGetValue("nolm", out e)) return;
 			foreach (var (u, (kind, name)) in e.Uniforms)
 			{
@@ -236,43 +236,43 @@ namespace CW.Port
 						if (name == "_CameraDepthTexture") break;   // hint_depth_texture: bound by the engine
 						var own = um.GetTexture(name); if (own == null) WatchGlobal(name, m, u, kind);
 						var t = own ?? Material.Global(name) as Texture;
-						if (kind == "cube" && t is Cubemap cm && cm.m_GodotCube != null) m.SetShaderParameter(u, cm.m_GodotCube);
-						else if (kind == "tex" && t?.GodotTexture != null) m.SetShaderParameter(u, t.GodotTexture);
-						else m.SetShaderParameter(u, kind == "cube" ? DefaultCube() : DefaultTex(e.Props.TryGetValue(name, out var pd) && pd.GetArrayLength() > 1 ? pd[1].GetString() : "white"));
+						if (kind == "cube" && t is Cubemap cm && cm.m_GodotCube != null) m.SetShaderParameter(SN.Of(u), cm.m_GodotCube);
+						else if (kind == "tex" && t?.GodotTexture != null) m.SetShaderParameter(SN.Of(u), t.GodotTexture);
+						else m.SetShaderParameter(SN.Of(u), kind == "cube" ? DefaultCube() : DefaultTex(e.Props.TryGetValue(name, out var pd) && pd.GetArrayLength() > 1 ? pd[1].GetString() : "white"));
 						break;
 					}
-					case "clamp": m.SetShaderParameter(u, um.GetTexture(name) is Texture ct && ct.wrapMode == TextureWrapMode.Clamp); break;
+					case "clamp": m.SetShaderParameter(SN.Of(u), um.GetTexture(name) is Texture ct && ct.wrapMode == TextureWrapMode.Clamp); break;
 					case "float":
-						if (um.m_Props.TryGetValue(name, out var fv) && fv is float f) m.SetShaderParameter(u, f);
-						else { WatchGlobal(name, m, u, kind); if (Material.Global(name) is float gf) m.SetShaderParameter(u, gf); }
+						if (um.m_Props.TryGetValue(name, out var fv) && fv is float f) m.SetShaderParameter(SN.Of(u), f);
+						else { WatchGlobal(name, m, u, kind); if (Material.Global(name) is float gf) m.SetShaderParameter(SN.Of(u), gf); }
 						break;
 					case "vec":
 						if (name.EndsWith("_ST"))
 						{
 							string tn = name.Substring(0, name.Length - 3);
-							if (um.m_TexST.TryGetValue(tn, out var st)) m.SetShaderParameter(u, new G.Vector4(st.scale.x, st.scale.y, st.offset.x, st.offset.y));
+							if (um.m_TexST.TryGetValue(tn, out var st)) m.SetShaderParameter(SN.Of(u), new G.Vector4(st.scale.x, st.scale.y, st.offset.x, st.offset.y));
 						}
 						else if (um.m_Props.TryGetValue(name, out var vv) || (WatchGlobal(name, m, u, kind) && (vv = Material.Global(name)) != null))
 						{
-							if (vv is Color c) m.SetShaderParameter(u, new G.Vector4(c.r, c.g, c.b, c.a));
-							else if (vv is Vector4 v4) m.SetShaderParameter(u, new G.Vector4(v4.x, v4.y, v4.z, v4.w));
-							else if (vv is float vf) m.SetShaderParameter(u, new G.Vector4(vf, 0, 0, 0));
+							if (vv is Color c) m.SetShaderParameter(SN.Of(u), new G.Vector4(c.r, c.g, c.b, c.a));
+							else if (vv is Vector4 v4) m.SetShaderParameter(SN.Of(u), new G.Vector4(v4.x, v4.y, v4.z, v4.w));
+							else if (vv is float vf) m.SetShaderParameter(SN.Of(u), new G.Vector4(vf, 0, 0, 0));
 						}
 						break;
 				}
 			}
-			m.SetShaderParameter("u_layer", r?.gameObject.layer ?? 0);
+			m.SetShaderParameter(SN.Of("u_layer"), r?.gameObject.layer ?? 0);
 			if (r?.m_Godot is G.VisualInstance3D vi && G.GodotObject.IsInstanceValid(vi))
 			{
 				var bb = vi.GetAabb(); var sc = vi.GlobalTransform.Basis.Scale;
-				m.SetShaderParameter("u_radius", bb.Size.Length() * 0.5f * Mathf.Max(Mathf.Abs(sc.X), Mathf.Max(Mathf.Abs(sc.Y), Mathf.Abs(sc.Z))));
+				m.SetShaderParameter(SN.Of("u_radius"), bb.Size.Length() * 0.5f * Mathf.Max(Mathf.Abs(sc.X), Mathf.Max(Mathf.Abs(sc.Y), Mathf.Abs(sc.Z))));
 			}
-			m.SetShaderParameter("u_lightmapped", lightmapped);
+			m.SetShaderParameter(SN.Of("u_lightmapped"), lightmapped);
 			if (lightmapped && lightmap?.GodotTexture != null)
 			{
-				m.SetShaderParameter("u_lightmap", lightmap.GodotTexture);
+				m.SetShaderParameter(SN.Of("u_lightmap"), lightmap.GodotTexture);
 				var lt = r?.lightmapTilingOffset ?? new Vector4(1, 1, 0, 0);   // no renderer (terrain details): whole lightmap
-				m.SetShaderParameter("u_lightmap_st", new G.Vector4(lt.x, lt.y, lt.z, lt.w));
+				m.SetShaderParameter(SN.Of("u_lightmap_st"), new G.Vector4(lt.x, lt.y, lt.z, lt.w));
 			}
 		}
 	}

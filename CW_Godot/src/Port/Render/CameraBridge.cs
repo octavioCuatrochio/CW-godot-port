@@ -90,7 +90,10 @@ namespace CW.Port
 			if (c.targetTexture.m_Viewport != null && G.GodotObject.IsInstanceValid(c.targetTexture.m_Viewport))
 			{
 				var vp = c.targetTexture.m_Viewport;
-				vp.RenderTargetUpdateMode = G.SubViewport.UpdateMode.Always;
+				// Unity's Camera.Render() draws once. Always here left a one-shot caller's viewport (WinterScript's snow-depth
+				// camera: 2048x2048, destroyed the same frame) re-rendering the whole scene every frame (55 ms GPU); a caller that
+				// renders every frame re-arms it with each call, and a live enabled camera is kept Always by the sync below.
+				if (vp.RenderTargetUpdateMode != G.SubViewport.UpdateMode.Always) vp.RenderTargetUpdateMode = G.SubViewport.UpdateMode.Once;
 				if (vp.GetNodeOrNull<G.Camera3D>("Cam") is G.Camera3D gc)
 				{
 					// pose it now so the next viewport render matches Unity's synchronous Camera.Render (one frame behind)
@@ -111,18 +114,15 @@ namespace CW.Port
 		// GameObject has a renderer visible to that camera, with Camera.current set (Unity's semantics). Our cameras render
 		// in Godot's frame pass, so "post render" runs after the camera stack is submitted (a frame late for effects that
 		// mutate the screen, but water/reflection code only needs the pre/will-render order).
-		static readonly List<(MonoBehaviour mb, System.Reflection.MethodInfo m)> s_WillRender = new();
-		static int s_WillFrame = -100;
+		// perf: scripts with OnWillRenderObject come from a registry kept as behaviours are added (was a scene-wide
+		// FindObjectsOfType<MonoBehaviour>() every 30 frames, and on every camera every frame when the scene had none)
+		static readonly List<MonoBehaviour> s_WillRender = new();
 		static void RefreshWillRender()
 		{
 			s_WillRender.Clear();
-			foreach (var mb in Object.FindObjectsOfType<MonoBehaviour>())
-			{
-				if (mb == null || mb.m_Destroyed) continue;
-				var m = UnityRuntime.Method(mb.GetType(), "OnWillRenderObject");
-				if (m != null) s_WillRender.Add((mb, m));
-			}
-			s_WillFrame = CW.Port.GameTime.frameCount;
+			var all = UnityRuntime.WillRenderBehaviours;
+			all.RemoveAll(mb => (object)mb == null || mb.m_Destroyed);
+			foreach (var mb in all) if (!mb.gameObject.m_IsPrefabAsset && mb.gameObject.activeInHierarchy) s_WillRender.Add(mb);
 		}
 		static void CallCameraMessage(Camera cam, string msg)
 		{
@@ -132,11 +132,11 @@ namespace CW.Port
 		}
 		static void CallWillRender(Camera cam)
 		{
-			if (CW.Port.GameTime.frameCount - s_WillFrame > 30 || s_WillRender.Count == 0) RefreshWillRender();
+			RefreshWillRender();
 			Camera prev = Camera.s_Current; Camera.s_Current = cam;
 			try
 			{
-				foreach (var (mb, m) in s_WillRender)
+				foreach (var mb in s_WillRender)
 				{
 					if (mb == null || mb.m_Destroyed || !mb.isActiveAndEnabled) continue;
 					var r = mb.gameObject.GetComponent<Renderer>();
@@ -255,7 +255,8 @@ namespace CW.Port
 			// gets everything drawn so far. Effects on a camera that is not the last one are applied to the full stack
 			// here (no CW camera setup does that).
 			var stack = new List<Camera> { cam }; stack.AddRange(over);
-			s_Display.Texture = ImageEffects.Run(ImageEffects.Effects(stack));
+			var shown = ImageEffects.Run(ImageEffects.Effects(stack));
+			if (s_Display.Texture != shown) s_Display.Texture = shown;   // perf: only on change
 			ImageEffects.EndFrame();
 			Graphics.EndFrameDrawn();
 			EndCameraCallbacks(cam);
@@ -284,13 +285,13 @@ namespace CW.Port
 				{
 					s_SkySrc = sk;
 					s_SkyMat = new G.ShaderMaterial { Shader = s_SkyCubed };
-					if (sk.GetTexture("_Tex") is Cubemap cm && cm.m_GodotCube != null) s_SkyMat.SetShaderParameter("tex", cm.m_GodotCube);
+					if (sk.GetTexture("_Tex") is Cubemap cm && cm.m_GodotCube != null) s_SkyMat.SetShaderParameter(SN.Of("tex"), cm.m_GodotCube);
 					var tint = sk.m_Props.ContainsKey("_Tint") ? sk.GetColor("_Tint") : new Color(0.5f, 0.5f, 0.5f, 0.5f);
-					s_SkyMat.SetShaderParameter("tint", new G.Vector4(tint.r, tint.g, tint.b, tint.a));
-					s_SkyMat.SetShaderParameter("output_is_srgb", OutputIsSrgb);
-					s_Sky = new G.Sky { SkyMaterial = s_SkyMat, ProcessMode = G.Sky.ProcessModeEnum.Realtime };
+					s_SkyMat.SetShaderParameter(SN.Of("tint"), new G.Vector4(tint.r, tint.g, tint.b, tint.a));
+					s_SkyMat.SetShaderParameter(SN.Of("output_is_srgb"), OutputIsSrgb);
+					s_Sky = new G.Sky { SkyMaterial = s_SkyMat, ProcessMode = G.Sky.ProcessModeEnum.Automatic };
 				}
-				env.Sky = s_Sky; env.BackgroundMode = G.Environment.BGMode.Sky;
+				SetSky(env, s_Sky);
 			}
 			else if (cam.clearFlags == CameraClearFlags.Skybox && sk != null && skn == "RenderFX/Skybox")
 			{
@@ -299,19 +300,28 @@ namespace CW.Port
 					s_SkySrc = sk;
 					s_SkyMat = new G.ShaderMaterial { Shader = s_SkyShader };
 					foreach (var (u, p) in new[] { ("front_tex", "_FrontTex"), ("back_tex", "_BackTex"), ("left_tex", "_LeftTex"), ("right_tex", "_RightTex"), ("up_tex", "_UpTex"), ("down_tex", "_DownTex") })
-						if (sk.GetTexture(p) is Texture t && t.GodotTexture != null) s_SkyMat.SetShaderParameter(u, t.GodotTexture);
+						if (sk.GetTexture(p) is Texture t && t.GodotTexture != null) s_SkyMat.SetShaderParameter(SN.Of(u), t.GodotTexture);
 					var tint = sk.m_Props.ContainsKey("_Tint") ? sk.GetColor("_Tint") : new Color(0.5f, 0.5f, 0.5f, 0.5f);
-					s_SkyMat.SetShaderParameter("tint", new G.Vector4(tint.r, tint.g, tint.b, tint.a));
-					s_SkyMat.SetShaderParameter("output_is_srgb", OutputIsSrgb);
-					s_Sky = new G.Sky { SkyMaterial = s_SkyMat, ProcessMode = G.Sky.ProcessModeEnum.Realtime };
+					s_SkyMat.SetShaderParameter(SN.Of("tint"), new G.Vector4(tint.r, tint.g, tint.b, tint.a));
+					s_SkyMat.SetShaderParameter(SN.Of("output_is_srgb"), OutputIsSrgb);
+					s_Sky = new G.Sky { SkyMaterial = s_SkyMat, ProcessMode = G.Sky.ProcessModeEnum.Automatic };
 				}
-				env.Sky = s_Sky; env.BackgroundMode = G.Environment.BGMode.Sky;
+				SetSky(env, s_Sky);
 			}
 			else
 			{
-				env.BackgroundMode = G.Environment.BGMode.Color;
-				env.BackgroundColor = OutputIsSrgb ? cam.backgroundColor.ToGodot() : cam.backgroundColor.ToGodot().SrgbToLinear();   // Unity gamma value
+				var bg = OutputIsSrgb ? cam.backgroundColor.ToGodot() : cam.backgroundColor.ToGodot().SrgbToLinear();   // Unity gamma value
+				if (env.BackgroundMode != G.Environment.BGMode.Color) env.BackgroundMode = G.Environment.BGMode.Color;
+				if (env.BackgroundColor != bg) env.BackgroundColor = bg;
 			}
+		}
+		/// perf: the environment's sky/background mode written only when they change (a sky write makes Godot redo the sky);
+		/// the sky's radiance is only needed when it changes (the generated materials are unshaded: Automatic, not Realtime)
+		static G.Sky s_EnvSky;
+		static void SetSky(G.Environment env, G.Sky sky)
+		{
+			if (s_EnvSky != sky || env.Sky != sky) { env.Sky = sky; s_EnvSky = sky; }
+			if (env.BackgroundMode != G.Environment.BGMode.Sky) env.BackgroundMode = G.Environment.BGMode.Sky;
 		}
 	}
 }

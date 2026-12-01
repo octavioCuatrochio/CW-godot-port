@@ -55,6 +55,15 @@ vec2 uuv(vec2 uv, bool clampuv) {
 // tangent as data (Hidden/TerrainEngine/Details/BillboardWavingDoublePass: xy = billboard corner offsets) get it from
 // CUSTOM0 instead (arb2gd.py emits CW_TANGENT_FROM_CUSTOM0). CUSTOM0 holds the tangent in the mesh's mirrored axes
 // like TANGENT (x negated), so both paths un-mirror x the same way.
+// CW_NO_TANGENT (arb2gd.py: the program never reads the tangent): TANGENT/BINORMAL untouched, so Godot does not
+// require mesh tangents (perf: it warns on every draw of a tangent-less mesh)
+#ifdef CW_NO_TANGENT
+#define CW_TANGENT_INPUTS
+#else
+#define CW_TANGENT_INPUTS \
+	float u_wg = dot(BINORMAL, cross(NORMAL, TANGENT)) < 0.0 ? -1.0 : 1.0; \
+	vec4 u_vtangent = CW_VTANGENT;
+#endif
 #ifdef CW_TANGENT_FROM_CUSTOM0
 #define CW_VTANGENT vec4(-CUSTOM0.x, CUSTOM0.y, CUSTOM0.z, CUSTOM0.w)
 #else
@@ -70,8 +79,7 @@ vec2 uuv(vec2 uv, bool clampuv) {
 	mat4 U_MVP = U_P * U_MV; \
 	vec4 u_vpos = vec4(-VERTEX.x, VERTEX.y, VERTEX.z, 1.0); \
 	vec3 u_vnormal = vec3(-NORMAL.x, NORMAL.y, NORMAL.z); \
-	float u_wg = dot(BINORMAL, cross(NORMAL, TANGENT)) < 0.0 ? -1.0 : 1.0; \
-	vec4 u_vtangent = CW_VTANGENT; \
+	CW_TANGENT_INPUTS \
 	vec4 u_vtc0 = vec4(UV.x, 1.0 - UV.y, 0.0, 1.0); \
 	vec4 u_vtc1 = u_lm_from_uv1 ? vec4(UV.x, 1.0 - UV.y, 0.0, 1.0) : vec4(UV2.x, 1.0 - UV2.y, 0.0, 1.0); \
 	vec4 u_vcolor = COLOR; \
@@ -92,7 +100,20 @@ vec2 uuv(vec2 uv, bool clampuv) {
 	vec4 U_LIGHTPOS0 = vec4(-cw_light0_dir.x, cw_light0_dir.y, cw_light0_dir.z, 0.0); \
 	vec4 U_LIGHTCOL0 = cw_light0_dir.w > 0.5 ? cw_light0_col : vec4(0.0); \
 	vec4 U_ZERO = vec4(0.0); \
-	vec4 U_CAMPOS = vec4(-CAMERA_POSITION_WORLD.x, CAMERA_POSITION_WORLD.y, CAMERA_POSITION_WORLD.z, 1.0);
+	vec4 U_CAMPOS = vec4(-CAMERA_POSITION_WORLD.x, CAMERA_POSITION_WORLD.y, CAMERA_POSITION_WORLD.z, 1.0); \
+	bool cw_in_shadow = (CAMERA_VISIBLE_LAYERS & (983040u | 4096u | 8192u | 32768u)) != 0u; \
+	CW_EARLY_SKIP
+
+// perf: in the shadow-map cameras and the camera-depth cameras (bit 15 = RenderLayers.DepthQuadBit: only their depth is
+// read, Unity builds the depth texture from ShadowCaster passes) a pass without a ShadowCaster (arb2gd.py: CW_HAS_SHADOW_SKIP) discards before running its
+// program (its CW_SHADOW_SKIP at the end discarded anyway), and casters skip the light-buffer loop, whose result the
+// ShadowCaster output (CW_SHADOW_CASTER) overwrites; the program's texture reads and alpha test still run.
+#ifdef CW_HAS_SHADOW_SKIP
+#define CW_EARLY_SKIP if (cw_in_shadow) { discard; }
+#else
+#define CW_EARLY_SKIP
+#endif
+#define cw_light_buffer(n, p, c) cw_light_buffer_impl(n, p, c, cw_in_shadow)
 
 // Hidden/Internal-PrePassLighting, SHADOWS_OFF (AssetRipper_Export/BuiltinShaders/Internal-PrePassLighting.shader, opengl fp):
 //   n = normalize(normals.rgb*2-1), specPow = normals.a*128, V = normalize(P - cam)
@@ -216,7 +237,8 @@ float cw_dir_shadow(vec3 P) {
 // shaders without a ShadowCaster pass (transparent queue) don't draw into the shadow maps
 #define CW_SHADOW_SKIP if ((CAMERA_VISIBLE_LAYERS & (983040u | 4096u | 8192u)) != 0u) { discard; }
 
-vec4 cw_light_buffer(vec4 normals_out, vec3 P, vec3 cam) {
+vec4 cw_light_buffer_impl(vec4 normals_out, vec3 P, vec3 cam, bool cw_skip) {
+	if (cw_skip) return vec4(1.0);
 	vec4 nb = round(clamp(normals_out, 0.0, 1.0) * 255.0) / 255.0;   // normals buffer is RGBA8
 	vec3 n = normalize(nb.rgb * 2.0 - 1.0);
 	float specPow = nb.a * 128.0;
@@ -224,15 +246,18 @@ vec4 cw_light_buffer(vec4 normals_out, vec3 P, vec3 cam) {
 	vec4 buf = vec4(1.0);
 	float fade = 1.0 - clamp(length(P - cam) * cw_lightmap_fade.z + cw_lightmap_fade.w, 0.0, 1.0);
 	for (int i = 0; i < cw_light_count; i++) {
-		vec4 t0 = texelFetch(cw_lights, ivec2(0, i), 0);
-		vec4 t1 = texelFetch(cw_lights, ivec2(1, i), 0);
-		vec4 t2 = texelFetch(cw_lights, ivec2(2, i), 0);
 		vec4 t3 = texelFetch(cw_lights, ivec2(3, i), 0);
 		int mask = floatBitsToInt(t3.x);
 		if ((mask & (1 << u_layer)) == 0) continue;
 		if (t3.y > 1.5) continue;                       // Baked: lightmap only, never a realtime contribution
 		if (u_lightmapped && t3.y > 0.5) continue;      // Auto lights: stencil keeps them off lightmapped surfaces
+		vec4 t0 = texelFetch(cw_lights, ivec2(0, i), 0);
 		if (t0.w > 2.5) continue;                       // Area: Unity 4 area lights are baked-only (no realtime light)
+		vec4 t1 = texelFetch(cw_lights, ivec2(1, i), 0);
+		// point/spot: Unity draws the light only inside its range volume (perf: skip the rest of the loop outside it;
+		// the attenuation texture's last texel is 7/65535, below one RGBA8 step of the light buffer)
+		if ((t0.w < 0.5 || t0.w > 1.5) && dot(P - t0.xyz, P - t0.xyz) * t1.w >= 1.0) continue;
+		vec4 t2 = texelFetch(cw_lights, ivec2(2, i), 0);
 		vec3 col = t1.rgb * 2.0;
 		float type = t0.w;
 		vec3 L; float atten = 1.0;

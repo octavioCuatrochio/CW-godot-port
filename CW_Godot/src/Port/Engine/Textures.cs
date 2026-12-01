@@ -18,11 +18,9 @@ namespace CW.Port
 		public FilterMode filterMode { get; set; } = FilterMode.Bilinear;
 		public int anisoLevel { get; set; } = 1;
 		public TextureWrapMode wrapMode { get; set; } = TextureWrapMode.Repeat;
-		public float mipMapBias { get; set; }
 		public Vector2 texelSize => new Vector2(1f / Math.Max(1, width), 1f / Math.Max(1, height));
 		public static AnisotropicFiltering anisotropicFiltering { get; set; }
 		public static int masterTextureLimit { get; set; }
-		public IntPtr GetNativeTexturePtr() => IntPtr.Zero;
 		internal Godot.Texture2D GodotTexture => m_Godot;
 	}
 
@@ -32,7 +30,6 @@ namespace CW.Port
 		internal bool m_PreFlipped;        // baked terrain alphamap: rows already top-down (_tools/bake_terrain_textures.py)
 		bool m_ImageDirty;
 		public TextureFormat format { get; private set; } = TextureFormat.ARGB32;
-		public int mipmapCount => m_Godot is Godot.ImageTexture it ? it.GetImage()?.GetMipmapCount() + 1 ?? 1 : 1;
 		public Texture2D(int width, int height) : this(width, height, TextureFormat.ARGB32, true) { }
 		public Texture2D(int width, int height, TextureFormat format, bool mipmap) : this(width, height, format, mipmap, false) { }
 		public Texture2D(int width, int height, TextureFormat format, bool mipmap, bool linear)
@@ -42,8 +39,19 @@ namespace CW.Port
 			m_Godot = Godot.ImageTexture.CreateFromImage(m_Image);
 		}
 		internal Texture2D(Godot.Texture2D tex, string name) { m_Godot = tex; this.name = name; }
-		public override int width { get => m_Image?.GetWidth() ?? base.width; set { } }
-		public override int height { get => m_Image?.GetHeight() ?? base.height; set { } }
+		public override int width { get { Size(); return m_W; } set { } }
+		public override int height { get { Size(); return m_H; } set { } }
+		// perf: the size is read from Godot once per backing object (the menus read widths thousands of times a frame); an
+		// Image or Texture2D keeps its size (Apply/Resize/LoadImage assign new objects, ImageTexture.Update keeps the size)
+		Godot.GodotObject m_SizeOf; int m_W, m_H;
+		void Size()
+		{
+			Godot.GodotObject src = (Godot.GodotObject)m_Image ?? m_Godot;
+			if (ReferenceEquals(src, m_SizeOf) && src != null) return;
+			m_SizeOf = src;
+			if (m_Image != null) { m_W = m_Image.GetWidth(); m_H = m_Image.GetHeight(); }
+			else { m_W = m_Godot?.GetWidth() ?? 0; m_H = m_Godot?.GetHeight() ?? 0; }
+		}
 		Godot.Image Img { get { if (m_Image == null) { m_Image = m_Godot?.GetImage(); if (m_Image != null && m_Image.IsCompressed()) m_Image.Decompress(); m_Image?.Convert(Godot.Image.Format.Rgba8); } return m_Image; } }
 		// Unity texture space: (0,0) is bottom-left; Godot images are top-down.
 		public Color GetPixel(int x, int y) { var i = Img; if (i == null) return Color.clear; x = Mathf.Clamp(x, 0, i.GetWidth() - 1); y = Mathf.Clamp(y, 0, i.GetHeight() - 1); var c = i.GetPixel(x, i.GetHeight() - 1 - y); return new Color(c.R, c.G, c.B, c.A); }
@@ -167,7 +175,6 @@ namespace CW.Port
 		public override int height { get => m_Height; set => m_Height = value; }
 		public int depth { get; set; }
 		public RenderTextureFormat format { get; set; }
-		public bool isPowerOfTwo { get; set; }
 		public bool useMipMap { get; set; }
 		public bool isCubemap { get; set; }
 		public static RenderTexture active { get; set; }
@@ -181,17 +188,8 @@ namespace CW.Port
 			m_Viewport = null; m_Godot = null;
 		}
 		public bool IsCreated() => m_Created;
-		/// Unity: the contents become undefined. Here an RT is re-rendered by its camera (or rewritten by a Blit) every frame,
-		/// so there is nothing to clear.
-		public void DiscardContents() { }
 		public static RenderTexture GetTemporary(int width, int height, int depthBuffer = 0, RenderTextureFormat format = RenderTextureFormat.Default) => ImageEffects.GetTemporary(width, height, depthBuffer, format);
 		public static void ReleaseTemporary(RenderTexture temp) => ImageEffects.ReleaseTemporary(temp);
-		/// Unity: makes this render texture available to every shader as that global property
-		public void SetGlobalShaderProperty(string propertyName)
-		{
-			var tex = m_Godot ?? (m_Viewport != null && Godot.GodotObject.IsInstanceValid(m_Viewport) ? m_Viewport.GetTexture() : null);
-			if (tex != null && !string.IsNullOrEmpty(propertyName)) CW.Port.RenderCache.Global(propertyName, tex);
-		}
 	}
 
 }

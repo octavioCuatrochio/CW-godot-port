@@ -21,15 +21,7 @@ obj/
 *.png
 *.log
 /_baseline/
-# not redistributed: the original game's decompiled code, third-party libraries, generated shaders, map data
-# (regenerate them from your own copy of the game, see README.md)
-/CW_Godot/src/Game/
-/CW_Godot/src/Lib/Ionic.Zip/
-/CW_Godot/src/Lib/DecalSystem.Runtime/
-/CW_Godot/src/Lib/JsonFx.Json/
-/CW_Godot/src/Lib/ImageEffects/
-/CW_Godot/src/Lib/zlib.net/
-/CW_Godot/src/Lib/UnityScript/
-/CW_Godot/shaders/gen/
-/_tools/runtime_shaders/
-/CW_Godot/levels/bay7/
+
+# launcher assets are redistributed with the port (override the global *.png rule)
+!/CW_Godot/launcherAssets/
+!/CW_Godot/launcherAssets/**

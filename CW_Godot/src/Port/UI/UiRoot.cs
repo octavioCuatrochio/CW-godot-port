@@ -2,7 +2,7 @@ using CW.Port;
 using CW.UI;
 using G = Godot;
 
-// NATIVE_PLAN 3.7 / REWRITE.md: the game's IMGUI forms rebuilt as Godot scenes (res://ui/<Form>.tscn), one form at a time.
+// NATIVE_PLAN 3.7 / HISTORY.md (REWRITE): the game's IMGUI forms rebuilt as Godot scenes (res://ui/<Form>.tscn), one form at a time.
 // A ported form keeps its state and logic in the game class; its scene's script reads that state every frame and updates
 // the nodes (the drawing the form's OnGUI pass did). Every form is ported; the IMGUI shim (GUIRoot) is deleted.
 namespace CW.UI
@@ -88,6 +88,7 @@ namespace CW.UI
 
 		sealed partial class InputTracker : G.Node
 		{
+			public override void _Notification(int what) { }   // perf: see BehaviourNode._Notification
 			public override void _Input(G.InputEvent e)
 			{
 				if (e is G.InputEventMouseButton { ButtonIndex: G.MouseButton.Left } lb) RouteClick(lb.Pressed, lb.Position);
@@ -176,13 +177,31 @@ namespace CW.UI
 		}
 
 		/// keeps the views in the game's draw order (UiView.OrderKey), stable
+		// perf: the views in child order, kept C#-side (only Install adds children to Root; only Sort moves them), so a frame
+		// whose order is already right makes no Godot calls besides the child count
+		static readonly System.Collections.Generic.List<UiView> s_Views = new(), s_Sorted = new();
+		static int s_ViewChildCount = -1; static bool s_IndicesChecked;
 		static void Sort(G.Control parent)
 		{
-			var views = new System.Collections.Generic.List<UiView>();
-			foreach (var c in parent.GetChildren()) if (c is UiView v) views.Add(v);
-			var sorted = new System.Collections.Generic.List<UiView>(views);
-			sorted.Sort((a, b) => a.OrderKey != b.OrderKey ? a.OrderKey.CompareTo(b.OrderKey) : views.IndexOf(a).CompareTo(views.IndexOf(b)));
-			for (int i = 0; i < sorted.Count; i++) if (sorted[i].GetIndex() != i + 1) parent.MoveChild(sorted[i], i + 1);   // 0 = InputTracker
+			int count = parent.GetChildCount();
+			if (count != s_ViewChildCount)
+			{
+				s_Views.Clear();
+				foreach (var c in parent.GetChildren()) if (c is UiView v) s_Views.Add(v);
+				s_ViewChildCount = count; s_IndicesChecked = false;
+			}
+			var views = s_Views;
+			s_Sorted.Clear(); s_Sorted.AddRange(views);
+			// stable by the current child order (List.Sort is not stable: index tiebreak as before)
+			var idx = new System.Collections.Generic.Dictionary<UiView, int>(views.Count);
+			for (int i = 0; i < views.Count; i++) idx[views[i]] = i;
+			s_Sorted.Sort((a, b) => a.OrderKey != b.OrderKey ? a.OrderKey.CompareTo(b.OrderKey) : idx[a].CompareTo(idx[b]));
+			bool same = true;
+			for (int i = 0; i < views.Count; i++) if (!ReferenceEquals(views[i], s_Sorted[i])) { same = false; break; }
+			if (same && s_IndicesChecked) return;
+			s_IndicesChecked = true;
+			for (int i = 0; i < s_Sorted.Count; i++) if (s_Sorted[i].GetIndex() != i + 1) parent.MoveChild(s_Sorted[i], i + 1);   // 0 = InputTracker
+			s_Views.Clear(); s_Views.AddRange(s_Sorted);
 		}
 
 		static void Add(G.Control parent, string[] scenes)

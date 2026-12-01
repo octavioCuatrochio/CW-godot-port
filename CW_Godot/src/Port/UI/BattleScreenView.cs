@@ -71,8 +71,8 @@ namespace CW.UI
 		static void HealthLabel(G.Label l, float x, float y, string text, UColor tint)
 		{
 			l.Visible = true;
-			if (l.Text != text) l.Text = text;
-			l.AddThemeColorOverride("font_color", C(tint));
+			UiText.SetText(l, text);
+			l.AddThemeColorOverride(SN.Of("font_color"), C(tint));
 			UiText.Place(l, x, y, 150f, 300f, CW.UI.TextAnchor.UpperLeft, false, 0f, 0f, 0f, 0f);
 		}
 

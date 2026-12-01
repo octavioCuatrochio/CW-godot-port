@@ -16,12 +16,27 @@ namespace CW.Port
 	{
 		static string CacheDir => Path.Combine(Environment.GetEnvironmentVariable("HOME") ?? "", ".wine/drive_c/Games/CWClient/Cache");
 		static readonly string[] SceneBundles = { "build", "add", "bay7", "preweapon", "bay7_add" };
-		/// level bundles downloaded from the CDN by _tools/fetch_cdn_levels.py (bare bundles, CDN .meta next to them)
-		static string CdnRoot => Path.Combine(Environment.GetEnvironmentVariable("HOME") ?? "", "Desktop/CW/Unity/_cdn");
+		/// the CDN mirror (bare bundles, CDN .meta next to them, static images), filled by _tools/fetch_cdn_*.py on the dev
+		/// machine or by the launcher (Port/Launcher): $CW_CDN_DIR, else the install folder chosen in the launcher
+		/// (InstallDir: <dir>/cdn), else the dev mirror when present, else user://cdn
+		internal static string CdnRoot => s_CdnRoot ??= ResolveCdnRoot();
+		static string s_CdnRoot;
+		internal static void ResetCdnRoot() => s_CdnRoot = null;
+		static string ResolveCdnRoot()
+		{
+			string env = Environment.GetEnvironmentVariable("CW_CDN_DIR");
+			if (!string.IsNullOrEmpty(env)) return env;
+			if (InstallDir.Cdn is string inst) return inst;
+			string dev = Path.Combine(Environment.GetEnvironmentVariable("HOME") ?? "", "Desktop/CW/Unity/_cdn");
+			if (Directory.Exists(dev)) return dev;
+			return Godot.ProjectSettings.GlobalizePath("user://cdn");
+		}
 		static string CdnDir => Path.Combine(CdnRoot, "Levels");
 		/// a scene bundle = installed scene, or a map converted by _tools/import_map.py (data/unity/maps/<map>/, incl. <map>_add)
 		static bool IsSceneBundle(string name) =>
-			SceneBundles.Contains(name) || Godot.DirAccess.DirExistsAbsolute(Godot.ProjectSettings.GlobalizePath("res://data/unity/maps/" + (name.EndsWith("_add") ? name[..^4] : name)));
+			SceneBundles.Contains(name) || Godot.DirAccess.DirExistsAbsolute(Godot.ProjectSettings.GlobalizePath("res://data/unity/maps/" + (name.EndsWith("_add") ? name[..^4] : name)))
+			// a level the converter wrote (HISTORY.md (CONVERTER): server_add, ... once the dev data is gone)
+			|| UnityLoader.UseConverted && Directory.Exists(Path.Combine(UnityLoader.ConvertedRoot, "data/unity/maps", name));
 
 		internal static void Install()
 		{
@@ -44,7 +59,8 @@ namespace CW.Port
 				if (fs.Read(head, 0, 4) == 4) return version == 0 || BitConverter.ToInt32(head, 0) == version;
 				return false;
 			}
-			if (File.Exists(Path.Combine(CdnDir, name + ".unity3d")) || IsSceneBundle(name)) return true;
+			if (File.Exists(Path.Combine(CdnDir, name + ".unity3d")) || CW.Port.Bundles.ConvertedMarker.HasLevel(name) || IsSceneBundle(name)) return true;
+			if (HasConvertedBundle(name)) return true;
 			if (Godot.FileAccess.FileExists("res://data/unity/" + name + ".prefab.json")) return true;
 			return EntityPrefab(name) != null;
 		}
@@ -67,6 +83,11 @@ namespace CW.Port
 			int sa = url.IndexOf("/standalone/", StringComparison.Ordinal);
 			string cdnRel = sa >= 0 ? url[(sa + "/standalone/".Length)..].Split('?')[0] : null;
 			string name = BundleName(url);
+			// a converted asset bundle whose download is gone (the launcher deletes them once everything is converted): an empty
+			// body, so WebRequest.assetBundle falls back to AssetBundle.FromUrl -> LoadBundle -> ConvertedBundle
+			if (name != null && url.Split('?')[0].EndsWith(".unity3d") && HasConvertedBundle(name) && !File.Exists(Path.Combine(CacheDir, name + ".unity3d"))
+				&& !(cdnRel != null && File.Exists(Path.Combine(CdnRoot, cdnRel))))
+			{ data = Array.Empty<byte>(); return true; }
 			if (cdnRel != null && name != null && !File.Exists(Path.Combine(CacheDir, name + ".unity3d")))
 			{
 				string mirror = Path.Combine(CdnRoot, cdnRel);
@@ -110,14 +131,33 @@ namespace CW.Port
 		}
 		static readonly Dictionary<string, string> s_ByContent = new();
 		static readonly HashSet<string> s_Unknown = new();
-		static string Hash(byte[] b) => Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(b));
+		// perf: a byte[] is hashed once (Resolve hashes the bytes it serves, FromMemory gets the same array back)
+		static readonly System.Runtime.CompilerServices.ConditionalWeakTable<byte[], string> s_HashOf = new();
+		static string Hash(byte[] b)
+		{
+			if (s_HashOf.TryGetValue(b, out var h)) return h;
+			h = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(b));
+			s_HashOf.AddOrUpdate(b, h);
+			return h;
+		}
+		// perf: content hash of each installed Cache file (without the 4-byte version prefix), recomputed only when the file changes
+		static readonly Dictionary<string, (long len, DateTime mtime, string hash)> s_CacheHashes = new();
+		static string CacheFileHash(string f)
+		{
+			var fi = new FileInfo(f);
+			if (s_CacheHashes.TryGetValue(f, out var c) && c.len == fi.Length && c.mtime == fi.LastWriteTimeUtc) return c.hash;
+			var raw = File.ReadAllBytes(f);
+			string h = raw.Length > 4 ? Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(raw.AsSpan(4))) : null;
+			s_CacheHashes[f] = (fi.Length, fi.LastWriteTimeUtc, h);
+			return h;
+		}
 		/// AssetBundle.CreateFromMemory(bytes): identify the bundle by its content (bytes we served or the installed Cache)
 		static AssetBundle FromMemory(byte[] bytes)
 		{
 			string h = Hash(bytes);
 			if (s_Unknown.Contains(h)) return WebBundles.Load(h, bytes);
 			if (!s_ByContent.TryGetValue(h, out var name))
-				foreach (var f in Directory.GetFiles(CacheDir, "*.unity3d")) { var raw = File.ReadAllBytes(f); if (raw.Length > 4 && Hash(raw[4..]) == h) { name = Path.GetFileNameWithoutExtension(f); s_ByContent[h] = name; break; } }
+				foreach (var f in Directory.GetFiles(CacheDir, "*.unity3d")) { if (CacheFileHash(f) == h) { name = Path.GetFileNameWithoutExtension(f); s_ByContent[h] = name; break; } }
 			if (name == null) { s_Unknown.Add(h); return WebBundles.Load(h, bytes); }
 			return LoadBundle(name + ".unity3d");
 		}
@@ -131,11 +171,49 @@ namespace CW.Port
 			var pick = all.FirstOrDefault(f => Path.GetFileName(f).Equals(name + ".prefab.json", StringComparison.OrdinalIgnoreCase)) ?? all[0];
 			return Path.GetRelativePath(Godot.ProjectSettings.GlobalizePath("res://data/unity"), pick).Replace('\\', '/');
 		}
+		/// <converted root>/data/unity/entities/<bundle>/bundle.json (LevelExporter.ExportBundle), when converted data is in use
+		static string ConvertedBundleManifest(string name)
+		{
+			if (!UnityLoader.UseConverted) return null;
+			string p = Path.Combine(UnityLoader.ConvertedRoot, "data/unity/entities", name, "bundle.json");
+			return File.Exists(p) ? p : null;
+		}
+		/// a converted bundle of either kind exists for this name (entity/event manifest or camo web bundle)
+		static bool HasConvertedBundle(string name) => ConvertedBundleManifest(name) != null || WebBundles.ConvertedSha1(name) != null;
+		/// a converted asset bundle: mainAsset = the bundle's own m_MainAsset, Load(name) = its root prefabs by name (as the
+		/// dev-data path serves them), loaded through the converted guid index
+		static AssetBundle ConvertedBundle(string name)
+		{
+			string mp = ConvertedBundleManifest(name);
+			if (mp == null) return null;
+			var b = new AssetBundle { name = name, m_Key = name };
+			using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(mp));
+			CW.Port.Object Load(System.Text.Json.JsonElement e)
+			{
+				var t = e.GetProperty("kind").GetString() == "prefab" ? typeof(GameObject) : typeof(CW.Port.Object);
+				return UnityLoader.Asset(e.GetProperty("guid").GetString(), e.GetProperty("fileID").GetString(), t);
+			}
+			foreach (var a in doc.RootElement.GetProperty("assets").EnumerateArray())
+			{
+				if (a.GetProperty("kind").GetString() != "prefab") continue;
+				if (Load(a) is GameObject go && !b.m_Assets.ContainsKey(go.name)) b.m_Assets[go.name] = go;
+			}
+			if (doc.RootElement.GetProperty("main") is { ValueKind: System.Text.Json.JsonValueKind.Object } m)
+			{
+				b.m_MainAsset = Load(m);
+				if (b.m_MainAsset != null && !b.m_Assets.ContainsKey(b.m_MainAsset.name)) b.m_Assets[b.m_MainAsset.name] = b.m_MainAsset;
+			}
+			if (b.m_MainAsset == null) CW.Port.Log.Warning("[converted] bundle " + name + ": no main asset");
+			CW.Port.Log.Info($"[converted] bundle {name}: main {b.m_MainAsset?.name ?? "-"}, {b.m_Assets.Count} prefabs");
+			return b;
+		}
 		static readonly Dictionary<string, AssetBundle> s_Bundles = new();
 		static AssetBundle LoadBundle(string url)
 		{
 			string name = BundleName(url) ?? Path.GetFileNameWithoutExtension(url);
 			if (s_Bundles.TryGetValue(name, out var b)) return b;
+			if (ConvertedBundle(name) is { } cb) return s_Bundles[name] = cb;
+			if (WebBundles.ConvertedSha1(name) is { } wsha) return s_Bundles[name] = WebBundles.Load(wsha.ToUpperInvariant(), null);
 			b = new AssetBundle { name = name, m_Key = name };
 			if (!IsSceneBundle(name))
 			{
@@ -168,9 +246,43 @@ namespace CW.Port
 	internal static class WebBundles
 	{
 		static readonly Dictionary<string, AssetBundle> s_Cache = new();
+		/// converted web bundles (LevelExporter.ExportWebBundle): <converted root>/data/webbundles/names.json {name: sha1}
+		static Dictionary<string, string> s_ConvNames;
+		internal static string ConvertedSha1(string name)
+		{
+			if (!UnityLoader.UseConverted) return null;
+			if (s_ConvNames == null)
+			{
+				s_ConvNames = new();
+				string np = System.IO.Path.Combine(UnityLoader.ConvertedRoot, "data/webbundles/names.json");
+				if (System.IO.File.Exists(np))
+					foreach (var p in System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(np)).RootElement.EnumerateObject()) s_ConvNames[p.Name] = p.Value.GetString();
+			}
+			return s_ConvNames.TryGetValue(name, out var s) ? s : null;
+		}
 		internal static AssetBundle Load(string sha1, byte[] bytes)
 		{
 			if (s_Cache.TryGetValue(sha1, out var b)) { CW.Port.LoadTiming.Note("CDN bundle load (cache hit)"); return b; }
+			string conv = UnityLoader.UseConverted ? System.IO.Path.Combine(UnityLoader.ConvertedRoot, "data/webbundles", sha1.ToLowerInvariant()) : null;
+			if (conv != null && System.IO.File.Exists(System.IO.Path.Combine(conv, "index.json")))
+			{
+				b = new AssetBundle { name = sha1, m_Key = sha1 };
+				using var cdoc = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(conv, "index.json")));
+				foreach (var a in cdoc.RootElement.GetProperty("assets").EnumerateArray())
+				{
+					if (a.GetProperty("kind").GetString() != "texture") continue;
+					long t0 = CW.Port.LoadTiming.Start();
+					var img = Godot.Image.LoadFromFile(System.IO.Path.Combine(conv, a.GetProperty("file").GetString()));
+					// mips as the bundle's texture had them (the dev data imported them with the same setting)
+					if (a.TryGetProperty("mipmaps", out var mm) && mm.GetBoolean()) img.GenerateMipmaps();
+					var o = new Texture2D(Godot.ImageTexture.CreateFromImage(img), a.GetProperty("name").GetString());
+					CW.Port.LoadTiming.Stop("CDN texture load (converted)", t0);
+					b.m_Assets[o.name] = o;
+					if (a.GetProperty("main").GetBoolean()) b.m_MainAsset = o;
+				}
+				if (CW.CWBoot.DebugMode) CW.Port.Log.Info($"[converted] web bundle {sha1}: main {b.m_MainAsset?.name ?? "-"}");
+				return s_Cache[sha1] = b;
+			}
 			string dir = "res://data/webbundles/" + sha1.ToLowerInvariant() + "/";
 			if (!Godot.FileAccess.FileExists(dir + "index.json"))
 			{

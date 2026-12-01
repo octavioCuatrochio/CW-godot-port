@@ -8,7 +8,31 @@ namespace CW.Port
 	{
 		/// headless runs have a 64x64 dummy window: CWBoot sets the --resolution value here so IMGUI layout matches a real run
 		internal static Godot.Vector2I? HeadlessSize;
-		static Godot.Vector2I Size => HeadlessSize ?? (UnityRuntime.GodotRoot != null ? ((Godot.Node)UnityRuntime.GodotRoot).GetViewport().GetVisibleRect().Size is var s ? new Godot.Vector2I((int)s.X, (int)s.Y) : default : new Godot.Vector2I(1024, 768));
+		// perf: read from Godot once per frame (Unity's Screen size also only changes between frames)
+		// perf: the visible rect only changes with the viewport's size_changed signal (Viewport::_set_size emits it for the
+		// size and the 2D override); without one there is no engine call per read (the game reads Screen.width ~320 places).
+		// After a change the first read of a frame takes the new size, as before (the value stays fixed within a frame).
+		static int s_SizeFrame = -1; static Godot.Vector2I s_Size; static bool s_SizeDirty = true; static Godot.Viewport s_Hooked;
+		static Godot.Vector2I Size
+		{
+			get
+			{
+				if (HeadlessSize is { } h) return h;
+				if (UnityRuntime.GodotRoot == null) return new Godot.Vector2I(1024, 768);
+				if (s_Hooked == null)
+				{
+					s_Hooked = ((Godot.Node)UnityRuntime.GodotRoot).GetViewport();
+					s_Hooked.SizeChanged += () => s_SizeDirty = true;
+					s_SizeDirty = true;
+				}
+				if (s_SizeDirty)
+				{
+					int f = (int)Godot.Engine.GetProcessFrames();
+					if (f != s_SizeFrame) { var s = s_Hooked.GetVisibleRect().Size; s_Size = new Godot.Vector2I((int)s.X, (int)s.Y); s_SizeFrame = f; s_SizeDirty = false; }
+				}
+				return s_Size;
+			}
+		}
 		public static int width => Size.X;
 		public static int height => Size.Y;
 		public static float dpi => Godot.DisplayServer.ScreenGetDpi();

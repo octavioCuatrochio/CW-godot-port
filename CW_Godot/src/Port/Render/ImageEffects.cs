@@ -225,7 +225,7 @@ namespace CW.Port
 			Fill(n.mat, e, mat, source, target);
 			// Unity _WorldSpaceCameraPos during OnRenderImage = the rendering camera (Unity space; CustomGlobalFog reads it)
 			var cp = CW.Port.UnitySpace.Point((s_FxCamera ?? Camera.main)?.transform.position ?? Vector3.zero);
-			n.mat.SetShaderParameter("cw_blit_campos", new G.Vector4(cp.x, cp.y, cp.z, 1f));
+			n.mat.SetShaderParameter(SN.Of("cw_blit_campos"), new G.Vector4(cp.x, cp.y, cp.z, 1f));
 			target.m_Godot = n.vp.GetTexture();
 		}
 		static Camera s_FxCamera;
@@ -253,45 +253,45 @@ namespace CW.Port
 					case "tex":
 					{
 						var t = Tex(name);
-						m.SetShaderParameter(u, t?.GodotTexture != null ? t.GodotTexture : GeneratedShaders.DefaultTex(e.Props.TryGetValue(name, out var pd) && pd.GetArrayLength() > 1 ? pd[1].GetString() : "white"));
+						m.SetShaderParameter(SN.Of(u), t?.GodotTexture != null ? t.GodotTexture : GeneratedShaders.DefaultTex(e.Props.TryGetValue(name, out var pd) && pd.GetArrayLength() > 1 ? pd[1].GetString() : "white"));
 						break;
 					}
-					case "clamp": { var t = Tex(name); m.SetShaderParameter(u, t == null || t.wrapMode == TextureWrapMode.Clamp); break; }
+					case "clamp": { var t = Tex(name); m.SetShaderParameter(SN.Of(u), t == null || t.wrapMode == TextureWrapMode.Clamp); break; }
 					case "float":
-						if (um.m_Props.TryGetValue(name, out var fv)) m.SetShaderParameter(u, fv is float f ? f : fv is Vector4 fv4 ? fv4.x : 0f);
+						if (um.m_Props.TryGetValue(name, out var fv)) m.SetShaderParameter(SN.Of(u), fv is float f ? f : fv is Vector4 fv4 ? fv4.x : 0f);
 						break;
 					case "vec":
 						if (name == "_ScreenParams")
-							m.SetShaderParameter(u, new G.Vector4(target.width, target.height, 1f + 1f / target.width, 1f + 1f / target.height));
+							m.SetShaderParameter(SN.Of(u), new G.Vector4(target.width, target.height, 1f + 1f / target.width, 1f + 1f / target.height));
 						else if (name.EndsWith("_TexelSize"))
 						{
 							var t = Tex(name.Substring(0, name.Length - 10));
 							int w = Math.Max(1, t?.width ?? 1), h = Math.Max(1, t?.height ?? 1);
-							m.SetShaderParameter(u, new G.Vector4(1f / w, 1f / h, w, h));
+							m.SetShaderParameter(SN.Of(u), new G.Vector4(1f / w, 1f / h, w, h));
 						}
 						else if (name.EndsWith("_ST"))
 						{
 							string tn = name.Substring(0, name.Length - 3);
 							var st = um.m_TexST.TryGetValue(tn, out var x) ? x : (Vector2.one, Vector2.zero);
-							m.SetShaderParameter(u, new G.Vector4(st.Item1.x, st.Item1.y, st.Item2.x, st.Item2.y));
+							m.SetShaderParameter(SN.Of(u), new G.Vector4(st.Item1.x, st.Item1.y, st.Item2.x, st.Item2.y));
 						}
 						else if (um.m_Props.TryGetValue(name, out var vv))
 						{
-							if (vv is Color c) m.SetShaderParameter(u, new G.Vector4(c.r, c.g, c.b, c.a));
-							else if (vv is Vector4 v4) m.SetShaderParameter(u, new G.Vector4(v4.x, v4.y, v4.z, v4.w));
-							else if (vv is float vf) m.SetShaderParameter(u, new G.Vector4(vf, 0, 0, 0));
+							if (vv is Color c) m.SetShaderParameter(SN.Of(u), new G.Vector4(c.r, c.g, c.b, c.a));
+							else if (vv is Vector4 v4) m.SetShaderParameter(SN.Of(u), new G.Vector4(v4.x, v4.y, v4.z, v4.w));
+							else if (vv is float vf) m.SetShaderParameter(SN.Of(u), new G.Vector4(vf, 0, 0, 0));
 						}
 						break;
 					case "mat":
 						if (um.m_Props.TryGetValue(name, out var mv) && mv is Matrix4x4 mm)
-							m.SetShaderParameter(u, new G.Projection(new G.Vector4(mm.m00, mm.m10, mm.m20, mm.m30), new G.Vector4(mm.m01, mm.m11, mm.m21, mm.m31), new G.Vector4(mm.m02, mm.m12, mm.m22, mm.m32), new G.Vector4(mm.m03, mm.m13, mm.m23, mm.m33)));
+							m.SetShaderParameter(SN.Of(u), new G.Projection(new G.Vector4(mm.m00, mm.m10, mm.m20, mm.m30), new G.Vector4(mm.m01, mm.m11, mm.m21, mm.m31), new G.Vector4(mm.m02, mm.m12, mm.m22, mm.m32), new G.Vector4(mm.m03, mm.m13, mm.m23, mm.m33)));
 						break;
 				}
 			}
 			// previous contents of the destination (Blend); a never-written RT reads as Unity's cleared black
 			var prev = target.m_Godot;
 			if (prev == m_SelfTex(m)) prev = null;
-			m.SetShaderParameter("u_dst", prev ?? GeneratedShaders.DefaultTex("black"));
+			m.SetShaderParameter(SN.Of("u_dst"), prev ?? GeneratedShaders.DefaultTex("black"));
 		}
 
 		// ------------------------------------------------------------------ GL immediate mode
@@ -355,7 +355,7 @@ namespace CW.Port
 				n.vp.AddChild(n.mesh);
 			}
 			n.mesh.Visible = true;
-			var arrays = new Godot.Collections.Array();
+			using var arrays = new Godot.Collections.Array();
 			arrays.Resize((int)G.Mesh.ArrayType.Max);
 			arrays[(int)G.Mesh.ArrayType.Vertex] = positions;
 			arrays[(int)G.Mesh.ArrayType.TexUV] = uvs;
@@ -369,7 +369,7 @@ namespace CW.Port
 			s_Self = n.vp.GetTexture();
 			var tex = um.GetTexture("_MainTex");
 			Fill(n.mat, e, um, tex, target);
-			n.mat.SetShaderParameter("cw_gl_quad", 1);
+			n.mat.SetShaderParameter(SN.Of("cw_gl_quad"), 1);
 			for (int i = 0; i < 4; i++)
 			{
 				n.mat.SetShaderParameter("cw_gl_pos" + i, new G.Vector4(pv[i].x, pv[i].y, pv[i].z, pv[i].w));
@@ -397,7 +397,7 @@ namespace CW.Port
 			n.vp.RenderTargetUpdateMode = G.SubViewport.UpdateMode.Always;
 			s_ClearShader ??= new G.Shader { Code = "shader_type spatial;\nrender_mode unshaded, fog_disabled, cull_disabled, depth_draw_never;\nuniform vec4 clear_color = vec4(0.0);\nvoid fragment() { ALBEDO = clear_color.rgb; ALPHA = clear_color.a; }\n" };
 			if (n.mat.Shader != s_ClearShader) n.mat.Shader = s_ClearShader;
-			n.mat.SetShaderParameter("clear_color", new G.Vector4(c.r, c.g, c.b, c.a));
+			n.mat.SetShaderParameter(SN.Of("clear_color"), new G.Vector4(c.r, c.g, c.b, c.a));
 			target.m_Godot = n.vp.GetTexture();
 		}
 

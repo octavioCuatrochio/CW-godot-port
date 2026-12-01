@@ -1,0 +1,12 @@
+public enum MenuState
+{
+	GAME = 0,
+	SEARCH_GAMES = 1,
+	SEARCH_CLOSED_GAMES = 2,
+	MAIN = 4,
+	LOADING = 8,
+	SETTINGS = 0x10,
+	RATING = 0x20,
+	POPUP = 0x40,
+	BUYPOPUP = 0x80
+}

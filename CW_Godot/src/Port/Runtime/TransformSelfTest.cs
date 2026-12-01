@@ -50,7 +50,9 @@ namespace CW.Port
 				Rec("TransformDirection", D(leaf.TransformDirection(p), rq * RV(p)) / 10f);
 				Rec("InverseTransformDirection", D(leaf.InverseTransformDirection(p), R.Quaternion.Inverse(rq) * RV(p)) / 10f);
 				Rec("TransformVector", D(leaf.TransformVector(p), m.MultiplyVector(RV(p))) / 100f);
-				Rec("lossyScale", D(leaf.lossyScale, new R.Vector3(ls[0].x * ls[1].x * ls[2].x, ls[0].y * ls[1].y * ls[2].y, ls[0].z * ls[1].z * ls[2].z)));
+				// Unity GetWorldScaleLossy: diagonal of inverse(world rotation) * world rotation-and-scale
+				var iq = R.Quaternion.Inverse(rq);
+				Rec("lossyScale", D(leaf.lossyScale, new R.Vector3((iq * m.MultiplyVector(new R.Vector3(1, 0, 0))).x, (iq * m.MultiplyVector(new R.Vector3(0, 1, 0))).y, (iq * m.MultiplyVector(new R.Vector3(0, 0, 1))).z)));
 				// world setters read back
 				var wp = new U.Vector3(F(20), F(20), F(20)); var wr = Rot();
 				leaf.position = wp; leaf.rotation = wr;

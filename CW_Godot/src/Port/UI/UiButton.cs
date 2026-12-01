@@ -44,7 +44,7 @@ namespace CW.UI
 			MouseFilter = MouseFilterEnum.Stop;
 			m_Bg = new G.NinePatchRect { MouseFilter = MouseFilterEnum.Ignore };
 			m_Label = new G.Label { MouseFilter = MouseFilterEnum.Ignore };
-			m_Label.AddThemeStyleboxOverride("normal", new G.StyleBoxEmpty());   // padding applied by the label rect
+			m_Label.AddThemeStyleboxOverride(SN.Of("normal"), new G.StyleBoxEmpty());   // padding applied by the label rect
 			AddChild(m_Bg); AddChild(m_Label);
 		}
 
@@ -78,7 +78,19 @@ namespace CW.UI
 			Clicked?.Invoke();
 		}
 
+		// perf: a hidden node's _Process computes the same state every frame (not hovered, not pressed, unchanged fields:
+		// only UiDraw changes them, and it shows the node when it does), so after one pass while hidden it stops processing
+		// until it is visible again (Godot sends VisibilityChanged down to visible children when an ancestor is shown)
+		public override void _Notification(int what)
+		{
+			if (what == NotificationVisibilityChanged && !IsProcessing() && IsVisibleInTree()) SetProcess(true);
+		}
 		public override void _Process(double delta)
+		{
+			Step();
+			if (!IsVisibleInTree()) SetProcess(false);
+		}
+		void Step()
 		{
 			var over = Over; var sel = SelectedTex;
 			if (Disabled) { if (over != null) over = Idle; if (sel != null) sel = Idle; }

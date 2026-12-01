@@ -27,25 +27,17 @@ namespace CW.Port
 		public AudioRolloffMode rolloffMode { get; set; }
 		public float panLevel { get; set; } = 1f;  // 0 = 2D, 1 = 3D (Unity 3.x/4.x)
 		internal AnimationCurve m_RolloffCurve;   // serialized rolloffCustomCurve (used when rolloffMode == Custom)
-		public float spatialBlend { get => panLevel; set => panLevel = value; }
 		public float pan { get; set; }
 		public float spread { get; set; }
 		public float dopplerLevel { get; set; } = 1f;
 		public int priority { get; set; } = 128;
 		public bool bypassEffects { get; set; }
-		public bool ignoreListenerVolume { get; set; }
-		public bool ignoreListenerPause { get; set; }
-		public AudioVelocityUpdateMode velocityUpdateMode { get; set; }
 		public float time { get => AudioBridge.GetTime(this); set => AudioBridge.Seek(this, value); }
-		public int timeSamples { get => (int)(time * 44100); set => time = value / 44100f; }
 		public bool isPlaying => AudioBridge.IsPlaying(this);
 		public void Play() => AudioBridge.Play(this, m_Clip, 0f);
 		public void Play(ulong delay) => AudioBridge.Play(this, m_Clip, delay / 44100f);
-		public void PlayDelayed(float delay) => AudioBridge.Play(this, m_Clip, delay);
-		public void PlayScheduled(double time) => Play();
 		public void Stop() => AudioBridge.Stop(this);
 		public void Pause() => AudioBridge.Pause(this, true);
-		public void UnPause() => AudioBridge.Pause(this, false);
 		public void PlayOneShot(AudioClip clip) => PlayOneShot(clip, 1f);
 		public void PlayOneShot(AudioClip clip, float volumeScale) => AudioBridge.OneShot(this, clip, volumeScale);
 		public static void PlayClipAtPoint(AudioClip clip, Vector3 position) => PlayClipAtPoint(clip, position, 1f);
@@ -55,8 +47,6 @@ namespace CW.Port
 			var s = go.AddComponent<AudioSource>(); s.clip = clip; s.volume = volume; s.Play();
 			Object.Destroy(go, clip != null ? clip.length * Math.Max(CW.Port.GameTime.timeScale, 0.01f) : 0f);
 		}
-		public void GetOutputData(float[] samples, int channel) { }
-		public void GetSpectrumData(float[] samples, int channel, FFTWindow window) { }
 		internal override void OnActiveChanged(bool active) { if (!active) Stop(); }
 	}
 	public enum FFTWindow { Rectangular, Triangle, Hamming, Hanning, Blackman, BlackmanHarris }
@@ -68,7 +58,6 @@ namespace CW.Port
 		public float cutoffFrequency { get; set; } = 5000f;
 		public float lowpassResonaceQ { get; set; } = 1f;
 	}
-	public class AudioHighPassFilter : Behaviour { public float cutoffFrequency { get; set; } = 5000f; }
 	/// Unity 4 reverb presets: the serialized m_Room/m_DecayTime/... already hold the preset's values, so the fields are what
 	/// the zone drives (preset 27 = User).
 	public enum AudioReverbPreset { Off = 0, Generic = 1, PaddedCell = 2, Room = 3, Bathroom = 4, Livingroom = 5, Stoneroom = 6, Auditorium = 7, Concerthall = 8, Cave = 9, Arena = 10, Hangar = 11, CarpetedHallway = 12, Hallway = 13, StoneCorridor = 14, Alley = 15, Forest = 16, City = 17, Mountains = 18, Quarry = 19, Plain = 20, ParkingLot = 21, SewerPipe = 22, Underwater = 23, Drugged = 24, Dizzy = 25, Psychotic = 26, User = 27 }
@@ -93,5 +82,4 @@ namespace CW.Port
 		public float roomRolloffFactor { get; set; }
 	}
 	public class AudioReverbFilter : Behaviour { public AudioReverbPreset reverbPreset { get; set; } = AudioReverbPreset.User; }
-	public class AudioEchoFilter : Behaviour { }
 }

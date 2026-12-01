@@ -60,7 +60,7 @@ namespace CW.Port
 			{
 				if (c is Transform || c.m_Destroyed) continue;
 				var nc = (Component)Activator.CreateInstance(c.GetType(), true);
-				nc.m_GameObject = go; go.m_Components.Add(nc); map[c] = nc;
+				nc.m_GameObject = go; go.m_Components.Add(nc); UnityRuntime.ComponentCreated(nc); map[c] = nc;
 				if (nc is MonoBehaviour nmb) UnityRuntime.RegisterBehaviour(nmb);
 			}
 			foreach (var ch in st.m_Children) CloneGo(ch.gameObject, t, map, live);

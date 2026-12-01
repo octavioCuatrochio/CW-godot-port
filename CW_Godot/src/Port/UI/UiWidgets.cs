@@ -11,6 +11,7 @@ namespace CW.UI
 	/// GUIStyles (UiStyleBox), dragging = the shim's GUIRoot.Scrollbar/Slider maths (thumb centred on the cursor).
 	public partial class UiBar : G.Control
 	{
+		public override void _Notification(int what) { }   // perf: see BehaviourNode._Notification
 		public CW.UI.UiStyle Track, Thumb;
 		public bool Horizontal, IsSlider;
 		public float Value, Size2, Start, End;
@@ -113,8 +114,8 @@ namespace CW.UI
 			text ??= "";
 			G.Control n = multiline ? Next<G.TextEdit>() : Next<G.LineEdit>();
 			// UiState.SetNextControlName / UiState.FocusControl
-			if (m_NextName != null) { n.SetMeta("ctl", m_NextName); m_NextName = null; }
-			if (s_Focus != null && n.HasMeta("ctl") && (string)n.GetMeta("ctl") == s_Focus) { if (!n.HasFocus()) n.GrabFocus(); s_Focus = null; }
+			if (m_NextName != null) { n.SetMeta(SN.Of("ctl"), m_NextName); m_NextName = null; }
+			if (s_Focus != null && n.HasMeta(SN.Of("ctl")) && (string)n.GetMeta(SN.Of("ctl")) == s_Focus) { if (!n.HasFocus()) n.GrabFocus(); s_Focus = null; }
 			n.MouseFilter = G.Control.MouseFilterEnum.Stop;
 			n.Position = new G.Vector2(r.x, r.y); n.Size = new G.Vector2(r.width, r.height);
 			if (style != null)
@@ -125,17 +126,17 @@ namespace CW.UI
 					TextureMarginLeft = style.border.left, TextureMarginRight = style.border.right, TextureMarginTop = style.border.top, TextureMarginBottom = style.border.bottom,
 					ContentMarginLeft = style.padding.left, ContentMarginRight = style.padding.right, ContentMarginTop = style.padding.top, ContentMarginBottom = style.padding.bottom,
 				};
-				n.AddThemeStyleboxOverride("normal", sb); n.AddThemeStyleboxOverride("focus", sb); n.AddThemeStyleboxOverride("read_only", sb);
-				n.AddThemeFontOverride("font", UiText.FontOf(style.font ?? CW.UI.UiState.skin.font));
+				n.AddThemeStyleboxOverride(SN.Of("normal"), sb); n.AddThemeStyleboxOverride(SN.Of("focus"), sb); n.AddThemeStyleboxOverride(SN.Of("read_only"), sb);
+				n.AddThemeFontOverride(SN.Of("font"), UiText.FontOf(style.font ?? CW.UI.UiState.skin.font));
 				int fs = style.fontSize > 0 ? style.fontSize : (style.font ?? CW.UI.UiState.skin.font) is { m_NativeSize: > 0 } f ? f.m_NativeSize : 16;
-				n.AddThemeFontSizeOverride("font_size", fs);
+				n.AddThemeFontSizeOverride(SN.Of("font_size"), fs);
 				var tc = style.normal.textColor;
-				n.AddThemeColorOverride("font_color", new G.Color(tc.r * GuiColor.r, tc.g * GuiColor.g, tc.b * GuiColor.b, tc.a * GuiColor.a));
+				n.AddThemeColorOverride(SN.Of("font_color"), new G.Color(tc.r * GuiColor.r, tc.g * GuiColor.g, tc.b * GuiColor.b, tc.a * GuiColor.a));
 			}
-			n.AddThemeColorOverride("background_color", new G.Color(0, 0, 0, 0));   // only the style background is drawn
+			n.AddThemeColorOverride(SN.Of("background_color"), new G.Color(0, 0, 0, 0));   // only the style background is drawn
 			var st = CW.UI.UiState.skin.settings;
-			n.AddThemeColorOverride("caret_color", new G.Color(st.cursorColor.r, st.cursorColor.g, st.cursorColor.b, st.cursorColor.a));
-			n.AddThemeColorOverride("selection_color", new G.Color(st.selectionColor.r, st.selectionColor.g, st.selectionColor.b, st.selectionColor.a));
+			n.AddThemeColorOverride(SN.Of("caret_color"), new G.Color(st.cursorColor.r, st.cursorColor.g, st.cursorColor.b, st.cursorColor.a));
+			n.AddThemeColorOverride(SN.Of("selection_color"), new G.Color(st.selectionColor.r, st.selectionColor.g, st.selectionColor.b, st.selectionColor.a));
 			if (n is G.LineEdit le)
 			{
 				le.Secret = password; le.SecretCharacter = mask.ToString(); le.MaxLength = Math.Max(0, maxLength);
@@ -203,8 +204,8 @@ namespace CW.UI
 			PushGroup(clip);
 			m_Stack.Peek().SavedColor = saved; m_Accum = acc;
 			var content = Next<G.Control>();
-			content.ClipContents = false; content.Modulate = G.Colors.White; content.Rotation = 0f;
-			content.Position = new G.Vector2(view.x - scroll.x, view.y - scroll.y); content.Size = new G.Vector2(view.width, view.height);
+			SetClip(content, false); SetModulate(content, G.Colors.White); SetRotation(content, 0f);
+			SetRect(content, new G.Vector2(view.x - scroll.x, view.y - scroll.y), new G.Vector2(view.width, view.height));
 			m_Stack.Push(new Group { Node = content, SavedColor = GuiColor });
 			m_Touched.Add(content);
 			return scroll;

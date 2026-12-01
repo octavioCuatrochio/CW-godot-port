@@ -96,14 +96,14 @@ namespace CW.Port
 				um.SetFloat("_Cutoff", kCutoff);
 				var gm = GeneratedShaders.Build(um, null, lm, lm ? SceneVisuals.Lightmaps[te.lightmapIndex] : null);
 				if (gm == null) { CW.Port.Log.Warning("[terrain] details: no generated " + shader); continue; }
-				gm.SetShaderParameter("u_layer", te.gameObject.layer);
-				gm.SetShaderParameter("u_lm_from_uv1", false);
+				gm.SetShaderParameter(SN.Of("u_layer"), te.gameObject.layer);
+				gm.SetShaderParameter(SN.Of("u_lm_from_uv1"), false);
 				if (lm)
 				{
 					// ASSUMPTION: the detail mesh's uv1 is the normalized terrain position (FUN_00654f50) and the terrain's whole
 					// lightmap applies, like the terrain itself; how DetailRenderer binds its lightmapIndex was not traced.
-					gm.SetShaderParameter("u_lightmap", SceneVisuals.Lightmaps[te.lightmapIndex].GodotTexture);
-					gm.SetShaderParameter("u_lightmap_st", new G.Vector4(1, 1, 0, 0));
+					gm.SetShaderParameter(SN.Of("u_lightmap"), SceneVisuals.Lightmaps[te.lightmapIndex].GodotTexture);
+					gm.SetShaderParameter(SN.Of("u_lightmap_st"), new G.Vector4(1, 1, 0, 0));
 				}
 				inst.mats[i] = gm;
 			}
@@ -113,8 +113,8 @@ namespace CW.Port
 		{
 			// patches are built lazily: a node may not have its mesh/layers yet (the game changes the terrain lightmap from
 			// UserGraphics.OnLevelLoaded, and an exception there aborted PrefabFactory.LoadLevel -> no server_add -> no join)
-			if (mi == null || !G.GodotObject.IsInstanceValid(mi) || mi.Mesh == null || !mi.HasMeta("cw_layers") || inst.mats == null) return;
-			var layers = mi.GetMeta("cw_layers").AsInt32Array();
+			if (mi == null || !G.GodotObject.IsInstanceValid(mi) || mi.Mesh == null || !mi.HasMeta(SN.Of("cw_layers")) || inst.mats == null) return;
+			var layers = mi.GetMeta(SN.Of("cw_layers")).AsInt32Array();
 			for (int s = 0; s < layers.Length && s < mi.Mesh.GetSurfaceCount(); s++)
 				if (layers[s] >= 0 && layers[s] < inst.mats.Length && inst.mats[layers[s]] != null) mi.SetSurfaceOverrideMaterial(s, inst.mats[layers[s]]);
 		}
@@ -196,13 +196,13 @@ namespace CW.Port
 			{
 				var gm = inst.mats[i];
 				if (gm == null) continue;
-				gm.SetShaderParameter("v_WaveAndDistance", wad);
-				gm.SetShaderParameter("v_CameraPosition", cp);
-				gm.SetShaderParameter("v_WavingTint", wt);
+				gm.SetShaderParameter(SN.Of("v_WaveAndDistance"), wad);
+				gm.SetShaderParameter(SN.Of("v_CameraPosition"), cp);
+				gm.SetShaderParameter(SN.Of("v_WavingTint"), wt);
 				if (td.detailPrototypes[i].renderMode == DetailRenderMode.GrassBillboard)
 				{
-					gm.SetShaderParameter("v_CameraRight", gright);
-					gm.SetShaderParameter("v_CameraUp", gup);
+					gm.SetShaderParameter(SN.Of("v_CameraRight"), gright);
+					gm.SetShaderParameter(SN.Of("v_CameraUp"), gup);
 				}
 			}
 		}
@@ -331,7 +331,7 @@ namespace CW.Port
 			if (layersUsed.Count == 0) return (null, default);
 			var mi = new G.MeshInstance3D { Name = $"patch_{px}_{pz}_{mode}", Mesh = am, Visible = false, CastShadow = G.GeometryInstance3D.ShadowCastingSetting.Off,
 				Layers = RenderLayers.MaskForLayer(inst.te.gameObject.layer) };
-			mi.SetMeta("cw_layers", layersUsed.ToArray());
+			mi.SetMeta(SN.Of("cw_layers"), layersUsed.ToArray());
 			ApplyMaterials(inst, mi);
 			inst.root.AddChild(mi);
 			var b = new Bounds(); b.SetMinMax(bmin, bmax);

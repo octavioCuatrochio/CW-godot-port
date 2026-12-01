@@ -20,7 +20,6 @@ namespace CW.Port
 		public int samples => m_Pcm != null ? m_Pcm.Length / Math.Max(1, m_Channels) : (int)(length * frequency);
 		public int channels => m_Pcm != null ? m_Channels : 2;
 		public int frequency => m_Pcm != null ? m_Rate : 44100;
-		public bool isReadyToPlay => true;
 		public static AudioClip Create(string name, int lengthSamples, int channels, int frequency, bool _3D, bool stream)
 			=> new AudioClip(null, name) { m_Pcm = new float[Math.Max(0, lengthSamples) * Math.Max(1, channels)], m_Channels = Math.Max(1, channels), m_Rate = frequency > 0 ? frequency : 44100 };
 		bool Decode()
@@ -91,8 +90,6 @@ namespace CW.Port
 		internal Godot.Font m_Godot;
 		internal int m_NativeSize;   // Unity Font asset m_FontSize (used when a style's fontSize is 0)
 		public Material material { get; set; }
-		public bool HasCharacter(char c) => m_Godot?.HasChar(c) ?? true;
-		public void RequestCharactersInTexture(string characters, int size = 0, FontStyle style = FontStyle.Normal) { }
 	}
 	public enum FontStyle { Normal = 0, Bold = 1, Italic = 2, BoldAndItalic = 3 }
 

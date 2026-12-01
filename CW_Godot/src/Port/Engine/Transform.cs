@@ -21,7 +21,8 @@ namespace CW.Port
 		internal Vector3 m_LocalPosition { get => FromGodot(g_LocalPosition); set { g_LocalPosition = ToGodot(value); Changed(); } }
 		internal Quaternion m_LocalRotation { get => FromGodot(g_LocalRotation); set { g_LocalRotation = ToGodot(value); Changed(); } }
 		internal Vector3 m_LocalScale { get => new Vector3(g_LocalScale.X, g_LocalScale.Y, g_LocalScale.Z); set { g_LocalScale = new Godot.Vector3(value.x, value.y, value.z); Changed(); } }
-		internal Transform m_Parent;
+		Transform m_ParentF;
+		internal Transform m_Parent { get => m_ParentF; set { if ((object)m_ParentF != value) { m_ParentF = value; GameObject.s_HierStamp++; } } }
 		internal readonly List<Transform> m_Children = new();
 		// Godot binding (REWRITE 3.6a/b): every Transform owns a Node3D from creation (a placeholder until a glb node is bound);
 		// the node tree is the Unity hierarchy and every pose change is written to the node at once (the fields are its read cache)
@@ -34,10 +35,23 @@ namespace CW.Port
 		internal bool m_NodePlaceholder = true;
 		internal Godot.Skeleton3D m_Skeleton; internal int m_Bone = -1;
 		bool m_BoneDirty;   // bone Transforms: pose not yet copied to the Skeleton3D (FlushBonePoses)
-		static int s_Version;  // bumps on any change, invalidates world caches
-		int m_CacheVersion = -1; Godot.Transform3D m_CacheWorld; Godot.Quaternion m_CacheRot;
+		// world cache (perf): valid while this Transform's local pose and its parent's world result are the ones it was built
+		// from; stamps are unique, so a parent's new world stamp invalidates the whole subtree lazily (no global invalidation)
+		static long s_Stamp;
+		long m_LocalVer = ++s_Stamp, m_WorldVer, m_CacheLocalVer = -1, m_CacheParentVer = -1; Transform m_CacheParent;
+		Godot.Transform3D m_CacheWorld; Godot.Quaternion m_CacheRot;
 
-		void Changed() { s_Version++; WriteNode(); MarkBoneDirty(); }
+		void Changed() { m_LocalVer = ++s_Stamp; WriteNode(); MarkBoneDirty(); MarkMoved(); }
+		/// perf: world pose changed since the last physics sync (PhysicsBridge.SyncAll bumps s_MovedEpoch). Marked on this
+		/// Transform and its descendants at most once per epoch (a subtree already marked this epoch is skipped).
+		internal static int s_MovedEpoch = 1;
+		internal int m_MovedEpoch;
+		void MarkMoved()
+		{
+			if (m_MovedEpoch == s_MovedEpoch) return;
+			m_MovedEpoch = s_MovedEpoch;
+			for (int i = 0; i < m_Children.Count; i++) m_Children[i].MarkMoved();
+		}
 		static readonly System.Collections.Generic.HashSet<string> s_BadRot = new();
 		/// the pose goes to the node immediately (Godot draws/attaches from it; no end-of-frame sync)
 		void WriteNode()
@@ -65,16 +79,20 @@ namespace CW.Port
 
 		void UpdateCache()
 		{
-			if (m_CacheVersion == s_Version) return;
+			long pv = 0;
+			if (m_Parent != null) { m_Parent.UpdateCache(); pv = m_Parent.m_WorldVer; }
+			if (m_CacheLocalVer == m_LocalVer && m_CacheParentVer == pv && m_CacheParent == m_Parent) return;
 			var local = new Godot.Transform3D(new Godot.Basis(g_LocalRotation.Normalized()) * Godot.Basis.FromScale(g_LocalScale), g_LocalPosition);   // T * R * S
-			if (m_Parent != null) { m_Parent.UpdateCache(); m_CacheWorld = m_Parent.m_CacheWorld * local; m_CacheRot = Unit(m_Parent.m_CacheRot * g_LocalRotation); }
+			if (m_Parent != null) { m_CacheWorld = m_Parent.m_CacheWorld * local; m_CacheRot = Unit(m_Parent.m_CacheRot * g_LocalRotation); }
 			else { m_CacheWorld = local; m_CacheRot = Unit(g_LocalRotation); }
-			m_CacheVersion = s_Version;
+			m_CacheLocalVer = m_LocalVer; m_CacheParentVer = pv; m_CacheParent = m_Parent; m_WorldVer = ++s_Stamp;
 		}
 		/// world transform in Godot space (engine side: bridges, nodes)
 		internal Godot.Transform3D GodotWorld { get { UpdateCache(); return m_CacheWorld; } }
 		internal Godot.Vector3 GodotPosition { get { UpdateCache(); return m_CacheWorld.Origin; } }
 		internal Godot.Quaternion GodotRotation { get { UpdateCache(); return m_CacheRot; } }
+		/// changes whenever the world pose changes (PhysX geometry cache key)
+		internal long WorldVersion { get { UpdateCache(); return m_WorldVer; } }
 		/// world position / rotation set in Godot space (engine side: physics write-back)
 		internal void SetGodotPosition(Godot.Vector3 g) { if (m_Parent != null) { m_Parent.UpdateCache(); g = m_Parent.m_CacheWorld.AffineInverse() * g; } g_LocalPosition = g; Changed(); }
 		internal void SetGodotRotation(Godot.Quaternion g) { g = Unit(g); if (m_Parent != null) { m_Parent.UpdateCache(); g = m_Parent.m_CacheRot.Inverse() * g; } g_LocalRotation = Unit(g); Changed(); }
@@ -119,7 +137,16 @@ namespace CW.Port
 		public Vector3 eulerAngles { get => rotation.eulerAngles; set => rotation = Quaternion.Euler(value); }
 		public Vector3 lossyScale
 		{
-			get { var s = g_LocalScale; for (var p = m_Parent; p != null; p = p.m_Parent) s *= p.g_LocalScale; return new Vector3(s.X, s.Y, s.Z); }
+			// Unity Transform::GetWorldScaleLossy: the diagonal of inverse(world rotation) * world rotation-and-scale
+			// (parentRS * R * S). With rotated children of non-uniformly scaled parents this is not the product of the
+			// local scales (bay5's fence boxes: the product made them 0.145 thick instead of 0.099, and the server's
+			// PhysX boxes are built from this value). The x mirror between the spaces leaves the diagonal unchanged.
+			get
+			{
+				UpdateCache();
+				var m = new Godot.Basis(m_CacheRot).Transposed() * m_CacheWorld.Basis;
+				return new Vector3(m.Row0.X, m.Row1.Y, m.Row2.Z);
+			}
 		}
 		/// Unity's right (+x in Unity) is -x in Godot space (REWRITE 4.1b-2)
 		public Vector3 right { get => rotation * new Vector3(-1f, 0f, 0f); set => rotation = Quaternion.FromToRotation(new Vector3(-1f, 0f, 0f), value); }
@@ -148,9 +175,6 @@ namespace CW.Port
 		public Transform root { get { var t = this; while (t.m_Parent != null) t = t.m_Parent; return t; } }
 		public int childCount => m_Children.Count;
 		public Transform GetChild(int index) => m_Children[index];
-		public int GetSiblingIndex() => m_Parent == null ? 0 : m_Parent.m_Children.IndexOf(this);
-		public void SetAsFirstSibling() { if (m_Parent == null) return; m_Parent.m_Children.Remove(this); m_Parent.m_Children.Insert(0, this); MoveNodeInParent(true); }
-		public void SetAsLastSibling() { if (m_Parent == null) return; m_Parent.m_Children.Remove(this); m_Parent.m_Children.Add(this); MoveNodeInParent(false); }
 		/// the node's sibling order follows the Unity order (message traversal walks the nodes)
 		/// after binding a node tree (glb scene/prefab clone): child Transforms' nodes in Unity's child order, behind the
 		/// node's own non-Transform children (meshes, skeletons, hosts)
@@ -164,7 +188,6 @@ namespace CW.Port
 			}
 		}
 		void MoveNodeInParent(bool first) { var p = m_Node?.GetParent(); if (p != null) p.MoveChild(m_Node, first ? 0 : -1); }
-		public void DetachChildren() { foreach (var c in m_Children.ToArray()) c.parent = null; }
 		public bool IsChildOf(Transform p) { for (var t = this; t != null; t = t.m_Parent) if (t == p) return true; return false; }
 		public IEnumerator GetEnumerator() => m_Children.ToList().GetEnumerator();
 		/// Unity Find: path relative to this transform, '/' separated, direct name match per level.

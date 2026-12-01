@@ -7,7 +7,7 @@ using G = Godot;
 
 namespace CW.Port
 {
-	/// Dev switch `--cw-selftest <when>`: exercises shim APIs from PLAN.md's `[c]` items inside a running match and prints
+	/// Dev switch `--cw-selftest <when>`: exercises shim APIs from HISTORY.md (PLAN)'s `[c]` items inside a running match and prints
 	/// `[selftest] PASS|FAIL|INFO <item>: <measured values>`. Phase 1 runs at the trigger, phase 2 ~90 frames later
 	/// (render callbacks, screenshot file, physics). Expected values are Unity's documented behaviour, nothing invented.
 	internal static class SelfTest
@@ -40,6 +40,7 @@ namespace CW.Port
 			Try("waits", CW.Port.WaitProbe.Begin);
 			Try("transform", () => CW.Port.TransformSelfTest.Run(R));
 			Try("space", () => CW.Port.SpaceSelfTest.Run(R));
+			Try("physx", () => CW.Port.Px.PxSelfTest.Run(R));
 			Try("animation", () => CW.Port.AnimationSelfTest.Run(R));
 			Try("animation blend", () => CW.Port.AnimationBlend.BeginCompare(60));   // reported after 60 frames
 			Try("SendMessage options", () =>
@@ -167,9 +168,9 @@ namespace CW.Port
 				// generated material uniforms with no value of their own must follow the global, including later changes
 				var gv = Material.Global("_WeaponScale"); var users = GeneratedShaders.GlobalUsers("_WeaponScale");
 				if (gv is not Vector4 g4) { I("Shader.SetGlobal fallback", $"global _WeaponScale={gv}, {users.Count} materials fall back to it"); return; }
-				int ok = users.Count(x => x.m.GetShaderParameter(x.u).AsVector4().IsEqualApprox(new G.Vector4(g4.x, g4.y, g4.z, g4.w)));
+				int ok = users.Count(x => x.m.GetShaderParameter(SN.Of(x.u)).AsVector4().IsEqualApprox(new G.Vector4(g4.x, g4.y, g4.z, g4.w)));
 				var probe = new Vector4(g4.x, g4.y, g4.z + 0.125f, g4.w); Shader.SetGlobalVector("_WeaponScale", probe);
-				int ok2 = users.Count(x => x.m.GetShaderParameter(x.u).AsVector4().IsEqualApprox(new G.Vector4(probe.x, probe.y, probe.z, probe.w)));
+				int ok2 = users.Count(x => x.m.GetShaderParameter(SN.Of(x.u)).AsVector4().IsEqualApprox(new G.Vector4(probe.x, probe.y, probe.z, probe.w)));
 				Shader.SetGlobalVector("_WeaponScale", g4);
 				R(users.Count > 0 && ok == users.Count && ok2 == users.Count, "Shader.SetGlobal fallback", $"_WeaponScale={g4}: {ok}/{users.Count} materials carry it; after a change {ok2}/{users.Count} follow");
 			});

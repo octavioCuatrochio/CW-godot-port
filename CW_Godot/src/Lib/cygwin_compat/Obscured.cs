@@ -1,6 +1,6 @@
 // Replacement for the obfuscated anti-cheat library cygwin_x32 (decompiles to invalid IL).
 // Obscured* only hid values from memory editors; semantically they are the wrapped value.
-// CygWin32L was the connection-emulation/cheat-check hook; offline it has nothing to check.
+// CygWin32L (the connection-emulation/cheat-check hook) is in CygWin32L.cs, reimplemented from the decompilation.
 using System;
 using System.Collections.Generic;
 
@@ -103,22 +103,5 @@ namespace cygwin_x32.ObscuredTypes
 		public override bool Equals(object obj) => obj is ObscuredVector3 o && o.v == v;
 		public override int GetHashCode() => v.GetHashCode();
 		public override string ToString() => v.ToString();
-	}
-}
-
-namespace cygwin_x32
-{
-	public class CygWin32L
-	{
-		public string EmuHost;
-		public List<string> SystemInfo;
-		public int UserId;
-		private static CygWin32L instance;
-		public static CygWin32L Instance => instance ??= new CygWin32L();
-		public event Action<string> OnEmuFailure;
-		public event Action OnJsonDataFalse;
-		public int GetEmuState() => 0;
-		public void EmulateUniCon(string hostInfo = null) { }
-		public bool GayCheck() => false;
 	}
 }

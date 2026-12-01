@@ -60,6 +60,22 @@ namespace CW.Port
 			SceneManagerShim.Load = (name, additive) =>
 			{
 				string json = name switch { "splash" => "Levels/splash.unity.json", _ => $"Scenes/buildplayer-{name}.unity.json" };
+				// a level the in-game converter wrote (HISTORY.md (CONVERTER)) wins over the shipped data
+				// used only when asked for (CW_CONVERTED_ROOT) or when every bundle is converted (UnityLoader.UseConverted)
+				string conv = !UnityLoader.UseConverted ? null : $"data/unity/maps/{name}/Scenes/buildplayer-{name}.unity.json";
+				if (conv != null && System.IO.File.Exists(System.IO.Path.Combine(UnityLoader.ConvertedRoot, conv)))
+				{
+					CW.Port.App.isLoadingLevel = true;
+					if (!additive)
+						foreach (var go in Object.FindObjectsOfType<GameObject>().Where(g => g.transform.parent == null && !g.m_DontDestroy).ToArray()) go.DestroyNow();
+					UnityLoader.LoadingAdditive = additive;
+					try { UnityLoader.LoadFile(UnityLoader.ConvertedScheme + conv, asPrefab: false); } finally { UnityLoader.LoadingAdditive = false; }
+					if (!additive) { CW.Port.App.loadedLevelName = name; CW.Port.App.loadedLevel = SceneManagerShim.Levels.IndexOf(name); CW.Port.GameTime.LevelLoaded(); }
+					CW.Port.App.isLoadingLevel = false;
+					UnityRuntime.BroadcastAll("OnLevelWasLoaded", CW.Port.App.loadedLevel);
+					CW.Port.Log.Info($"[converted] level {name} from {UnityLoader.ConvertedRoot}");
+					return new AsyncOperation();
+				}
 				if (!G.FileAccess.FileExists("res://data/unity/" + json)) json = WebScene(name) ?? json;   // scene from a downloaded bundle
 				if (!G.FileAccess.FileExists("res://data/unity/" + json)) {
 					// Unity 4's text, as in the original's output_log.txt (training_add: 404 on the CDN, the game carries on)

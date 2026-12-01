@@ -14,7 +14,6 @@ namespace CW.Port
 		public static implicit operator LayerMask(int intVal) => new LayerMask { m_Mask = intVal };
 		public static string LayerToName(int layer) => layer >= 0 && layer < 32 ? ProjectSettingsData.Layers[layer] : "";
 		public static int NameToLayer(string layerName) { for (int i = 0; i < 32; i++) if (ProjectSettingsData.Layers[i] == layerName) return i; return -1; }
-		public static int GetMask(params string[] layerNames) { int m = 0; foreach (var n in layerNames) { int l = NameToLayer(n); if (l >= 0) m |= 1 << l; } return m; }
 	}
 
 	public struct RaycastHit
@@ -28,7 +27,6 @@ namespace CW.Port
 		public Transform transform => rigidbody != null ? rigidbody.transform : m_Collider?.transform;
 		public Vector2 textureCoord => m_UV;
 		public Vector2 lightmapCoord => m_UV;
-		public int triangleIndex => m_Triangle;
 		public Vector3 barycentricCoordinate => Vector3.zero;
 	}
 
@@ -46,7 +44,6 @@ namespace CW.Port
 		public Collider collider { get; internal set; }
 		public Transform transform => collider?.transform;
 		public GameObject gameObject => collider?.gameObject;
-		public ContactPoint[] contacts { get; internal set; } = Array.Empty<ContactPoint>();
 		public Vector3 impactForceSum => Vector3.zero;
 	}
 	public class ControllerColliderHit
@@ -65,6 +62,7 @@ namespace CW.Port
 	public class Collider : Component
 	{
 		internal Godot.CollisionObject3D m_Body;     // StaticBody3D / Area3D / CharacterBody3D owning the shape
+		internal Godot.CollisionObject3D m_SyncedBody; internal Godot.Transform3D m_SyncedXf; internal int m_SyncedStamp;   // perf: last pose PhysicsBridge wrote
 		internal Godot.CollisionShape3D m_Shape;
 		bool m_Enabled = true; bool m_IsTrigger;
 		public bool enabled { get => m_Enabled; set { m_Enabled = value; PhysicsBridge.Refresh(this); } }
@@ -114,7 +112,6 @@ namespace CW.Port
 		Mesh m_Mesh;
 		public Mesh sharedMesh { get => m_Mesh; set { m_Mesh = value; ShapeChanged(); } }
 		public bool convex { get; set; }
-		public bool smoothSphereCollisions { get; set; }
 	}
 	public class WheelCollider : Collider { }
 
@@ -129,16 +126,10 @@ namespace CW.Port
 		public float stepOffset { get; set; } = 0.3f;
 		public float skinWidth { get; set; } = 0.08f;
 		public float minMoveDistance { get; set; }
-		public bool detectCollisions { get; set; } = true;
 		public bool isGrounded => (collisionFlags & CollisionFlags.Below) != 0;
 		public Vector3 velocity { get; internal set; }
 		public CollisionFlags collisionFlags { get; internal set; }
 		public CollisionFlags Move(Vector3 motion) => PhysicsBridge.MoveController(this, motion);
-		public bool SimpleMove(Vector3 speed)
-		{
-			Vector3 m = speed * CW.Port.GameTime.deltaTime; m.y += Physics.gravity.y * CW.Port.GameTime.deltaTime;
-			Move(m); return isGrounded;
-		}
 	}
 
 	public class Rigidbody : Component
@@ -167,25 +158,15 @@ namespace CW.Port
 		public Vector3 position { get => transform.position; set { transform.position = value; PhysicsBridge.Teleport(this); } }
 		public Quaternion rotation { get => transform.rotation; set { transform.rotation = value; PhysicsBridge.Teleport(this); } }
 		public RigidbodyInterpolation interpolation { get; set; }
-		public int solverIterationCount { get; set; } = 7;
-		public float sleepVelocity { get; set; } = 0.14f;
-		public float sleepAngularVelocity { get; set; } = 0.14f;
-		public float maxAngularVelocity { get; set; } = 7f;
-		public bool detectCollisions { get; set; } = true;
 		public void AddForce(Vector3 force, ForceMode mode = ForceMode.Force) => PhysicsBridge.AddForce(this, force, mode);
 		public void AddForce(float x, float y, float z, ForceMode mode = ForceMode.Force) => AddForce(new Vector3(x, y, z), mode);
-		public void AddRelativeForce(Vector3 force, ForceMode mode = ForceMode.Force) => AddForce(transform.TransformDirection(force), mode);
 		public void AddTorque(Vector3 torque, ForceMode mode = ForceMode.Force) => PhysicsBridge.AddTorque(this, torque, mode);
-		public void AddRelativeTorque(Vector3 torque, ForceMode mode = ForceMode.Force) => AddTorque(transform.TransformDirection(torque), mode);
-		public void AddForceAtPosition(Vector3 force, Vector3 position, ForceMode mode = ForceMode.Force) => PhysicsBridge.AddForceAt(this, force, position, mode);
 		public void AddExplosionForce(float explosionForce, Vector3 explosionPosition, float explosionRadius, float upwardsModifier = 0f, ForceMode mode = ForceMode.Force)
 		{
 			Vector3 d = worldCenterOfMass - explosionPosition; float dist = d.magnitude; if (dist > explosionRadius && explosionRadius > 0) return;
 			float f = explosionRadius > 0 ? explosionForce * (1f - dist / explosionRadius) : explosionForce;
 			Vector3 dir = d.normalized; dir.y += upwardsModifier; AddForce(dir.normalized * f, mode);
 		}
-		public void MovePosition(Vector3 position) { transform.position = position; PhysicsBridge.Teleport(this); }
-		public void MoveRotation(Quaternion rot) { transform.rotation = rot; PhysicsBridge.Teleport(this); }
 		public void Sleep() { PhysicsBridge.Sleep(this, true); }
 		public void WakeUp() { PhysicsBridge.Sleep(this, false); }
 		public bool IsSleeping() => PhysicsBridge.IsSleeping(this);
@@ -226,12 +207,6 @@ namespace CW.Port
 		public const int DefaultRaycastLayers = kDefaultRaycastLayers;
 		public const int AllLayers = kAllLayers;
 		public static Vector3 gravity { get; set; } = new Vector3(0, -9.81f, 0);
-		public static float minPenetrationForPenalty { get; set; } = 0.01f;
-		public static float bounceThreshold { get; set; } = 2f;
-		public static float sleepVelocity { get; set; } = 0.15f;
-		public static float sleepAngularVelocity { get; set; } = 0.14f;
-		public static float maxAngularVelocity { get; set; } = 7f;
-		public static int solverIterationCount { get; set; } = 7;
 		public static bool raycastsHitTriggers { get; set; } = true;
 
 		public static bool Raycast(Vector3 origin, Vector3 direction, float distance = Mathf.Infinity, int layerMask = DefaultRaycastLayers) => PhysicsBridge.Raycast(origin, direction, out _, distance, layerMask);
@@ -243,11 +218,7 @@ namespace CW.Port
 		public static bool Linecast(Vector3 start, Vector3 end, int layerMask = DefaultRaycastLayers) => Linecast(start, end, out _, layerMask);
 		public static bool Linecast(Vector3 start, Vector3 end, out RaycastHit hitInfo, int layerMask = DefaultRaycastLayers) { Vector3 d = end - start; return PhysicsBridge.Raycast(start, d, out hitInfo, d.magnitude, layerMask); }
 		public static Collider[] OverlapSphere(Vector3 position, float radius, int layerMask = AllLayers) => PhysicsBridge.OverlapSphere(position, radius, layerMask);
-		public static bool CheckSphere(Vector3 position, float radius, int layerMask = DefaultRaycastLayers) => OverlapSphere(position, radius, layerMask).Length > 0;
 		public static bool CheckCapsule(Vector3 start, Vector3 end, float radius, int layerMask = DefaultRaycastLayers) => PhysicsBridge.CapsuleCast(start, end, radius, Vector3.up, out _, 0f, layerMask, overlapOnly: true);
-		public static bool SphereCast(Vector3 origin, float radius, Vector3 direction, out RaycastHit hitInfo, float distance = Mathf.Infinity, int layerMask = DefaultRaycastLayers) => PhysicsBridge.CapsuleCast(origin, origin, radius, direction, out hitInfo, distance, layerMask);
-		public static bool SphereCast(Ray ray, float radius, float distance = Mathf.Infinity, int layerMask = DefaultRaycastLayers) => PhysicsBridge.CapsuleCast(ray.origin, ray.origin, radius, ray.direction, out _, distance, layerMask);
-		public static bool SphereCast(Ray ray, float radius, out RaycastHit hitInfo, float distance = Mathf.Infinity, int layerMask = DefaultRaycastLayers) => PhysicsBridge.CapsuleCast(ray.origin, ray.origin, radius, ray.direction, out hitInfo, distance, layerMask);
 		public static RaycastHit[] SphereCastAll(Ray ray, float radius, float distance = Mathf.Infinity, int layerMask = DefaultRaycastLayers) => PhysicsBridge.CapsuleCast(ray.origin, ray.origin, radius, ray.direction, out var h, distance, layerMask) ? new[] { h } : Array.Empty<RaycastHit>();
 		public static bool CapsuleCast(Vector3 point1, Vector3 point2, float radius, Vector3 direction, out RaycastHit hitInfo, float distance = Mathf.Infinity, int layerMask = DefaultRaycastLayers) => PhysicsBridge.CapsuleCast(point1, point2, radius, direction, out hitInfo, distance, layerMask);
 		public static bool CapsuleCast(Vector3 point1, Vector3 point2, float radius, Vector3 direction, float distance = Mathf.Infinity, int layerMask = DefaultRaycastLayers) => PhysicsBridge.CapsuleCast(point1, point2, radius, direction, out _, distance, layerMask);

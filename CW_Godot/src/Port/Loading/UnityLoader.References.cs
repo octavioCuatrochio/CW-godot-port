@@ -40,6 +40,22 @@ namespace CW.Port
 			var img = G.Image.CreateFromData(w, h, true, G.Image.Format.Rgba8, data.ToArray());
 			return G.ImageTexture.CreateFromImage(img);
 		}
+		/// a converted texture: the PNG read raw (no editor import), mipmaps generated when the original had them
+		static G.FontFile LoadConvertedFont(string abs) { var f = new G.FontFile(); f.LoadDynamicFont(abs); return f; }
+		/// a converted clip as the converter wrote it: Ogg Vorbis (most), WAV (20 clips), MP3
+		static G.AudioStream LoadConvertedAudio(string path) => System.IO.Path.GetExtension(path).ToLowerInvariant() switch
+		{
+			".wav" => G.AudioStreamWav.LoadFromFile(path),
+			".mp3" => G.AudioStreamMP3.LoadFromFile(path),
+			_ => G.AudioStreamOggVorbis.LoadFromFile(path),
+		};
+		static G.Texture2D ConvertedTexture(string res, JVal e)
+		{
+			var img = G.Image.LoadFromFile(ConvertedAbs(res));
+			if (img == null || img.IsEmpty()) return null;
+			img.GenerateMipmaps();   // always: the ported shaders (sky, generated) sample with mipmapped filters, which an image without mips leaves black
+			return G.ImageTexture.CreateFromImage(img);
+		}
 		static readonly Dictionary<string, string> s_BuiltinMeshes = new() { ["10202"] = "Cube", ["10206"] = "Cylinder", ["10207"] = "Sphere", ["10208"] = "Capsule", ["10209"] = "Plane" };
 		static Object Ref(JVal r, Type t, Ctx ctx)
 		{
@@ -97,16 +113,24 @@ namespace CW.Port
 					t0 = LoadTiming.Start();
 					if (e.TryGetProperty("import", out var imp0) && Str(imp0, "textureType") == "5")   // TextureImporter type 5 = Cubemap
 					{
-						var strip = G.GD.Load<G.Texture2D>(res).GetImage();
+						var strip = res.StartsWith(ConvertedScheme) ? G.Image.LoadFromFile(ConvertedAbs(res)) : G.GD.Load<G.Texture2D>(res)?.GetImage();
 						if (strip != null && strip.GetHeight() == strip.GetWidth() * 6) { o = Cubemap.FromStrip(strip, System.IO.Path.GetFileNameWithoutExtension(path)); LoadTiming.Stop("texture load (res:// + mips)", t0); break; }
 					}
-					var tex = new Texture2D(UnityMipChain(res) ?? G.GD.Load<G.Texture2D>(res), System.IO.Path.GetFileNameWithoutExtension(path));
+					var tex = new Texture2D(res.StartsWith(ConvertedScheme) ? ConvertedTexture(res, e) : UnityMipChain(res) ?? G.GD.Load<G.Texture2D>(res), System.IO.Path.GetFileNameWithoutExtension(path));
 					if (e.TryGetProperty("import", out var imp)) { if (Str(imp, "wrapMode") == "1") tex.wrapMode = TextureWrapMode.Clamp; if (int.TryParse(Str(imp, "filterMode"), out int fm)) tex.filterMode = (FilterMode)fm; }
 					o = tex; LoadTiming.Stop("texture load (res:// + mips)", t0); break;
 				}
-				case "audio": { var res = Str(e, "res"); if (res != null) { t0 = LoadTiming.Start(); o = new AudioClip(G.GD.Load<G.AudioStream>(res), System.IO.Path.GetFileNameWithoutExtension(Str(e, "path"))); LoadTiming.Stop("audio load (res://)", t0); } break; }
-				case "font": { var res = Str(e, "res"); if (res != null) o = new Font { m_Godot = G.GD.Load<G.FontFile>(res), name = System.IO.Path.GetFileNameWithoutExtension(Str(e, "path")) }; break; }
-				case "mesh": o = SceneVisuals.LoadMesh(Str(e, "glb"), System.IO.Path.GetFileNameWithoutExtension(Str(e, "path"))); break;
+				case "audio": { var res = Str(e, "res"); if (res != null) { t0 = LoadTiming.Start(); o = new AudioClip(res.StartsWith(ConvertedScheme) ? LoadConvertedAudio(ConvertedAbs(res)) : G.GD.Load<G.AudioStream>(res), System.IO.Path.GetFileNameWithoutExtension(Str(e, "path"))); LoadTiming.Stop("audio load (res://)", t0); } break; }
+				case "font": { var res = Str(e, "res"); if (res != null) o = new Font { m_Godot = res.StartsWith(ConvertedScheme) ? LoadConvertedFont(ConvertedAbs(res)) : G.GD.Load<G.FontFile>(res), name = System.IO.Path.GetFileNameWithoutExtension(Str(e, "path")) }; break; }
+				case "mesh":
+					o = SceneVisuals.LoadMesh(Str(e, "glb"), System.IO.Path.GetFileNameWithoutExtension(Str(e, "path")));
+					if (o is Mesh sm && sm.m_BindPoses.Length == 0 && e.TryGetProperty("bindposes", out var bpj) && bpj.ValueKind == System.Text.Json.JsonValueKind.Array)
+					{
+						var f = bpj.EnumerateArray().Select(x => (float)x.GetDouble()).ToArray(); var bp = new Matrix4x4[f.Length / 16];
+						for (int i = 0; i < bp.Length; i++) for (int br = 0; br < 4; br++) for (int bc = 0; bc < 4; bc++) bp[i][br, bc] = f[i * 16 + br * 4 + bc];   // row-major e{r}{c}
+						sm.m_BindPoses = bp;
+					}
+					break;
 				case "clip": o = LoadClip(Str(e, "json")); break;
 				case "shader": o = Shader.Find(Str(e, "name")); break;
 				case "prefab":
@@ -375,7 +399,7 @@ namespace CW.Port
 
 		static AnimationClip LoadClip(string json)
 		{
-			var d = Parse(Root + json);
+			var d = Parse(DataPath(json));
 			var clip = new AnimationClip { name = Str(d, "name") ?? "", wrapMode = (WrapMode)I(d, "wrapMode"), frameRate = F(d, "sampleRate") };
 			void Add(string key, int kind, int n)
 			{

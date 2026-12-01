@@ -52,10 +52,8 @@ namespace CW.UI
 		{
 			if (textColor == null || textColor.Length < 7) textColor = "#FFFFFF";
 			var s = Settings(textColor);
-			if (l.Text != text) l.Text = text;
-			l.AddThemeFontOverride("font", s.Font);
-			l.AddThemeFontSizeOverride("font_size", textSize);
-			l.AddThemeColorOverride("font_color", new G.Color(s.Color.R * tint.R, s.Color.G * tint.G, s.Color.B * tint.B, tint.A));
+			SetText(l, text);
+			Style(l, s.Font, textSize, new G.Color(s.Color.R * tint.R, s.Color.G * tint.G, s.Color.B * tint.B, tint.A));
 		}
 
 		/// MainGUI.TextField (not editable): optional "[#rrggbb]" prefix overrides the colour; invalid hex = black;
@@ -71,10 +69,8 @@ namespace CW.UI
 			float r = 0, g = 0, b = 0;
 			if (System.Text.RegularExpressions.Regex.IsMatch(textColor.Substring(1, 6), "^[0-9,A-F,a-f]+$"))
 			{ r = Convert.ToInt32(textColor.Substring(1, 2), 16); g = Convert.ToInt32(textColor.Substring(3, 2), 16); b = Convert.ToInt32(textColor.Substring(5, 2), 16); }
-			if (l.Text != text) l.Text = text;
-			l.AddThemeFontOverride("font", font);
-			l.AddThemeFontSizeOverride("font_size", textSize);
-			l.AddThemeColorOverride("font_color", new G.Color(r / 256f * tint.R, g / 256f * tint.G, b / 256f * tint.B, tint.A));
+			SetText(l, text);
+			Style(l, font, textSize, new G.Color(r / 256f * tint.R, g / 256f * tint.G, b / 256f * tint.B, tint.A));
 		}
 
 		/// MainGUI.CalcWidth: skin.textArea CalcMinMaxWidth = unwrapped text width + textArea padding (3 + 3)
@@ -88,7 +84,7 @@ namespace CW.UI
 		/// TextAnchor (UpperLeft 0 … LowerRight 8) on a Label
 		public static void Align(G.Label l, CW.UI.TextAnchor a)
 		{
-			l.HorizontalAlignment = (G.HorizontalAlignment)((int)a % 3);
+			l.HorizontalAlignment = (G.HorizontalAlignment)((int)a % 3); State(l).HAlign = l.HorizontalAlignment;
 			l.VerticalAlignment = (G.VerticalAlignment)((int)a / 3);
 		}
 
@@ -100,32 +96,80 @@ namespace CW.UI
 			float padLeft = 0f, float padRight = 0f, float padTop = 3f, float padBottom = 3f)
 		{
 			float ix = x + padLeft, iy = y + padTop, iw = w - padLeft - padRight, ih = h - padTop - padBottom;
-			var font = l.GetThemeFont("font"); int fs = l.GetThemeFontSize("font_size");
-			var size = wordWrap
-				? font.GetMultilineStringSize(l.Text, G.HorizontalAlignment.Left, iw, fs, -1, G.TextServer.LineBreakFlag.WordBound | G.TextServer.LineBreakFlag.Mandatory)
-				: font.GetMultilineStringSize(l.Text, G.HorizontalAlignment.Left, -1, fs);
+			var st = State(l);
+			var font = st.Font ?? l.GetThemeFont(SN.Of("font")); int fs = st.Font != null ? st.Size : l.GetThemeFontSize(SN.Of("font_size"));
+			// perf: the text block size is measured again only when what it depends on changed
+			string text = TextOf(l, st);
+			if (st.MText != text || st.MFont != font || st.MSize != fs || st.MWrap != wordWrap || (wordWrap && st.MWidth != iw))
+			{
+				st.MSizeV = wordWrap
+					? font.GetMultilineStringSize(text, G.HorizontalAlignment.Left, iw, fs, -1, G.TextServer.LineBreakFlag.WordBound | G.TextServer.LineBreakFlag.Mandatory)
+					: font.GetMultilineStringSize(text, G.HorizontalAlignment.Left, -1, fs);
+				st.MText = text; st.MFont = font; st.MSize = fs; st.MWrap = wordWrap; st.MWidth = iw;
+			}
+			var size = st.MSizeV;
 			int hA = (int)a % 3, vA = (int)a / 3;
 			float top = vA == 0 ? iy : vA == 1 ? iy + (ih - size.Y) * 0.5f : iy + ih - size.Y;
-			l.AddThemeStyleboxOverride("normal", s_NoPad);
-			l.AddThemeConstantOverride("line_spacing", 0);
-			l.AutowrapMode = wordWrap ? G.TextServer.AutowrapMode.Word : G.TextServer.AutowrapMode.Off;
-			l.HorizontalAlignment = (G.HorizontalAlignment)hA;
-			l.VerticalAlignment = G.VerticalAlignment.Top;
-			l.GrowHorizontal = hA == 0 ? G.Control.GrowDirection.End : hA == 1 ? G.Control.GrowDirection.Both : G.Control.GrowDirection.Begin;
-			l.Position = new G.Vector2(ix, top);
-			l.Size = new G.Vector2(iw, size.Y);
-			if (!wordWrap && hA != 0 && size.X > iw)
-				l.Position = new G.Vector2(hA == 1 ? ix + (iw - size.X) * 0.5f : ix + iw - size.X, top);
+			if (!st.Placed)
+			{
+				st.Placed = true;
+				l.AddThemeStyleboxOverride(SN.Of("normal"), s_NoPad);
+				l.AddThemeConstantOverride(SN.Of("line_spacing"), 0);
+				l.VerticalAlignment = G.VerticalAlignment.Top;
+			}
+			var wrapMode = wordWrap ? G.TextServer.AutowrapMode.Word : G.TextServer.AutowrapMode.Off;
+			// perf: wrap/alignment/grow kept C#-side (read from the node once); UiText is their only writer
+			st.Wrap ??= l.AutowrapMode; st.HAlign ??= l.HorizontalAlignment; st.Grow ??= l.GrowHorizontal;
+			if (st.Wrap != wrapMode) { l.AutowrapMode = wrapMode; st.Wrap = wrapMode; }
+			if ((int)st.HAlign.Value != hA) { l.HorizontalAlignment = (G.HorizontalAlignment)hA; st.HAlign = (G.HorizontalAlignment)hA; }
+			var grow = hA == 0 ? G.Control.GrowDirection.End : hA == 1 ? G.Control.GrowDirection.Both : G.Control.GrowDirection.Begin;
+			if (st.Grow != grow) { l.GrowHorizontal = grow; st.Grow = grow; }
+			var pos = new G.Vector2(ix, top);
+			if (!wordWrap && hA != 0 && size.X > iw) pos = new G.Vector2(hA == 1 ? ix + (iw - size.X) * 0.5f : ix + iw - size.X, top);
+			var sz = new G.Vector2(iw, size.Y);
+			// Godot order kept: Position, then Size (a Size change re-applies the grow direction from the new position)
+			if (st.Pos != pos || st.Sz != sz || !st.PosSet) { l.Position = new G.Vector2(ix, top); l.Size = sz; if (pos.X != ix) l.Position = pos; st.Pos = pos; st.Sz = sz; st.PosSet = true; }
 		}
+		/// font/size/colour overrides written only when they change (each write re-themes the label)
+		internal static void Style(G.Label l, G.Font font, int size, G.Color color)
+		{
+			var st = State(l);
+			if (st.Font != font) { l.AddThemeFontOverride(SN.Of("font"), font); st.Font = font; }
+			if (st.Size != size) { l.AddThemeFontSizeOverride(SN.Of("font_size"), size); st.Size = size; }
+			if (!st.ColorSet || st.Color != color) { l.AddThemeColorOverride(SN.Of("font_color"), color); st.Color = color; st.ColorSet = true; }
+		}
+		/// perf: the label's text kept C#-side (reading Label.Text back marshals a string every call); every write to a
+		/// Label's text in the UI goes through here
+		internal static void SetText(G.Label l, string text)
+		{
+			var st = State(l);
+			if (!st.TextKnown) { st.Text = l.Text; st.TextKnown = true; }
+			if (st.Text != text) { l.Text = text; st.Text = text; }
+		}
+		static string TextOf(G.Label l, LabelState st)
+		{
+			if (!st.TextKnown) { st.Text = l.Text; st.TextKnown = true; }
+			return st.Text;
+		}
+		sealed class LabelState
+		{
+			public string Text; public bool TextKnown;
+			public G.TextServer.AutowrapMode? Wrap; public G.HorizontalAlignment? HAlign; public G.Control.GrowDirection? Grow;
+			public G.Font Font; public int Size = -1; public G.Color Color; public bool ColorSet;
+			public bool Placed, PosSet; public G.Vector2 Pos, Sz;
+			public string MText; public G.Font MFont; public int MSize; public bool MWrap; public float MWidth; public G.Vector2 MSizeV;
+		}
+		static readonly System.Runtime.CompilerServices.ConditionalWeakTable<G.Label, LabelState> s_State = new();
+		static LabelState State(G.Label l) => s_State.GetOrCreateValue(l);
 		static readonly G.StyleBoxEmpty s_NoPad = new();
 
 		/// UiState.Label(rect, text, style) for a label generated by ui_scenes.style_label (padding/anchor/wrap in metadata)
 		public static void PlaceStyled(G.Label l, string text, float x, float y, float w, float h, G.Color? tint = null)
 		{
-			if (l.Text != text) l.Text = text;
+			SetText(l, text);
 			if (tint is { } t) l.Modulate = t;
-			var p = (G.Vector4)l.GetMeta("pad");
-			Place(l, x, y, w, h, (CW.UI.TextAnchor)(int)l.GetMeta("anchor"), (bool)l.GetMeta("wrap"), p.X, p.Y, p.Z, p.W);
+			var p = (G.Vector4)l.GetMeta(SN.Of("pad"));
+			Place(l, x, y, w, h, (CW.UI.TextAnchor)(int)l.GetMeta(SN.Of("anchor")), (bool)l.GetMeta(SN.Of("wrap")), p.X, p.Y, p.Z, p.W);
 		}
 
 		static readonly System.Text.RegularExpressions.Regex s_Tags = new(@"</?(b|i|color|size)(=[^>]*)?>", System.Text.RegularExpressions.RegexOptions.IgnoreCase);

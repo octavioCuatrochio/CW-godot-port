@@ -64,21 +64,51 @@ namespace CW.Port
 		}
 
 		// ---------------------------------------------------------------- registry
-		internal static void Register(GameObject go) { s_Objects.Add(go); }
+		internal static void Register(GameObject go) { s_Objects.Add(go); s_CompStamp++; }
+		/// perf: bumps when a component or GameObject is created (FindObjectOfType's cache key, with GameObject.s_HierStamp)
+		internal static long s_CompStamp;
 		internal static void Unregister(GameObject go) { s_Objects.Remove(go); }
 		internal static void OnComponentAdded(Component c)
 		{
+			s_CompStamp++; BumpType(c);
 			if (c is MonoBehaviour mb)
 			{
-				s_Behaviours.Add(mb);
+				s_Behaviours.Add(mb); s_BehaviourSet.Add(mb); NoteWillRender(mb); NoteFixed(mb);
 				CW.Port.BehaviourNode.Attach(mb);
 				if (!c.gameObject.m_IsPrefabAsset && c.gameObject.activeInHierarchy) AwakeAndEnable(mb);
 			}
 			if (c is Animation an) CW.Port.AnimationHost.Attach(an);
 			ComponentHooks.OnAdded(c);
 		}
-		internal static void RegisterBehaviour(MonoBehaviour mb) { if (!s_Behaviours.Contains(mb)) { s_Behaviours.Add(mb); CW.Port.BehaviourNode.Attach(mb); } }
-		internal static void ComponentReady(Component c) { if (c is Animation an) CW.Port.AnimationHost.Attach(an); ComponentHooks.OnAdded(c); }
+		internal static void RegisterBehaviour(MonoBehaviour mb) { if (s_BehaviourSet.Add(mb)) { s_Behaviours.Add(mb); NoteWillRender(mb); NoteFixed(mb); CW.Port.BehaviourNode.Attach(mb); } }
+		static readonly HashSet<MonoBehaviour> s_BehaviourSet = new();   // perf: membership of s_Behaviours
+		// perf: FixedUpdate scripts in s_Behaviours order with bound delegates (was ToArray + reflection Invoke on every script)
+		static readonly List<(MonoBehaviour mb, Action call)> s_Fixed = new();
+		static (MonoBehaviour mb, Action call)[] s_FixedArr; 
+		static void NoteFixed(MonoBehaviour mb)
+		{
+			var m = Method(mb.GetType(), "FixedUpdate");
+			if (m == null) return;
+			Action call;
+			if (m.GetParameters().Length != 0) call = () => m.Invoke(mb, null);
+			else try { call = (Action)Delegate.CreateDelegate(typeof(Action), mb, m); } catch (ArgumentException) { call = () => m.Invoke(mb, null); }
+			s_Fixed.Add((mb, call)); s_FixedArr = null;
+		}
+		static void RunFixedUpdate()
+		{
+			var arr = s_FixedArr ??= s_Fixed.ToArray();
+			foreach (var (mb, call) in arr)
+			{
+				if (!mb.m_Enabled || mb.m_Destroyed || mb.gameObject.m_IsPrefabAsset || !s_Started.Contains(mb) || !mb.gameObject.activeInHierarchy) continue;
+				try { call(); }
+				catch (TargetInvocationException ex) { CW.Port.Log.Exception(ex.InnerException ?? ex); }
+				catch (Exception ex) { CW.Port.Log.Exception(ex); }
+			}
+		}
+		/// behaviours whose script has OnWillRenderObject (CameraBridge; perf: no scene scan per camera)
+		internal static readonly List<MonoBehaviour> WillRenderBehaviours = new();
+		static void NoteWillRender(MonoBehaviour mb) { if (Method(mb.GetType(), "OnWillRenderObject") != null) WillRenderBehaviours.Add(mb); }
+		internal static void ComponentReady(Component c) { s_CompStamp++; BumpType(c); if (c is Animation an) CW.Port.AnimationHost.Attach(an); ComponentHooks.OnAdded(c); }
 		internal static void AwakeAndEnable(MonoBehaviour mb)
 		{
 			if (s_Awoken.Add(mb)) Call(mb, "Awake");
@@ -97,7 +127,8 @@ namespace CW.Port
 			if (mb.m_Enabled && mb.gameObject.activeInHierarchy && s_Awoken.Contains(mb)) Call(mb, "OnDisable");
 			if (s_Awoken.Contains(mb)) Call(mb, "OnDestroy");
 			CancelInvoke(mb, null); CW.Port.Routine.StopAll(mb);
-			s_Behaviours.Remove(mb); s_PendingStart.Remove(mb); s_Started.Remove(mb); s_Awoken.Remove(mb);
+			if (s_BehaviourSet.Remove(mb)) { s_Behaviours.Remove(mb); int fi = s_Fixed.FindIndex(x => x.mb == (object)mb); if (fi >= 0) { s_Fixed.RemoveAt(fi); s_FixedArr = null; } }
+			s_PendingStart.Remove(mb); s_Started.Remove(mb); s_Awoken.Remove(mb);
 			CW.Port.BehaviourNode.Detach(mb);
 		}
 		internal static void OnEnabledChanged(Behaviour b)
@@ -151,15 +182,88 @@ namespace CW.Port
 			return null;
 		}
 		public static IEnumerable<GameObject> FindGameObjectsWithTag(string tag) => s_Objects.Where(g => !g.m_Destroyed && !g.m_IsPrefabAsset && g.m_Tag == tag && g.activeInHierarchy);
+		// perf: FindObjectsOfType(T) keeps, per type, every matching component of a live non-template GameObject (active or
+		// not) in scan order; the list is rebuilt only after a component of T (or a subtype) was created, and each call
+		// applies the destroyed/template/active filter to it, so the result equals a full scan.
+		static readonly Dictionary<Type, long> s_TypeStamp = new();
+		static readonly Dictionary<Type, (long stamp, List<Component> all)> s_FindAll = new();
+		/// every component joins its GameObject through here (all creation paths): FindObject(s)OfType caches see it
+		internal static void ComponentCreated(Component c) { s_CompStamp++; BumpType(c); }
+		static void BumpType(Component c)
+		{
+			for (var t = c.GetType(); t != null && t != typeof(object); t = t.BaseType)
+				s_TypeStamp[t] = s_TypeStamp.TryGetValue(t, out var v) ? v + 1 : 1;
+		}
 		public static Object[] FindObjectsOfType(Type type, bool includeInactive = false)
 		{
-			if (typeof(GameObject).IsAssignableFrom(type)) return s_Objects.Where(g => !g.m_Destroyed && !g.m_IsPrefabAsset && (includeInactive || g.activeInHierarchy)).ToArray();
-			var found = s_Objects.Where(g => !g.m_Destroyed && !g.m_IsPrefabAsset && (includeInactive || g.activeInHierarchy))
-				.SelectMany(g => g.m_Components).Where(c => !c.m_Destroyed && type.IsInstanceOfType(c)).ToArray();
-			// Unity returns an array whose runtime element type is the requested type (game code casts to T[])
-			var arr = (Object[])Array.CreateInstance(typeof(Object).IsAssignableFrom(type) ? type : typeof(Object), found.Length);
-			for (int i = 0; i < found.Length; i++) arr[i] = found[i];
+			if (!typeof(Component).IsAssignableFrom(type) || type.IsInterface) return FindObjectsOfTypeScan(type, includeInactive);
+			long st = s_TypeStamp.TryGetValue(type, out var v) ? v : 0;
+			if (!s_FindAll.TryGetValue(type, out var e) || e.stamp != st)
+			{
+				var list = new List<Component>();
+				foreach (var g in s_Objects)
+				{
+					if (g.m_Destroyed || g.m_IsPrefabAsset) continue;
+					var cs = g.m_Components;
+					for (int i = 0; i < cs.Count; i++) { var c = cs[i]; if (!c.m_Destroyed && type.IsInstanceOfType(c)) list.Add(c); }
+				}
+				s_FindAll[type] = e = (st, list);
+			}
+			var found = new List<Object>(e.all.Count);
+			int dead = 0;
+			foreach (var c in e.all)
+			{
+				var g = c.m_GameObject;
+				if (c.m_Destroyed || g == null || g.m_Destroyed) { dead++; continue; }
+				if (g.m_IsPrefabAsset || !(includeInactive || g.activeInHierarchy)) continue;
+				found.Add(c);
+			}
+			if (dead > 64 && dead > e.all.Count / 2) e.all.RemoveAll(c => c.m_Destroyed || c.m_GameObject == null || c.m_GameObject.m_Destroyed);
+			var arr = (Object[])Array.CreateInstance(type, found.Count);
+			for (int i = 0; i < found.Count; i++) arr[i] = found[i];
 			return arr;
+		}
+		static Object[] FindObjectsOfTypeScan(Type type, bool includeInactive)
+		{
+			// perf: plain loops (same filter and order as the former LINQ chain)
+			var found = new List<Object>();
+			bool goType = typeof(GameObject).IsAssignableFrom(type);
+			foreach (var g in s_Objects)
+			{
+				if (g.m_Destroyed || g.m_IsPrefabAsset || !(includeInactive || g.activeInHierarchy)) continue;
+				if (goType) { found.Add(g); continue; }
+				var cs = g.m_Components;
+				for (int i = 0; i < cs.Count; i++) { var c = cs[i]; if (!c.m_Destroyed && type.IsInstanceOfType(c)) found.Add(c); }
+			}
+			if (goType) { var ga = new GameObject[found.Count]; for (int i = 0; i < ga.Length; i++) ga[i] = (GameObject)found[i]; return ga; }   // typed like Unity (game code casts to GameObject[])
+			// Unity returns an array whose runtime element type is the requested type (game code casts to T[])
+			var arr = (Object[])Array.CreateInstance(typeof(Object).IsAssignableFrom(type) ? type : typeof(Object), found.Count);
+			for (int i = 0; i < found.Count; i++) arr[i] = found[i];
+			return arr;
+		}
+		/// the first object FindObjectsOfType(type) would return, without building the array
+		// perf: the game polls singletons with FindObjectOfType every frame (SingletoneComponent.Instance); the scan result is
+		// reused while the scene is unchanged (same result as a new scan)
+		static readonly Dictionary<Type, (Object o, long comp, long hier)> s_FindOne = new();
+		public static Object FindObjectOfType(Type type)
+		{
+			// exact: reused only while no object/component was created and nothing was activated, re-parented or destroyed
+			if (s_FindOne.TryGetValue(type, out var hit) && hit.comp == s_CompStamp && hit.hier == GameObject.s_HierStamp) return hit.o;
+			var r = FindObjectOfTypeScan(type);
+			s_FindOne[type] = (r, s_CompStamp, GameObject.s_HierStamp);
+			return r;
+		}
+		static Object FindObjectOfTypeScan(Type type)
+		{
+			bool goType = typeof(GameObject).IsAssignableFrom(type);
+			foreach (var g in s_Objects)
+			{
+				if (g.m_Destroyed || g.m_IsPrefabAsset || !g.activeInHierarchy) continue;
+				if (goType) return g;
+				var cs = g.m_Components;
+				for (int i = 0; i < cs.Count; i++) { var c = cs[i]; if (!c.m_Destroyed && type.IsInstanceOfType(c)) return c; }
+			}
+			return null;
 		}
 		internal static GameObject CreatePrimitive(PrimitiveType type) { var g = new GameObject(type.ToString()); ComponentHooks.MakePrimitive(g, type); return g; }
 
@@ -223,8 +327,9 @@ namespace CW.Port
 			{
 				s_FixedAccum -= CW.Port.GameTime.fixedDeltaTime; steps++;
 				CW.Port.GameTime.inFixedTimeStep = true; CW.Port.GameTime.fixedTime += CW.Port.GameTime.fixedDeltaTime; CW.Port.GameTime.fixedUnscaledTime += CW.Port.GameTime.fixedDeltaTime;
-				ForEachActive("FixedUpdate");
+				RunFixedUpdate();
 				Physics?.Invoke();
+				CW.Port.Px.PxController.Simulate();   // PhysX kinematic targets (controller proxies) take effect
 				CW.Port.GameTime.inFixedTimeStep = false;
 			}
 			CW.Net.GameNet.Poll();   // Unity: incoming network messages before Update

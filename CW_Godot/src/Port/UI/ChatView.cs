@@ -76,8 +76,8 @@ namespace CW.UI
 				// TextField(editable) = TextArea in the label style: text at the padding (0, 3), no background
 				m_Edit.Position = new G.Vector2(r.Position.X, r.Position.Y + 3f);
 				m_Edit.Size = new G.Vector2(r.Size.X, System.Math.Max(r.Size.Y - 6f, 1f));
-				m_Edit.AddThemeFontOverride("font", tahoma);
-				m_Edit.AddThemeFontSizeOverride("font_size", 10);
+				m_Edit.AddThemeFontOverride(SN.Of("font"), tahoma);
+				m_Edit.AddThemeFontSizeOverride(SN.Of("font_size"), 10);
 				if (m_Edit.Text != f.Msg) m_Edit.Text = f.Msg;
 				if (!m_Edit.HasFocus()) m_Edit.GrabFocus();   // UiState.FocusControl("chat")
 			}
@@ -119,7 +119,7 @@ namespace CW.UI
 			string bb = UiText.ToBBCode(Helpers.ColoredText(text, color) + " " + info.msg);
 			if (row.text.Text != bb) row.text.Text = bb;
 			var baseColor = UiText.SettingsColor(text2 + "_Tahoma");
-			row.text.AddThemeColorOverride("default_color", new G.Color(baseColor.R, baseColor.G, baseColor.B, 1f));
+			row.text.AddThemeColorOverride(SN.Of("default_color"), new G.Color(baseColor.R, baseColor.G, baseColor.B, 1f));
 			row.text.Modulate = tint;
 			row.text.Position = new G.Vector2(2f, -1f + 3f);
 			row.text.Size = new G.Vector2(185f, System.Math.Max(num - 6f, 1f));
@@ -131,10 +131,10 @@ namespace CW.UI
 			var root = new G.Control { MouseFilter = MouseFilterEnum.Ignore, ClipContents = true };
 			var bg = new G.TextureRect { MouseFilter = MouseFilterEnum.Ignore, ExpandMode = G.TextureRect.ExpandModeEnum.IgnoreSize };
 			var text = new G.RichTextLabel { MouseFilter = MouseFilterEnum.Ignore, BbcodeEnabled = true, ScrollActive = false, AutowrapMode = G.TextServer.AutowrapMode.Word };
-			text.AddThemeFontOverride("normal_font", UiText.Tahoma);
-			text.AddThemeFontSizeOverride("normal_font_size", 10);
-			text.AddThemeConstantOverride("line_separation", 0);
-			text.AddThemeStyleboxOverride("normal", new G.StyleBoxEmpty());
+			text.AddThemeFontOverride(SN.Of("normal_font"), UiText.Tahoma);
+			text.AddThemeFontSizeOverride(SN.Of("normal_font_size"), 10);
+			text.AddThemeConstantOverride(SN.Of("line_separation"), 0);
+			text.AddThemeStyleboxOverride(SN.Of("normal"), new G.StyleBoxEmpty());
 			root.AddChild(bg); root.AddChild(text);
 			m_Group.AddChild(root);
 			m_Rows.Add((root, bg, text));

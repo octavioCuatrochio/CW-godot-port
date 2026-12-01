@@ -30,43 +30,84 @@ namespace CW.Port
 			return GM.Q(Quaternion.SlerpUnclamped(GM.U(a), GM.U(b), t));
 		}
 
-		/// the pose the Animation's active states give, from the current local poses (`cur`); only the channels a clip drives
+		/// the pose the Animation's active states give, from the current local poses (`cur`); only the channels a clip drives.
+		/// perf: same iteration orders and float operations as the LINQ version it replaces (layers high to low, states in
+		/// m_States order, curves in clip order, channels in first-touched order), on collections reused between calls.
+		/// The returned dictionary is reused by the next call.
+		sealed class LayerEntry { public (Transform, int) key; public float wsum; public readonly List<(AnimationState s, G.Vector4 v)> vals = new(); }
+		// perf (lossless): within one Evaluate every key is a distinct live Transform, so reference equality answers exactly
+		// what Object.Equals (CompareBaseObjects) does, without its alive checks; enumeration stays insertion-ordered
+		sealed class RefCmp : IEqualityComparer<Transform>, IEqualityComparer<(Transform, int)>
+		{
+			public static readonly RefCmp I = new();
+			public bool Equals(Transform a, Transform b) => ReferenceEquals(a, b);
+			public int GetHashCode(Transform t) => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(t);
+			public bool Equals((Transform, int) a, (Transform, int) b) => ReferenceEquals(a.Item1, b.Item1) && a.Item2 == b.Item2;
+			public int GetHashCode((Transform, int) k) => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(k.Item1) * 4 + k.Item2;
+		}
+		static readonly Dictionary<Transform, Pose> s_Res = new(RefCmp.I);
+		static readonly List<AnimationState> s_Active = new();
+		static readonly List<int> s_Layers = new();
+		static readonly Dictionary<(Transform, int), LayerEntry> s_LayerIdx = new(RefCmp.I);
+		static readonly List<LayerEntry> s_LayerOrder = new(), s_EntryPool = new();
+		static readonly Dictionary<(Transform, int), Acc> s_Acc = new(RefCmp.I);
+		static readonly List<((Transform, int) key, Acc a)> s_AccOrder = new();
+		static readonly List<Acc> s_AccPool = new();
+		static readonly Dictionary<(Transform, int), float> s_Consumed = new(RefCmp.I);
 		internal static Dictionary<Transform, Pose> Evaluate(Animation an, Func<Transform, Pose> cur)
 		{
-			var res = new Dictionary<Transform, Pose>();
-			var active = an.m_States.Where(s => s.m_Enabled && s.m_Weight > 0f && s.m_Clip != null).ToList();
+			var res = s_Res; res.Clear();
+			var active = s_Active; active.Clear();
+			foreach (var st in an.m_States) if (st.m_Enabled && st.m_Weight > 0f && st.m_Clip != null) active.Add(st);
 			if (active.Count == 0) return res;
 			Pose Now(Transform t) => res.TryGetValue(t, out var p) ? p : cur(t);
-			var acc = new Dictionary<(Transform, int), Acc>();
-			var consumed = new Dictionary<(Transform, int), float>();
+			s_Acc.Clear(); s_AccOrder.Clear(); s_Consumed.Clear();
+			int accUsed = 0, entryUsed = 0;
 			// layers from highest to lowest; each gets the weight the higher layers left; additive states go on top afterwards
-			foreach (var layerGroup in active.Where(s => s.blendMode != AnimationBlendMode.Additive).GroupBy(s => s.layer).OrderByDescending(g => g.Key))
+			s_Layers.Clear();
+			foreach (var st in active) if (st.blendMode != AnimationBlendMode.Additive && !s_Layers.Contains(st.layer)) s_Layers.Add(st.layer);
+			s_Layers.Sort((x, y) => y.CompareTo(x));
+			foreach (int layer in s_Layers)
 			{
-				var layerAdds = new Dictionary<(Transform, int), (float wsum, List<(AnimationState s, G.Vector4 v)> vals)>();
-				foreach (var s in layerGroup)
+				s_LayerIdx.Clear(); s_LayerOrder.Clear();
+				foreach (var s in active)
 				{
+					if (s.blendMode == AnimationBlendMode.Additive || s.layer != layer) continue;
 					float t = an.StateTime(s);
-					foreach (var tc in s.m_Clip.m_Curves)
+					var curves = s.m_Clip.m_Curves; var trs = an.CurveTransforms(s.m_Clip);
+					for (int ci = 0; ci < curves.Count; ci++)
 					{
-						var tr = an.Resolve(tc.path); if (tr == null || !an.Mixes(s, tr)) continue;
+						var tc = curves[ci];
+						var tr = trs[ci]; if (!tr) trs[ci] = tr = an.Resolve(tc.path);
+						if (tr == null || !an.Mixes(s, tr)) continue;
 						var v = V4(s.m_Clip.Sample(tc, t));
 						if (tc.kind == 1) v = Normalized4(v);
 						var key = (tr, tc.kind);
-						if (!layerAdds.TryGetValue(key, out var e)) e = (0f, new());
-						e.vals.Add((s, v)); e.wsum += s.m_Weight; layerAdds[key] = e;
+						if (!s_LayerIdx.TryGetValue(key, out var e))
+						{
+							if (entryUsed == s_EntryPool.Count) s_EntryPool.Add(new LayerEntry());
+							e = s_EntryPool[entryUsed++]; e.key = key; e.wsum = 0f; e.vals.Clear();
+							s_LayerIdx[key] = e; s_LayerOrder.Add(e);
+						}
+						e.vals.Add((s, v)); e.wsum += s.m_Weight;
 					}
 				}
-				foreach (var kv in layerAdds)
+				foreach (var e in s_LayerOrder)
 				{
-					float left = 1f - (consumed.TryGetValue(kv.Key, out var c) ? c : 0f); if (left <= 0f) continue;
-					float norm = kv.Value.wsum > 1f ? 1f / kv.Value.wsum : 1f;
-					if (!acc.TryGetValue(kv.Key, out var a)) acc[kv.Key] = a = new Acc();
+					float left = 1f - (s_Consumed.TryGetValue(e.key, out var c) ? c : 0f); if (left <= 0f) continue;
+					float norm = e.wsum > 1f ? 1f / e.wsum : 1f;
+					if (!s_Acc.TryGetValue(e.key, out var a))
+					{
+						if (accUsed == s_AccPool.Count) s_AccPool.Add(new Acc());
+						a = s_AccPool[accUsed++]; a.pos = a.scl = default; a.rot = default; a.wp = a.wr = a.ws = 0f; a.firstRot = default; a.hasRot = false;
+						s_Acc[e.key] = a; s_AccOrder.Add((e.key, a));
+					}
 					float used = 0f;
-					foreach (var (s, v) in kv.Value.vals)
+					foreach (var (s, v) in e.vals)
 					{
 						float w = s.m_Weight * norm * left; used += w;
-						if (kv.Key.Item2 == 0) { a.pos += V3(v) * w; a.wp += w; }
-						else if (kv.Key.Item2 == 2) { a.scl += V3(v) * w; a.ws += w; }
+						if (e.key.Item2 == 0) { a.pos += V3(v) * w; a.wp += w; }
+						else if (e.key.Item2 == 2) { a.scl += V3(v) * w; a.ws += w; }
 						else
 						{
 							var q = Q(v); var vv = v;
@@ -74,13 +115,13 @@ namespace CW.Port
 							a.rot += vv * w; a.wr += w;
 						}
 					}
-					consumed[kv.Key] = (consumed.TryGetValue(kv.Key, out var c2) ? c2 : 0f) + used;
+					s_Consumed[e.key] = (s_Consumed.TryGetValue(e.key, out var c2) ? c2 : 0f) + used;
 				}
 			}
-			foreach (var kv in acc)
+			foreach (var (key, a) in s_AccOrder)
 			{
-				var tr = kv.Key.Item1; var a = kv.Value; var p = Now(tr);
-				switch (kv.Key.Item2)
+				var tr = key.Item1; var p = Now(tr);
+				switch (key.Item2)
 				{
 					case 0: p.pos = a.wp >= 1f - 1e-5f ? a.pos : a.pos + p.pos * (1f - a.wp); p.hasPos = true; break;
 					case 2: p.scl = a.ws >= 1f - 1e-5f ? a.scl : a.scl + p.scl * (1f - a.ws); p.hasScl = true; break;
@@ -94,8 +135,9 @@ namespace CW.Port
 				res[tr] = p;
 			}
 			// additive: value(t) - value(0) of the state, on top of the blended result
-			foreach (var s in active.Where(x => x.blendMode == AnimationBlendMode.Additive))
+			foreach (var s in active)
 			{
+				if (s.blendMode != AnimationBlendMode.Additive) continue;
 				float t = an.StateTime(s);
 				foreach (var tc in s.m_Clip.m_Curves)
 				{
@@ -167,11 +209,12 @@ namespace CW.Port
 			var node = an.gameObject.transform.m_Node;
 			if (node == null || !G.GodotObject.IsInstanceValid(node)) return;
 			var h = new AnimationHost { m_Anim = an, Name = "Animation", ProcessPriority = Priority };
-			h.SetMeta("cw_host", true);
+			h.SetMeta(SN.Of("cw_host"), true);
 			an.m_Host = h;
 			node.AddChild(h);
 		}
 		internal static void Detach(Animation an) { if (an.m_Host != null && G.GodotObject.IsInstanceValid(an.m_Host)) an.m_Host.QueueFree(); an.m_Host = null; }
+		public override void _Notification(int what) { }   // perf: see BehaviourNode._Notification
 		public override void _Process(double delta)
 		{
 			if (!UnityRuntime.FrameRunning || m_Anim == null) return;

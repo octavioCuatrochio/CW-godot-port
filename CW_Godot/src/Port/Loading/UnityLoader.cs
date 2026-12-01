@@ -17,6 +17,28 @@ namespace CW.Port
 	public static partial class UnityLoader
 	{
 		const string Root = "res://data/unity/";
+		/// HISTORY.md (CONVERTER) phase E: the in-game converter's output (CW_CONVERTED_ROOT, else user://converted when it exists).
+		/// Its guid_index is merged over the shipped one; its paths are "converted://<relative to that root>".
+		internal const string ConvertedScheme = "converted://";
+		/// CW_CONVERTED_ROOT, else the install folder's converted data (InstallDir: <dir>/converted), else user://converted;
+		/// null while none holds a guid index. Re-resolved after the launcher changes the install folder (InstallDir.Set).
+		internal static string ConvertedRoot { get { if (!s_ConvResolved) { s_ConvRoot = ResolveConvertedRoot(); s_ConvResolved = true; } return s_ConvRoot; } }
+		static string s_ConvRoot; static bool s_ConvResolved;
+		internal static void ResetConvertedRoot() => s_ConvResolved = false;
+		static string ResolveConvertedRoot()
+		{
+			var env = System.Environment.GetEnvironmentVariable("CW_CONVERTED_ROOT");
+			if (!string.IsNullOrEmpty(env)) return env;
+			static bool Has(string r) => r != null && System.IO.File.Exists(System.IO.Path.Combine(r, "data/unity/guid_index.json"));
+			if (Has(InstallDir.Converted)) return InstallDir.Converted;
+			var u = G.ProjectSettings.GlobalizePath("user://converted");
+			return Has(u) ? u : null;
+		}
+		/// converted data is used when asked for (CW_CONVERTED_ROOT) or once the launcher converted every downloaded bundle
+		internal static bool UseConverted => ConvertedRoot != null && (!string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("CW_CONVERTED_ROOT")) || CW.Port.Bundles.ConvertedMarker.Complete);
+		internal static string ConvertedAbs(string p) => ConvertedRoot == null ? null : System.IO.Path.Combine(ConvertedRoot, p.Substring(ConvertedScheme.Length));
+		/// a data file named by the index or a scene path: shipped (relative to Root) or converted ("converted://...")
+		internal static string DataPath(string rel) => rel.StartsWith(ConvertedScheme) ? ConvertedAbs(rel) : Root + rel;
 		const string BinRoot = "res://data/unity_bin/";
 		const BindingFlags BF = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 		static Dictionary<string, JVal> s_Index;
@@ -42,14 +64,48 @@ namespace CW.Port
 			try { return JVal.FromJson(JsonDocument.Parse(G.FileAccess.GetFileAsString(resPath)).RootElement); }
 			finally { LoadTiming.Stop("json parse (file read + JsonDocument)", t0); }
 		}
+		static string s_MergedConverted;
 		internal static void Init()
 		{
-			if (s_Index != null) return;
-			s_Index = new();
-			foreach (var p in Parse(Root + "guid_index.json").EnumerateObject()) s_Index[p.Name] = p.Value;
-			Resources.Loader = (path, type) => null;
+			if (s_Index == null)
+			{
+				s_Index = new();
+				if (G.FileAccess.FileExists(Root + "guid_index.json"))
+					foreach (var p in Parse(Root + "guid_index.json").EnumerateObject()) s_Index[p.Name] = p.Value;
+				Resources.Loader = (path, type) => null;
+			}
+			// the converted index is merged whenever the converted root changes, not only at the first lookup: the launcher
+			// converts (or the player picks an install folder) after the index was first built, then boots the game in the
+			// same process; with the index built once, a converted scene's references (scripts: Main) resolved to nothing
+			string cr = ConvertedRoot;
+			if (cr != null && cr != s_MergedConverted && System.IO.File.Exists(System.IO.Path.Combine(cr, "data/unity/guid_index.json")))
+			{
+				s_MergedConverted = cr;
+				// converted entries: their "json" is relative to the converted data root -> "converted://data/unity/<json>"
+				var ci = System.Text.Json.Nodes.JsonNode.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(cr, "data/unity/guid_index.json")))!.AsObject();
+				foreach (var (g, v) in ci)
+				{
+					var o = v!.AsObject();
+					if (o["json"] is { } jn) o["json"] = ConvertedScheme + "data/unity/" + (string)jn;
+					s_Index[g] = JVal.FromJson(JsonDocument.Parse(o.ToJsonString()).RootElement);
+				}
+				CW.Port.Log.Info($"[converted] {ci.Count} index entries from {cr}");
+			}
 		}
 		static string Str(JVal e, string k) => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+		/// AssetRipper could not resolve the project's custom tags and wrote "unknown_<n>" (n = 20000 + index in the
+		/// TagManager list): map them back, so tag checks such as bullet penetration (piercesAll/Heavy/Medium/Light) see
+		/// the real names
+		static string TagFromJson(string t)
+		{
+			if (t == null) return "Untagged";
+			if (t.StartsWith("unknown_") && int.TryParse(t.AsSpan(8), out int n))
+			{
+				ProjectSettingsData.Load();
+				if (n >= 20000 && n - 20000 < ProjectSettingsData.Tags.Length) return ProjectSettingsData.Tags[n - 20000];
+			}
+			return t;
+		}
 		internal static JVal? IndexEntry(string guid) => guid != null && s_Index.TryGetValue(guid, out var e) ? e : null;
 
 		// ------------------------------------------------------------ file -> objects
@@ -58,7 +114,7 @@ namespace CW.Port
 			if (!s_FileCache.TryGetValue(jsonRel, out var d))
 			{
 				d = new();
-				foreach (var p in Parse(Root + jsonRel).GetProperty("objects").EnumerateObject()) d[p.Name] = p.Value;
+				foreach (var p in Parse(DataPath(jsonRel)).GetProperty("objects").EnumerateObject()) d[p.Name] = p.Value;
 				s_FileCache[jsonRel] = d;
 			}
 			return d;
@@ -91,7 +147,7 @@ namespace CW.Port
 			{
 				if (AsInt(o.GetProperty("class")) != 1) continue;
 				var d = o.GetProperty("data");
-				var go = new GameObject(Str(d, "m_Name") ?? "", live: true) { m_IsPrefabAsset = asPrefab, m_Layer = d.TryGetProperty("m_Layer", out var l) ? AsInt(l) : 0, m_Tag = Str(d, "m_TagString") ?? "Untagged" };
+				var go = new GameObject(Str(d, "m_Name") ?? "", live: true) { m_IsPrefabAsset = asPrefab, m_Layer = d.TryGetProperty("m_Layer", out var l) ? AsInt(l) : 0, m_Tag = TagFromJson(Str(d, "m_TagString")) };
 				go.m_ActiveSelf = !d.TryGetProperty("m_IsActive", out var a) || AsInt(a) != 0;
 				ctx.created[fid] = go;
 			}
@@ -113,7 +169,7 @@ namespace CW.Port
 						Type t = ComponentType(cls, cdata);
 						if (t == null) { continue; }
 						comp = (Component)Activator.CreateInstance(t, true);
-						comp.m_GameObject = go; go.m_Components.Add(comp);
+						comp.m_GameObject = go; go.m_Components.Add(comp); UnityRuntime.ComponentCreated(comp);
 						if (comp is MonoBehaviour mb) UnityRuntime.RegisterBehaviour(mb);
 					}
 					ctx.created[cfid] = comp;
@@ -155,7 +211,14 @@ namespace CW.Port
 				long tb = LoadTiming.Start();
 				SceneVisuals.Bind(jsonRel, roots);
 				LoadTiming.Stop("SceneVisuals.Bind (scene glb, renderers, terrain)", tb);
-				foreach (var (comp, _) in ctx.pending) UnityRuntime.ComponentReady(comp);
+				foreach (var (comp, _) in ctx.pending)
+				{
+					// perf/robustness: one component throwing here (e.g. a TerrainCollider with malformed heightmap data in
+					// BuildShape) must not abort attaching the remaining colliders — that left the scene missing collision and
+					// dropped the player through the map. Mirror the guarded ReadComponent loop above.
+					try { UnityRuntime.ComponentReady(comp); }
+					catch (Exception ex) { CW.Port.Log.Error($"ComponentReady {ctx.file} {comp.gameObject.name}/{comp.GetType().Name}: {ex}"); }
+				}
 				foreach (var (comp, _) in ctx.pending) if (comp is MonoBehaviour mb && mb.gameObject.activeInHierarchy) UnityRuntime.AwakeAndEnable(mb);
 			}
 			else SceneVisuals.RegisterPrefab(jsonRel, roots);

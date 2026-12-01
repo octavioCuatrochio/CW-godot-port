@@ -1,0 +1,4573 @@
+{
+ "Hidden/Blend": [
+  {
+   "uniforms": {
+    "f_Intensity": {
+     "kind": "float",
+     "unity": "_Intensity"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    },
+    "t_ColorBuffer": {
+     "kind": "tex",
+     "unity": "_ColorBuffer"
+    },
+    "clamp_ColorBuffer": {
+     "kind": "clamp",
+     "unity": "_ColorBuffer"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ],
+    "_ColorBuffer": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Blend_p0.gdshader"
+  },
+  {
+   "uniforms": {
+    "f_Intensity": {
+     "kind": "float",
+     "unity": "_Intensity"
+    },
+    "t_ColorBuffer": {
+     "kind": "tex",
+     "unity": "_ColorBuffer"
+    },
+    "clamp_ColorBuffer": {
+     "kind": "clamp",
+     "unity": "_ColorBuffer"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ],
+    "_ColorBuffer": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Blend_p1.gdshader"
+  },
+  {
+   "uniforms": {
+    "v_MainTex_TexelSize": {
+     "kind": "vec",
+     "unity": "_MainTex_TexelSize"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ],
+    "_ColorBuffer": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Blend_p2.gdshader"
+  },
+  {
+   "uniforms": {
+    "t_ColorBuffer": {
+     "kind": "tex",
+     "unity": "_ColorBuffer"
+    },
+    "clamp_ColorBuffer": {
+     "kind": "clamp",
+     "unity": "_ColorBuffer"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ],
+    "_ColorBuffer": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Blend_p3.gdshader"
+  }
+ ],
+ "Hidden/BlendOneOne": [
+  {
+   "uniforms": {
+    "f_Intensity": {
+     "kind": "float",
+     "unity": "_Intensity"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_BlendOneOne_p0.gdshader"
+  }
+ ],
+ "Hidden/BlitCopy": [
+  {
+   "uniforms": {
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "any",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_BlitCopy_p0.gdshader"
+  },
+  null
+ ],
+ "Hidden/BrightPassFilterForBloom": [
+  {
+   "uniforms": {
+    "vthreshhold": {
+     "kind": "vec",
+     "unity": "threshhold"
+    },
+    "fuseSrcAlphaAsMask": {
+     "kind": "float",
+     "unity": "useSrcAlphaAsMask"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_BrightPassFilterForBloom_p0.gdshader"
+  }
+ ],
+ "Hidden/BrightPassFilterShader": [
+  {
+   "uniforms": {
+    "vthreshhold": {
+     "kind": "vec",
+     "unity": "threshhold"
+    },
+    "fuseSrcAlphaAsMask": {
+     "kind": "float",
+     "unity": "useSrcAlphaAsMask"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_BrightPassFilterShader_p0.gdshader"
+  }
+ ],
+ "Hidden/Camera-DepthNormalTexture": [
+  {
+   "uniforms": {},
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ],
+    "_Cutoff": [
+     "Float",
+     0.5
+    ],
+    "_Color": [
+     "Color",
+     [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ]
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Camera_DepthNormalTexture_p0.gdshader"
+  },
+  {
+   "uniforms": {
+    "v_MainTex_ST": {
+     "kind": "vec",
+     "unity": "_MainTex_ST"
+    },
+    "f_Cutoff": {
+     "kind": "float",
+     "unity": "_Cutoff"
+    },
+    "v_Color": {
+     "kind": "vec",
+     "unity": "_Color"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ],
+    "_Cutoff": [
+     "Float",
+     0.5
+    ],
+    "_Color": [
+     "Color",
+     [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ]
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Camera_DepthNormalTexture_p1.gdshader"
+  },
+  {
+   "uniforms": {
+    "v_Scale": {
+     "kind": "vec",
+     "unity": "_Scale"
+    },
+    "v_SquashPlaneNormal": {
+     "kind": "vec",
+     "unity": "_SquashPlaneNormal"
+    },
+    "f_SquashAmount": {
+     "kind": "float",
+     "unity": "_SquashAmount"
+    },
+    "v_Wind": {
+     "kind": "vec",
+     "unity": "_Wind"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ],
+    "_Cutoff": [
+     "Float",
+     0.5
+    ],
+    "_Color": [
+     "Color",
+     [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ]
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Camera_DepthNormalTexture_p2.gdshader"
+  },
+  {
+   "uniforms": {
+    "v_Scale": {
+     "kind": "vec",
+     "unity": "_Scale"
+    },
+    "v_SquashPlaneNormal": {
+     "kind": "vec",
+     "unity": "_SquashPlaneNormal"
+    },
+    "f_SquashAmount": {
+     "kind": "float",
+     "unity": "_SquashAmount"
+    },
+    "v_Wind": {
+     "kind": "vec",
+     "unity": "_Wind"
+    },
+    "f_Cutoff": {
+     "kind": "float",
+     "unity": "_Cutoff"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ],
+    "_Cutoff": [
+     "Float",
+     0.5
+    ],
+    "_Color": [
+     "Color",
+     [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ]
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Camera_DepthNormalTexture_p3.gdshader"
+  },
+  {
+   "uniforms": {
+    "m_TerrainEngineBendTree": {
+     "kind": "mat",
+     "unity": "_TerrainEngineBendTree"
+    },
+    "v_Scale": {
+     "kind": "vec",
+     "unity": "_Scale"
+    },
+    "v_SquashPlaneNormal": {
+     "kind": "vec",
+     "unity": "_SquashPlaneNormal"
+    },
+    "f_SquashAmount": {
+     "kind": "float",
+     "unity": "_SquashAmount"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ],
+    "_Cutoff": [
+     "Float",
+     0.5
+    ],
+    "_Color": [
+     "Color",
+     [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ]
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Camera_DepthNormalTexture_p4.gdshader"
+  },
+  {
+   "uniforms": {
+    "m_TerrainEngineBendTree": {
+     "kind": "mat",
+     "unity": "_TerrainEngineBendTree"
+    },
+    "v_Scale": {
+     "kind": "vec",
+     "unity": "_Scale"
+    },
+    "v_SquashPlaneNormal": {
+     "kind": "vec",
+     "unity": "_SquashPlaneNormal"
+    },
+    "f_SquashAmount": {
+     "kind": "float",
+     "unity": "_SquashAmount"
+    },
+    "f_Cutoff": {
+     "kind": "float",
+     "unity": "_Cutoff"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ],
+    "_Cutoff": [
+     "Float",
+     0.5
+    ],
+    "_Color": [
+     "Color",
+     [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ]
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Camera_DepthNormalTexture_p5.gdshader"
+  },
+  {
+   "uniforms": {
+    "m_TerrainEngineBendTree": {
+     "kind": "mat",
+     "unity": "_TerrainEngineBendTree"
+    },
+    "v_Scale": {
+     "kind": "vec",
+     "unity": "_Scale"
+    },
+    "v_SquashPlaneNormal": {
+     "kind": "vec",
+     "unity": "_SquashPlaneNormal"
+    },
+    "f_SquashAmount": {
+     "kind": "float",
+     "unity": "_SquashAmount"
+    },
+    "f_Cutoff": {
+     "kind": "float",
+     "unity": "_Cutoff"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ],
+    "_Cutoff": [
+     "Float",
+     0.5
+    ],
+    "_Color": [
+     "Color",
+     [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ]
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Camera_DepthNormalTexture_p6.gdshader"
+  },
+  {
+   "uniforms": {
+    "v_TreeBillboardCameraRight": {
+     "kind": "vec",
+     "unity": "_TreeBillboardCameraRight"
+    },
+    "v_TreeBillboardCameraUp": {
+     "kind": "vec",
+     "unity": "_TreeBillboardCameraUp"
+    },
+    "v_TreeBillboardCameraFront": {
+     "kind": "vec",
+     "unity": "_TreeBillboardCameraFront"
+    },
+    "v_TreeBillboardCameraPos": {
+     "kind": "vec",
+     "unity": "_TreeBillboardCameraPos"
+    },
+    "v_TreeBillboardDistances": {
+     "kind": "vec",
+     "unity": "_TreeBillboardDistances"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ],
+    "_Cutoff": [
+     "Float",
+     0.5
+    ],
+    "_Color": [
+     "Color",
+     [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ]
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Camera_DepthNormalTexture_p7.gdshader"
+  },
+  {
+   "uniforms": {
+    "v_WavingTint": {
+     "kind": "vec",
+     "unity": "_WavingTint"
+    },
+    "v_WaveAndDistance": {
+     "kind": "vec",
+     "unity": "_WaveAndDistance"
+    },
+    "v_CameraPosition": {
+     "kind": "vec",
+     "unity": "_CameraPosition"
+    },
+    "v_CameraRight": {
+     "kind": "vec",
+     "unity": "_CameraRight"
+    },
+    "v_CameraUp": {
+     "kind": "vec",
+     "unity": "_CameraUp"
+    },
+    "f_Cutoff": {
+     "kind": "float",
+     "unity": "_Cutoff"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ],
+    "_Cutoff": [
+     "Float",
+     0.5
+    ],
+    "_Color": [
+     "Color",
+     [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ]
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Camera_DepthNormalTexture_p8.gdshader"
+  },
+  {
+   "uniforms": {
+    "v_WavingTint": {
+     "kind": "vec",
+     "unity": "_WavingTint"
+    },
+    "v_WaveAndDistance": {
+     "kind": "vec",
+     "unity": "_WaveAndDistance"
+    },
+    "v_CameraPosition": {
+     "kind": "vec",
+     "unity": "_CameraPosition"
+    },
+    "f_Cutoff": {
+     "kind": "float",
+     "unity": "_Cutoff"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ],
+    "_Cutoff": [
+     "Float",
+     0.5
+    ],
+    "_Color": [
+     "Color",
+     [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ]
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Camera_DepthNormalTexture_p9.gdshader"
+  }
+ ],
+ "Hidden/Camera-DepthTexture": [
+  {
+   "uniforms": {},
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ],
+    "_Cutoff": [
+     "Float",
+     0.5
+    ],
+    "_Color": [
+     "Color",
+     [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ]
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Camera_DepthTexture_p0.gdshader"
+  },
+  {
+   "uniforms": {
+    "v_MainTex_ST": {
+     "kind": "vec",
+     "unity": "_MainTex_ST"
+    },
+    "f_Cutoff": {
+     "kind": "float",
+     "unity": "_Cutoff"
+    },
+    "v_Color": {
+     "kind": "vec",
+     "unity": "_Color"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ],
+    "_Cutoff": [
+     "Float",
+     0.5
+    ],
+    "_Color": [
+     "Color",
+     [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ]
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Camera_DepthTexture_p1.gdshader"
+  },
+  {
+   "uniforms": {
+    "v_Scale": {
+     "kind": "vec",
+     "unity": "_Scale"
+    },
+    "v_SquashPlaneNormal": {
+     "kind": "vec",
+     "unity": "_SquashPlaneNormal"
+    },
+    "f_SquashAmount": {
+     "kind": "float",
+     "unity": "_SquashAmount"
+    },
+    "v_Wind": {
+     "kind": "vec",
+     "unity": "_Wind"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ],
+    "_Cutoff": [
+     "Float",
+     0.5
+    ],
+    "_Color": [
+     "Color",
+     [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ]
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Camera_DepthTexture_p2.gdshader"
+  },
+  {
+   "uniforms": {
+    "v_Scale": {
+     "kind": "vec",
+     "unity": "_Scale"
+    },
+    "v_SquashPlaneNormal": {
+     "kind": "vec",
+     "unity": "_SquashPlaneNormal"
+    },
+    "f_SquashAmount": {
+     "kind": "float",
+     "unity": "_SquashAmount"
+    },
+    "v_Wind": {
+     "kind": "vec",
+     "unity": "_Wind"
+    },
+    "f_Cutoff": {
+     "kind": "float",
+     "unity": "_Cutoff"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ],
+    "_Cutoff": [
+     "Float",
+     0.5
+    ],
+    "_Color": [
+     "Color",
+     [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ]
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Camera_DepthTexture_p3.gdshader"
+  },
+  {
+   "uniforms": {
+    "m_TerrainEngineBendTree": {
+     "kind": "mat",
+     "unity": "_TerrainEngineBendTree"
+    },
+    "v_Scale": {
+     "kind": "vec",
+     "unity": "_Scale"
+    },
+    "v_SquashPlaneNormal": {
+     "kind": "vec",
+     "unity": "_SquashPlaneNormal"
+    },
+    "f_SquashAmount": {
+     "kind": "float",
+     "unity": "_SquashAmount"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ],
+    "_Cutoff": [
+     "Float",
+     0.5
+    ],
+    "_Color": [
+     "Color",
+     [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ]
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Camera_DepthTexture_p4.gdshader"
+  },
+  {
+   "uniforms": {
+    "m_TerrainEngineBendTree": {
+     "kind": "mat",
+     "unity": "_TerrainEngineBendTree"
+    },
+    "v_Scale": {
+     "kind": "vec",
+     "unity": "_Scale"
+    },
+    "v_SquashPlaneNormal": {
+     "kind": "vec",
+     "unity": "_SquashPlaneNormal"
+    },
+    "f_SquashAmount": {
+     "kind": "float",
+     "unity": "_SquashAmount"
+    },
+    "f_Cutoff": {
+     "kind": "float",
+     "unity": "_Cutoff"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ],
+    "_Cutoff": [
+     "Float",
+     0.5
+    ],
+    "_Color": [
+     "Color",
+     [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ]
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Camera_DepthTexture_p5.gdshader"
+  },
+  {
+   "uniforms": {
+    "v_TreeBillboardCameraRight": {
+     "kind": "vec",
+     "unity": "_TreeBillboardCameraRight"
+    },
+    "v_TreeBillboardCameraUp": {
+     "kind": "vec",
+     "unity": "_TreeBillboardCameraUp"
+    },
+    "v_TreeBillboardCameraFront": {
+     "kind": "vec",
+     "unity": "_TreeBillboardCameraFront"
+    },
+    "v_TreeBillboardCameraPos": {
+     "kind": "vec",
+     "unity": "_TreeBillboardCameraPos"
+    },
+    "v_TreeBillboardDistances": {
+     "kind": "vec",
+     "unity": "_TreeBillboardDistances"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ],
+    "_Cutoff": [
+     "Float",
+     0.5
+    ],
+    "_Color": [
+     "Color",
+     [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ]
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Camera_DepthTexture_p6.gdshader"
+  },
+  {
+   "uniforms": {
+    "v_WavingTint": {
+     "kind": "vec",
+     "unity": "_WavingTint"
+    },
+    "v_WaveAndDistance": {
+     "kind": "vec",
+     "unity": "_WaveAndDistance"
+    },
+    "v_CameraPosition": {
+     "kind": "vec",
+     "unity": "_CameraPosition"
+    },
+    "v_CameraRight": {
+     "kind": "vec",
+     "unity": "_CameraRight"
+    },
+    "v_CameraUp": {
+     "kind": "vec",
+     "unity": "_CameraUp"
+    },
+    "f_Cutoff": {
+     "kind": "float",
+     "unity": "_Cutoff"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ],
+    "_Cutoff": [
+     "Float",
+     0.5
+    ],
+    "_Color": [
+     "Color",
+     [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ]
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Camera_DepthTexture_p7.gdshader"
+  },
+  {
+   "uniforms": {
+    "v_WavingTint": {
+     "kind": "vec",
+     "unity": "_WavingTint"
+    },
+    "v_WaveAndDistance": {
+     "kind": "vec",
+     "unity": "_WaveAndDistance"
+    },
+    "v_CameraPosition": {
+     "kind": "vec",
+     "unity": "_CameraPosition"
+    },
+    "f_Cutoff": {
+     "kind": "float",
+     "unity": "_Cutoff"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ],
+    "_Cutoff": [
+     "Float",
+     0.5
+    ],
+    "_Color": [
+     "Color",
+     [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ]
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Camera_DepthTexture_p8.gdshader"
+  }
+ ],
+ "Hidden/ChromaticAberration": [
+  {
+   "uniforms": {
+    "v_Shift": {
+     "kind": "vec",
+     "unity": "_Shift"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ],
+    "_Shift": [
+     "Float",
+     0.0
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_ChromaticAberration_p0.gdshader"
+  },
+  {
+   "uniforms": {
+    "v_Shift": {
+     "kind": "vec",
+     "unity": "_Shift"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ],
+    "_Shift": [
+     "Float",
+     0.0
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_ChromaticAberration_p1.gdshader"
+  }
+ ],
+ "Hidden/ChromaticAberrationShader": [
+  {
+   "uniforms": {
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_ChromaticAberrationShader_p0.gdshader"
+  },
+  {
+   "uniforms": {
+    "v_MainTex_TexelSize": {
+     "kind": "vec",
+     "unity": "_MainTex_TexelSize"
+    },
+    "f_ChromaticAberration": {
+     "kind": "float",
+     "unity": "_ChromaticAberration"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_ChromaticAberrationShader_p1.gdshader"
+  }
+ ],
+ "Hidden/ColorCorrectionCurves": [
+  {
+   "uniforms": {
+    "v_CameraDepthTexture_ST": {
+     "kind": "vec",
+     "unity": "_CameraDepthTexture_ST"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    },
+    "t_CameraDepthTexture": {
+     "kind": "tex",
+     "unity": "_CameraDepthTexture"
+    },
+    "t_RgbDepthTex": {
+     "kind": "tex",
+     "unity": "_RgbDepthTex"
+    },
+    "clamp_RgbDepthTex": {
+     "kind": "clamp",
+     "unity": "_RgbDepthTex"
+    },
+    "t_RgbTex": {
+     "kind": "tex",
+     "unity": "_RgbTex"
+    },
+    "clamp_RgbTex": {
+     "kind": "clamp",
+     "unity": "_RgbTex"
+    },
+    "t_ZCurve": {
+     "kind": "tex",
+     "unity": "_ZCurve"
+    },
+    "clamp_ZCurve": {
+     "kind": "clamp",
+     "unity": "_ZCurve"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ],
+    "_RgbTex": [
+     "2D",
+     ""
+    ],
+    "_ZCurve": [
+     "2D",
+     ""
+    ],
+    "_RgbDepthTex": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_ColorCorrectionCurves_p0.gdshader"
+  }
+ ],
+ "Hidden/ColorCorrectionCurvesSimple": [
+  {
+   "uniforms": {
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    },
+    "t_RgbTex": {
+     "kind": "tex",
+     "unity": "_RgbTex"
+    },
+    "clamp_RgbTex": {
+     "kind": "clamp",
+     "unity": "_RgbTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ],
+    "_RgbTex": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_ColorCorrectionCurvesSimple_p0.gdshader"
+  }
+ ],
+ "Hidden/ColorCorrectionSelective": [
+  {
+   "uniforms": {
+    "vselColor": {
+     "kind": "vec",
+     "unity": "selColor"
+    },
+    "vtargetColor": {
+     "kind": "vec",
+     "unity": "targetColor"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_ColorCorrectionSelective_p0.gdshader"
+  }
+ ],
+ "Hidden/Custom Global Fog": [
+  {
+   "uniforms": {
+    "v_YVec0": {
+     "kind": "vec",
+     "unity": "_YVec0"
+    },
+    "v_YVec1": {
+     "kind": "vec",
+     "unity": "_YVec1"
+    },
+    "f_GFogStrength": {
+     "kind": "float",
+     "unity": "_GFogStrength"
+    },
+    "f_GFogY": {
+     "kind": "float",
+     "unity": "_GFogY"
+    },
+    "f_GFogMax": {
+     "kind": "float",
+     "unity": "_GFogMax"
+    },
+    "v_GFogColor": {
+     "kind": "vec",
+     "unity": "_GFogColor"
+    },
+    "v_GFogFuncVals": {
+     "kind": "vec",
+     "unity": "_GFogFuncVals"
+    },
+    "v_GFogTopFuncVals": {
+     "kind": "vec",
+     "unity": "_GFogTopFuncVals"
+    },
+    "f_GFogDepthMult": {
+     "kind": "float",
+     "unity": "_GFogDepthMult"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    },
+    "t_CameraDepthTexture": {
+     "kind": "tex",
+     "unity": "_CameraDepthTexture"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Custom_Global_Fog_p0.gdshader"
+  }
+ ],
+ "Hidden/DLAA": [
+  {
+   "uniforms": {
+    "v_MainTex_TexelSize": {
+     "kind": "vec",
+     "unity": "_MainTex_TexelSize"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_DLAA_p0.gdshader"
+  },
+  {
+   "uniforms": {
+    "v_MainTex_TexelSize": {
+     "kind": "vec",
+     "unity": "_MainTex_TexelSize"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_DLAA_p1.gdshader"
+  },
+  {
+   "uniforms": {
+    "v_MainTex_TexelSize": {
+     "kind": "vec",
+     "unity": "_MainTex_TexelSize"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_DLAA_p2.gdshader"
+  }
+ ],
+ "Hidden/Desaturate Effect": [
+  {
+   "uniforms": {
+    "v_RampOffset": {
+     "kind": "vec",
+     "unity": "_RampOffset"
+    },
+    "f_Desat": {
+     "kind": "float",
+     "unity": "_Desat"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    },
+    "t_RampTex": {
+     "kind": "tex",
+     "unity": "_RampTex"
+    },
+    "clamp_RampTex": {
+     "kind": "clamp",
+     "unity": "_RampTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ],
+    "_RampTex": [
+     "2D",
+     "grayscaleRamp"
+    ],
+    "_Desat": [
+     "Float",
+     0.5
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Desaturate_Effect_p0.gdshader"
+  }
+ ],
+ "Hidden/Dof/Bokeh34": [
+  {
+   "uniforms": {
+    "v_ArScale": {
+     "kind": "vec",
+     "unity": "_ArScale"
+    },
+    "f_Intensity": {
+     "kind": "float",
+     "unity": "_Intensity"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_Source": {
+     "kind": "clamp",
+     "unity": "_Source"
+    },
+    "t_Source": {
+     "kind": "tex",
+     "unity": "_Source"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ],
+    "_Source": [
+     "2D",
+     "black"
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Dof_Bokeh34_p0.gdshader"
+  }
+ ],
+ "Hidden/Dof/DepthOfField34": [
+  {
+   "uniforms": {
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    },
+    "t_TapLowBackground": {
+     "kind": "tex",
+     "unity": "_TapLowBackground"
+    },
+    "clamp_TapLowBackground": {
+     "kind": "clamp",
+     "unity": "_TapLowBackground"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ],
+    "_TapLowBackground": [
+     "2D",
+     ""
+    ],
+    "_TapLowForeground": [
+     "2D",
+     ""
+    ],
+    "_TapMedium": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Dof_DepthOfField34_p0.gdshader"
+  },
+  {
+   "uniforms": {
+    "f_ForegroundBlurExtrude": {
+     "kind": "float",
+     "unity": "_ForegroundBlurExtrude"
+    },
+    "t_TapLowForeground": {
+     "kind": "tex",
+     "unity": "_TapLowForeground"
+    },
+    "clamp_TapLowForeground": {
+     "kind": "clamp",
+     "unity": "_TapLowForeground"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ],
+    "_TapLowBackground": [
+     "2D",
+     ""
+    ],
+    "_TapLowForeground": [
+     "2D",
+     ""
+    ],
+    "_TapMedium": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Dof_DepthOfField34_p1.gdshader"
+  },
+  {
+   "uniforms": {
+    "t_TapLowBackground": {
+     "kind": "tex",
+     "unity": "_TapLowBackground"
+    },
+    "clamp_TapLowBackground": {
+     "kind": "clamp",
+     "unity": "_TapLowBackground"
+    },
+    "t_TapMedium": {
+     "kind": "tex",
+     "unity": "_TapMedium"
+    },
+    "clamp_TapMedium": {
+     "kind": "clamp",
+     "unity": "_TapMedium"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ],
+    "_TapLowBackground": [
+     "2D",
+     ""
+    ],
+    "_TapLowForeground": [
+     "2D",
+     ""
+    ],
+    "_TapMedium": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Dof_DepthOfField34_p2.gdshader"
+  },
+  {
+   "uniforms": {
+    "v_CurveParams": {
+     "kind": "vec",
+     "unity": "_CurveParams"
+    },
+    "t_CameraDepthTexture": {
+     "kind": "tex",
+     "unity": "_CameraDepthTexture"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ],
+    "_TapLowBackground": [
+     "2D",
+     ""
+    ],
+    "_TapLowForeground": [
+     "2D",
+     ""
+    ],
+    "_TapMedium": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Dof_DepthOfField34_p3.gdshader"
+  },
+  {
+   "uniforms": {
+    "f_ForegroundBlurExtrude": {
+     "kind": "float",
+     "unity": "_ForegroundBlurExtrude"
+    },
+    "t_TapLowForeground": {
+     "kind": "tex",
+     "unity": "_TapLowForeground"
+    },
+    "clamp_TapLowForeground": {
+     "kind": "clamp",
+     "unity": "_TapLowForeground"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ],
+    "_TapLowBackground": [
+     "2D",
+     ""
+    ],
+    "_TapLowForeground": [
+     "2D",
+     ""
+    ],
+    "_TapMedium": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Dof_DepthOfField34_p4.gdshader"
+  },
+  {
+   "uniforms": {
+    "v_CurveParams": {
+     "kind": "vec",
+     "unity": "_CurveParams"
+    },
+    "t_CameraDepthTexture": {
+     "kind": "tex",
+     "unity": "_CameraDepthTexture"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ],
+    "_TapLowBackground": [
+     "2D",
+     ""
+    ],
+    "_TapLowForeground": [
+     "2D",
+     ""
+    ],
+    "_TapMedium": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Dof_DepthOfField34_p5.gdshader"
+  },
+  {
+   "uniforms": {
+    "v_InvRenderTargetSize": {
+     "kind": "vec",
+     "unity": "_InvRenderTargetSize"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ],
+    "_TapLowBackground": [
+     "2D",
+     ""
+    ],
+    "_TapLowForeground": [
+     "2D",
+     ""
+    ],
+    "_TapMedium": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Dof_DepthOfField34_p6.gdshader"
+  },
+  {
+   "uniforms": {},
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ],
+    "_TapLowBackground": [
+     "2D",
+     ""
+    ],
+    "_TapLowForeground": [
+     "2D",
+     ""
+    ],
+    "_TapMedium": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Dof_DepthOfField34_p7.gdshader"
+  },
+  {
+   "uniforms": {
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ],
+    "_TapLowBackground": [
+     "2D",
+     ""
+    ],
+    "_TapLowForeground": [
+     "2D",
+     ""
+    ],
+    "_TapMedium": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Dof_DepthOfField34_p8.gdshader"
+  },
+  {
+   "uniforms": {
+    "v_MainTex_TexelSize": {
+     "kind": "vec",
+     "unity": "_MainTex_TexelSize"
+    },
+    "v_Threshhold": {
+     "kind": "vec",
+     "unity": "_Threshhold"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ],
+    "_TapLowBackground": [
+     "2D",
+     ""
+    ],
+    "_TapLowForeground": [
+     "2D",
+     ""
+    ],
+    "_TapMedium": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Dof_DepthOfField34_p9.gdshader"
+  },
+  {
+   "uniforms": {
+    "v_MainTex_TexelSize": {
+     "kind": "vec",
+     "unity": "_MainTex_TexelSize"
+    },
+    "v_Threshhold": {
+     "kind": "vec",
+     "unity": "_Threshhold"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ],
+    "_TapLowBackground": [
+     "2D",
+     ""
+    ],
+    "_TapLowForeground": [
+     "2D",
+     ""
+    ],
+    "_TapMedium": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Dof_DepthOfField34_p10.gdshader"
+  },
+  {
+   "uniforms": {
+    "v_MainTex_TexelSize": {
+     "kind": "vec",
+     "unity": "_MainTex_TexelSize"
+    },
+    "v_Threshhold": {
+     "kind": "vec",
+     "unity": "_Threshhold"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ],
+    "_TapLowBackground": [
+     "2D",
+     ""
+    ],
+    "_TapLowForeground": [
+     "2D",
+     ""
+    ],
+    "_TapMedium": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Dof_DepthOfField34_p11.gdshader"
+  }
+ ],
+ "Hidden/FXAA II": [
+  {
+   "uniforms": {
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "v_MainTex_TexelSize": {
+     "kind": "vec",
+     "unity": "_MainTex_TexelSize"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_FXAA_II_p0.gdshader"
+  }
+ ],
+ "Hidden/FXAA Preset 2": [
+  {
+   "uniforms": {
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "v_MainTex_TexelSize": {
+     "kind": "vec",
+     "unity": "_MainTex_TexelSize"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_FXAA_Preset_2_p0.gdshader"
+  }
+ ],
+ "Hidden/FXAA Preset 3": [
+  {
+   "uniforms": {
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "v_MainTex_TexelSize": {
+     "kind": "vec",
+     "unity": "_MainTex_TexelSize"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_FXAA_Preset_3_p0.gdshader"
+  }
+ ],
+ "Hidden/GlobalFog": [
+  {
+   "uniforms": {
+    "m_FrustumCornersWS": {
+     "kind": "mat",
+     "unity": "_FrustumCornersWS"
+    },
+    "f_GlobalDensity": {
+     "kind": "float",
+     "unity": "_GlobalDensity"
+    },
+    "v_FogColor": {
+     "kind": "vec",
+     "unity": "_FogColor"
+    },
+    "v_StartDistance": {
+     "kind": "vec",
+     "unity": "_StartDistance"
+    },
+    "v_Y": {
+     "kind": "vec",
+     "unity": "_Y"
+    },
+    "v_CameraWS": {
+     "kind": "vec",
+     "unity": "_CameraWS"
+    },
+    "t_CameraDepthTexture": {
+     "kind": "tex",
+     "unity": "_CameraDepthTexture"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "black"
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_GlobalFog_p0.gdshader"
+  },
+  {
+   "uniforms": {
+    "m_FrustumCornersWS": {
+     "kind": "mat",
+     "unity": "_FrustumCornersWS"
+    },
+    "v_FogColor": {
+     "kind": "vec",
+     "unity": "_FogColor"
+    },
+    "v_Y": {
+     "kind": "vec",
+     "unity": "_Y"
+    },
+    "v_CameraWS": {
+     "kind": "vec",
+     "unity": "_CameraWS"
+    },
+    "t_CameraDepthTexture": {
+     "kind": "tex",
+     "unity": "_CameraDepthTexture"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "black"
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_GlobalFog_p1.gdshader"
+  },
+  {
+   "uniforms": {
+    "m_FrustumCornersWS": {
+     "kind": "mat",
+     "unity": "_FrustumCornersWS"
+    },
+    "f_GlobalDensity": {
+     "kind": "float",
+     "unity": "_GlobalDensity"
+    },
+    "v_FogColor": {
+     "kind": "vec",
+     "unity": "_FogColor"
+    },
+    "v_StartDistance": {
+     "kind": "vec",
+     "unity": "_StartDistance"
+    },
+    "t_CameraDepthTexture": {
+     "kind": "tex",
+     "unity": "_CameraDepthTexture"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "black"
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_GlobalFog_p2.gdshader"
+  },
+  {
+   "uniforms": {
+    "m_FrustumCornersWS": {
+     "kind": "mat",
+     "unity": "_FrustumCornersWS"
+    },
+    "f_GlobalDensity": {
+     "kind": "float",
+     "unity": "_GlobalDensity"
+    },
+    "v_FogColor": {
+     "kind": "vec",
+     "unity": "_FogColor"
+    },
+    "v_StartDistance": {
+     "kind": "vec",
+     "unity": "_StartDistance"
+    },
+    "v_Y": {
+     "kind": "vec",
+     "unity": "_Y"
+    },
+    "t_CameraDepthTexture": {
+     "kind": "tex",
+     "unity": "_CameraDepthTexture"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "black"
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_GlobalFog_p3.gdshader"
+  }
+ ],
+ "Hidden/Internal-CombineDepthNormals": [
+  {
+   "uniforms": {
+    "v_CameraNormalsTexture_ST": {
+     "kind": "vec",
+     "unity": "_CameraNormalsTexture_ST"
+    },
+    "m_WorldToCamera": {
+     "kind": "mat",
+     "unity": "_WorldToCamera"
+    },
+    "t_CameraNormalsTexture": {
+     "kind": "tex",
+     "unity": "_CameraNormalsTexture"
+    },
+    "clamp_CameraNormalsTexture": {
+     "kind": "clamp",
+     "unity": "_CameraNormalsTexture"
+    },
+    "t_CameraDepthTexture": {
+     "kind": "tex",
+     "unity": "_CameraDepthTexture"
+    }
+   },
+   "props": {},
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Internal_CombineDepthNormals_p0.gdshader"
+  }
+ ],
+ "Hidden/Internal-Flare": [
+  {
+   "uniforms": {
+    "v_FlareTexture_ST": {
+     "kind": "vec",
+     "unity": "_FlareTexture_ST"
+    },
+    "t_FlareTexture": {
+     "kind": "tex",
+     "unity": "_FlareTexture"
+    },
+    "clamp_FlareTexture": {
+     "kind": "clamp",
+     "unity": "_FlareTexture"
+    }
+   },
+   "props": {},
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Internal_Flare_p0.gdshader"
+  },
+  null
+ ],
+ "Hidden/Internal-GUITexture": [
+  {
+   "uniforms": {
+    "v_MainTex_ST": {
+     "kind": "vec",
+     "unity": "_MainTex_ST"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "any",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Internal_GUITexture_p0.gdshader"
+  },
+  null
+ ],
+ "Hidden/Internal-GUITextureBlit": [
+  {
+   "uniforms": {
+    "m_GUIClipTextureMatrix": {
+     "kind": "mat",
+     "unity": "_GUIClipTextureMatrix"
+    },
+    "v_MainTex_ST": {
+     "kind": "vec",
+     "unity": "_MainTex_ST"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    },
+    "t_GUIClipTexture": {
+     "kind": "tex",
+     "unity": "_GUIClipTexture"
+    },
+    "clamp_GUIClipTexture": {
+     "kind": "clamp",
+     "unity": "_GUIClipTexture"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "any",
+     "white"
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Internal_GUITextureBlit_p0.gdshader"
+  },
+  null,
+  null,
+  null
+ ],
+ "Hidden/Internal-GUITextureClip": [
+  {
+   "uniforms": {
+    "m_GUIClipTextureMatrix": {
+     "kind": "mat",
+     "unity": "_GUIClipTextureMatrix"
+    },
+    "v_MainTex_ST": {
+     "kind": "vec",
+     "unity": "_MainTex_ST"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    },
+    "t_GUIClipTexture": {
+     "kind": "tex",
+     "unity": "_GUIClipTexture"
+    },
+    "clamp_GUIClipTexture": {
+     "kind": "clamp",
+     "unity": "_GUIClipTexture"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "any",
+     "white"
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Internal_GUITextureClip_p0.gdshader"
+  },
+  null,
+  null,
+  null,
+  null
+ ],
+ "Hidden/Internal-GUITextureClipText": [
+  {
+   "uniforms": {
+    "m_GUIClipTextureMatrix": {
+     "kind": "mat",
+     "unity": "_GUIClipTextureMatrix"
+    },
+    "v_MainTex_ST": {
+     "kind": "vec",
+     "unity": "_MainTex_ST"
+    },
+    "v_Color": {
+     "kind": "vec",
+     "unity": "_Color"
+    },
+    "t_GUIClipTexture": {
+     "kind": "tex",
+     "unity": "_GUIClipTexture"
+    },
+    "clamp_GUIClipTexture": {
+     "kind": "clamp",
+     "unity": "_GUIClipTexture"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Internal_GUITextureClipText_p0.gdshader"
+  },
+  null,
+  null,
+  null,
+  null
+ ],
+ "Hidden/Internal-Halo": [
+  {
+   "uniforms": {
+    "v_HaloFalloff_ST": {
+     "kind": "vec",
+     "unity": "_HaloFalloff_ST"
+    },
+    "t_HaloFalloff": {
+     "kind": "tex",
+     "unity": "_HaloFalloff"
+    },
+    "clamp_HaloFalloff": {
+     "kind": "clamp",
+     "unity": "_HaloFalloff"
+    }
+   },
+   "props": {},
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Internal_Halo_p0.gdshader"
+  },
+  null
+ ],
+ "Hidden/InternalClear": [
+  {
+   "uniforms": {},
+   "props": {},
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_InternalClear_p0.gdshader"
+  },
+  {
+   "uniforms": {},
+   "props": {},
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_InternalClear_p1.gdshader"
+  },
+  {
+   "uniforms": {},
+   "props": {},
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_InternalClear_p2.gdshader"
+  },
+  {
+   "uniforms": {},
+   "props": {},
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_InternalClear_p3.gdshader"
+  }
+ ],
+ "Hidden/LensFlareCreate": [
+  {
+   "uniforms": {
+    "vcolorA": {
+     "kind": "vec",
+     "unity": "colorA"
+    },
+    "vcolorB": {
+     "kind": "vec",
+     "unity": "colorB"
+    },
+    "vcolorC": {
+     "kind": "vec",
+     "unity": "colorC"
+    },
+    "vcolorD": {
+     "kind": "vec",
+     "unity": "colorD"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_LensFlareCreate_p0.gdshader"
+  }
+ ],
+ "Hidden/Lighten Effect": [
+  {
+   "uniforms": {
+    "v_RampOffset": {
+     "kind": "vec",
+     "unity": "_RampOffset"
+    },
+    "f_Desat": {
+     "kind": "float",
+     "unity": "_Desat"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    },
+    "t_RampTex": {
+     "kind": "tex",
+     "unity": "_RampTex"
+    },
+    "clamp_RampTex": {
+     "kind": "clamp",
+     "unity": "_RampTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ],
+    "_RampTex": [
+     "2D",
+     "grayscaleRamp"
+    ],
+    "_Desat": [
+     "Float",
+     0.5
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Lighten_Effect_p0.gdshader"
+  }
+ ],
+ "Hidden/MultipassHollywoodFlares": [
+  {
+   "uniforms": {
+    "vtintColor": {
+     "kind": "vec",
+     "unity": "tintColor"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    },
+    "t_NonBlurredTex": {
+     "kind": "tex",
+     "unity": "_NonBlurredTex"
+    },
+    "clamp_NonBlurredTex": {
+     "kind": "clamp",
+     "unity": "_NonBlurredTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ],
+    "_NonBlurredTex": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_MultipassHollywoodFlares_p0.gdshader"
+  },
+  {
+   "uniforms": {
+    "voffsets": {
+     "kind": "vec",
+     "unity": "offsets"
+    },
+    "fstretchWidth": {
+     "kind": "float",
+     "unity": "stretchWidth"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ],
+    "_NonBlurredTex": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_MultipassHollywoodFlares_p1.gdshader"
+  },
+  {
+   "uniforms": {
+    "v_MainTex_TexelSize": {
+     "kind": "vec",
+     "unity": "_MainTex_TexelSize"
+    },
+    "vtintColor": {
+     "kind": "vec",
+     "unity": "tintColor"
+    },
+    "v_Threshhold": {
+     "kind": "vec",
+     "unity": "_Threshhold"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ],
+    "_NonBlurredTex": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_MultipassHollywoodFlares_p2.gdshader"
+  },
+  {
+   "uniforms": {
+    "v_MainTex_TexelSize": {
+     "kind": "vec",
+     "unity": "_MainTex_TexelSize"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ],
+    "_NonBlurredTex": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_MultipassHollywoodFlares_p3.gdshader"
+  }
+ ],
+ "Hidden/NFAA": [
+  {
+   "uniforms": {
+    "v_MainTex_TexelSize": {
+     "kind": "vec",
+     "unity": "_MainTex_TexelSize"
+    },
+    "f_OffsetScale": {
+     "kind": "float",
+     "unity": "_OffsetScale"
+    },
+    "f_BlurRadius": {
+     "kind": "float",
+     "unity": "_BlurRadius"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ],
+    "_BlurTex": [
+     "2D",
+     "white"
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_NFAA_p0.gdshader"
+  },
+  {
+   "uniforms": {
+    "v_MainTex_TexelSize": {
+     "kind": "vec",
+     "unity": "_MainTex_TexelSize"
+    },
+    "f_OffsetScale": {
+     "kind": "float",
+     "unity": "_OffsetScale"
+    },
+    "f_BlurRadius": {
+     "kind": "float",
+     "unity": "_BlurRadius"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ],
+    "_BlurTex": [
+     "2D",
+     "white"
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_NFAA_p1.gdshader"
+  }
+ ],
+ "Hidden/Nature/Tree Creator Bark Rendertex": [
+  {
+   "uniforms": {
+    "v_TerrainTreeLightDirections0": {
+     "kind": "vec",
+     "unity": "_TerrainTreeLightDirections0"
+    },
+    "v_TerrainTreeLightDirections1": {
+     "kind": "vec",
+     "unity": "_TerrainTreeLightDirections1"
+    },
+    "v_TerrainTreeLightDirections2": {
+     "kind": "vec",
+     "unity": "_TerrainTreeLightDirections2"
+    },
+    "v_TerrainTreeLightColors0": {
+     "kind": "vec",
+     "unity": "_TerrainTreeLightColors0"
+    },
+    "v_TerrainTreeLightColors1": {
+     "kind": "vec",
+     "unity": "_TerrainTreeLightColors1"
+    },
+    "v_TerrainTreeLightColors2": {
+     "kind": "vec",
+     "unity": "_TerrainTreeLightColors2"
+    },
+    "v_SpecColor": {
+     "kind": "vec",
+     "unity": "_SpecColor"
+    },
+    "t_BumpSpecMap": {
+     "kind": "tex",
+     "unity": "_BumpSpecMap"
+    },
+    "clamp_BumpSpecMap": {
+     "kind": "clamp",
+     "unity": "_BumpSpecMap"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    },
+    "t_TranslucencyMap": {
+     "kind": "tex",
+     "unity": "_TranslucencyMap"
+    },
+    "clamp_TranslucencyMap": {
+     "kind": "clamp",
+     "unity": "_TranslucencyMap"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ],
+    "_BumpSpecMap": [
+     "2D",
+     "bump"
+    ],
+    "_TranslucencyMap": [
+     "2D",
+     "white"
+    ],
+    "_SpecColor": [
+     "Color",
+     [
+      0.5,
+      0.5,
+      0.5,
+      1.0
+     ]
+    ],
+    "_Scale": [
+     "Vector",
+     [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ]
+    ],
+    "_SquashAmount": [
+     "Float",
+     1.0
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Nature_Tree_Creator_Bark_Rendertex_p0.gdshader"
+  },
+  null
+ ],
+ "Hidden/Nature/Tree Creator Leaves Rendertex": [
+  {
+   "uniforms": {
+    "f_TranslucencyViewDependency": {
+     "kind": "float",
+     "unity": "_TranslucencyViewDependency"
+    },
+    "v_TerrainTreeLightDirections0": {
+     "kind": "vec",
+     "unity": "_TerrainTreeLightDirections0"
+    },
+    "v_TerrainTreeLightDirections1": {
+     "kind": "vec",
+     "unity": "_TerrainTreeLightDirections1"
+    },
+    "v_TerrainTreeLightDirections2": {
+     "kind": "vec",
+     "unity": "_TerrainTreeLightDirections2"
+    },
+    "v_SpecColor": {
+     "kind": "vec",
+     "unity": "_SpecColor"
+    },
+    "v_TranslucencyColor": {
+     "kind": "vec",
+     "unity": "_TranslucencyColor"
+    },
+    "v_TerrainTreeLightColors0": {
+     "kind": "vec",
+     "unity": "_TerrainTreeLightColors0"
+    },
+    "v_TerrainTreeLightColors1": {
+     "kind": "vec",
+     "unity": "_TerrainTreeLightColors1"
+    },
+    "v_TerrainTreeLightColors2": {
+     "kind": "vec",
+     "unity": "_TerrainTreeLightColors2"
+    },
+    "f_Cutoff": {
+     "kind": "float",
+     "unity": "_Cutoff"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    },
+    "t_TranslucencyMap": {
+     "kind": "tex",
+     "unity": "_TranslucencyMap"
+    },
+    "clamp_TranslucencyMap": {
+     "kind": "clamp",
+     "unity": "_TranslucencyMap"
+    },
+    "t_BumpSpecMap": {
+     "kind": "tex",
+     "unity": "_BumpSpecMap"
+    },
+    "clamp_BumpSpecMap": {
+     "kind": "clamp",
+     "unity": "_BumpSpecMap"
+    }
+   },
+   "props": {
+    "_TranslucencyColor": [
+     "Color",
+     [
+      0.73,
+      0.85,
+      0.41,
+      1.0
+     ]
+    ],
+    "_Cutoff": [
+     "Float",
+     0.5
+    ],
+    "_HalfOverCutoff": [
+     "Float",
+     1.0
+    ],
+    "_TranslucencyViewDependency": [
+     "Float",
+     0.7
+    ],
+    "_MainTex": [
+     "2D",
+     "white"
+    ],
+    "_BumpSpecMap": [
+     "2D",
+     "bump"
+    ],
+    "_TranslucencyMap": [
+     "2D",
+     "white"
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Nature_Tree_Creator_Leaves_Rendertex_p0.gdshader"
+  },
+  null
+ ],
+ "Hidden/Nature/Tree Soft Occlusion Bark Rendertex": [
+  {
+   "uniforms": {
+    "v_Scale": {
+     "kind": "vec",
+     "unity": "_Scale"
+    },
+    "v_SquashPlaneNormal": {
+     "kind": "vec",
+     "unity": "_SquashPlaneNormal"
+    },
+    "f_SquashAmount": {
+     "kind": "float",
+     "unity": "_SquashAmount"
+    },
+    "m_TerrainEngineBendTree": {
+     "kind": "mat",
+     "unity": "_TerrainEngineBendTree"
+    },
+    "f_AO": {
+     "kind": "float",
+     "unity": "_AO"
+    },
+    "f_BaseLight": {
+     "kind": "float",
+     "unity": "_BaseLight"
+    },
+    "v_Color": {
+     "kind": "vec",
+     "unity": "_Color"
+    },
+    "v_TerrainTreeLightDirections0": {
+     "kind": "vec",
+     "unity": "_TerrainTreeLightDirections0"
+    },
+    "v_TerrainTreeLightDirections1": {
+     "kind": "vec",
+     "unity": "_TerrainTreeLightDirections1"
+    },
+    "v_TerrainTreeLightDirections2": {
+     "kind": "vec",
+     "unity": "_TerrainTreeLightDirections2"
+    },
+    "v_TerrainTreeLightDirections3": {
+     "kind": "vec",
+     "unity": "_TerrainTreeLightDirections3"
+    },
+    "v_TerrainTreeLightColors0": {
+     "kind": "vec",
+     "unity": "_TerrainTreeLightColors0"
+    },
+    "v_TerrainTreeLightColors1": {
+     "kind": "vec",
+     "unity": "_TerrainTreeLightColors1"
+    },
+    "v_TerrainTreeLightColors2": {
+     "kind": "vec",
+     "unity": "_TerrainTreeLightColors2"
+    },
+    "v_TerrainTreeLightColors3": {
+     "kind": "vec",
+     "unity": "_TerrainTreeLightColors3"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_Color": [
+     "Color",
+     [
+      1.0,
+      1.0,
+      1.0,
+      0.0
+     ]
+    ],
+    "_MainTex": [
+     "2D",
+     "white"
+    ],
+    "_BaseLight": [
+     "Float",
+     0.35
+    ],
+    "_AO": [
+     "Float",
+     2.4
+    ],
+    "_Scale": [
+     "Vector",
+     [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ]
+    ],
+    "_SquashAmount": [
+     "Float",
+     1.0
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Nature_Tree_Soft_Occlusion_Bark_Rendertex_p0.gdshader"
+  },
+  null
+ ],
+ "Hidden/Nature/Tree Soft Occlusion Leaves Rendertex": [
+  {
+   "uniforms": {
+    "v_Scale": {
+     "kind": "vec",
+     "unity": "_Scale"
+    },
+    "v_SquashPlaneNormal": {
+     "kind": "vec",
+     "unity": "_SquashPlaneNormal"
+    },
+    "f_SquashAmount": {
+     "kind": "float",
+     "unity": "_SquashAmount"
+    },
+    "m_TerrainEngineBendTree": {
+     "kind": "mat",
+     "unity": "_TerrainEngineBendTree"
+    },
+    "f_Occlusion": {
+     "kind": "float",
+     "unity": "_Occlusion"
+    },
+    "f_AO": {
+     "kind": "float",
+     "unity": "_AO"
+    },
+    "f_BaseLight": {
+     "kind": "float",
+     "unity": "_BaseLight"
+    },
+    "v_Color": {
+     "kind": "vec",
+     "unity": "_Color"
+    },
+    "v_TerrainTreeLightDirections0": {
+     "kind": "vec",
+     "unity": "_TerrainTreeLightDirections0"
+    },
+    "v_TerrainTreeLightDirections1": {
+     "kind": "vec",
+     "unity": "_TerrainTreeLightDirections1"
+    },
+    "v_TerrainTreeLightDirections2": {
+     "kind": "vec",
+     "unity": "_TerrainTreeLightDirections2"
+    },
+    "v_TerrainTreeLightDirections3": {
+     "kind": "vec",
+     "unity": "_TerrainTreeLightDirections3"
+    },
+    "v_TerrainTreeLightColors0": {
+     "kind": "vec",
+     "unity": "_TerrainTreeLightColors0"
+    },
+    "v_TerrainTreeLightColors1": {
+     "kind": "vec",
+     "unity": "_TerrainTreeLightColors1"
+    },
+    "v_TerrainTreeLightColors2": {
+     "kind": "vec",
+     "unity": "_TerrainTreeLightColors2"
+    },
+    "v_TerrainTreeLightColors3": {
+     "kind": "vec",
+     "unity": "_TerrainTreeLightColors3"
+    },
+    "f_HalfOverCutoff": {
+     "kind": "float",
+     "unity": "_HalfOverCutoff"
+    },
+    "f_Cutoff": {
+     "kind": "float",
+     "unity": "_Cutoff"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_Color": [
+     "Color",
+     [
+      1.0,
+      1.0,
+      1.0,
+      0.0
+     ]
+    ],
+    "_MainTex": [
+     "2D",
+     "white"
+    ],
+    "_Cutoff": [
+     "Float",
+     0.5
+    ],
+    "_HalfOverCutoff": [
+     "Float",
+     1.0
+    ],
+    "_BaseLight": [
+     "Float",
+     0.35
+    ],
+    "_AO": [
+     "Float",
+     2.4
+    ],
+    "_Occlusion": [
+     "Float",
+     7.5
+    ],
+    "_Scale": [
+     "Vector",
+     [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ]
+    ],
+    "_SquashAmount": [
+     "Float",
+     1.0
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Nature_Tree_Soft_Occlusion_Leaves_Rendertex_p0.gdshader"
+  },
+  null
+ ],
+ "Hidden/Noise": [
+  {
+   "uniforms": {
+    "v_Vals": {
+     "kind": "vec",
+     "unity": "_Vals"
+    },
+    "t_GrainTex": {
+     "kind": "tex",
+     "unity": "_GrainTex"
+    },
+    "clamp_GrainTex": {
+     "kind": "clamp",
+     "unity": "_GrainTex"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ],
+    "_GrainTex": [
+     "2D",
+     "gray"
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Noise_p0.gdshader"
+  }
+ ],
+ "Hidden/SSAA": [
+  {
+   "uniforms": {
+    "v_MainTex_TexelSize": {
+     "kind": "vec",
+     "unity": "_MainTex_TexelSize"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_SSAA_p0.gdshader"
+  }
+ ],
+ "Hidden/SSAO": [
+  {
+   "uniforms": {
+    "v_NoiseScale": {
+     "kind": "vec",
+     "unity": "_NoiseScale"
+    },
+    "v_CameraDepthNormalsTexture_ST": {
+     "kind": "vec",
+     "unity": "_CameraDepthNormalsTexture_ST"
+    },
+    "v_Params": {
+     "kind": "vec",
+     "unity": "_Params"
+    },
+    "f_Bias": {
+     "kind": "float",
+     "unity": "_Bias"
+    },
+    "t_CameraDepthNormalsTexture": {
+     "kind": "tex",
+     "unity": "_CameraDepthNormalsTexture"
+    },
+    "clamp_CameraDepthNormalsTexture": {
+     "kind": "clamp",
+     "unity": "_CameraDepthNormalsTexture"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ],
+    "_RandomTexture": [
+     "2D",
+     ""
+    ],
+    "_SSAO": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_SSAO_p0.gdshader"
+  },
+  {
+   "uniforms": {
+    "v_NoiseScale": {
+     "kind": "vec",
+     "unity": "_NoiseScale"
+    },
+    "v_CameraDepthNormalsTexture_ST": {
+     "kind": "vec",
+     "unity": "_CameraDepthNormalsTexture_ST"
+    },
+    "v_Params": {
+     "kind": "vec",
+     "unity": "_Params"
+    },
+    "f_Bias": {
+     "kind": "float",
+     "unity": "_Bias"
+    },
+    "t_CameraDepthNormalsTexture": {
+     "kind": "tex",
+     "unity": "_CameraDepthNormalsTexture"
+    },
+    "clamp_CameraDepthNormalsTexture": {
+     "kind": "clamp",
+     "unity": "_CameraDepthNormalsTexture"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ],
+    "_RandomTexture": [
+     "2D",
+     ""
+    ],
+    "_SSAO": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_SSAO_p1.gdshader"
+  },
+  {
+   "uniforms": {
+    "v_NoiseScale": {
+     "kind": "vec",
+     "unity": "_NoiseScale"
+    },
+    "v_CameraDepthNormalsTexture_ST": {
+     "kind": "vec",
+     "unity": "_CameraDepthNormalsTexture_ST"
+    },
+    "v_Params": {
+     "kind": "vec",
+     "unity": "_Params"
+    },
+    "f_Bias": {
+     "kind": "float",
+     "unity": "_Bias"
+    },
+    "t_CameraDepthNormalsTexture": {
+     "kind": "tex",
+     "unity": "_CameraDepthNormalsTexture"
+    },
+    "clamp_CameraDepthNormalsTexture": {
+     "kind": "clamp",
+     "unity": "_CameraDepthNormalsTexture"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ],
+    "_RandomTexture": [
+     "2D",
+     ""
+    ],
+    "_SSAO": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_SSAO_p2.gdshader"
+  },
+  {
+   "uniforms": {
+    "v_CameraDepthNormalsTexture_ST": {
+     "kind": "vec",
+     "unity": "_CameraDepthNormalsTexture_ST"
+    },
+    "v_TexelOffsetScale": {
+     "kind": "vec",
+     "unity": "_TexelOffsetScale"
+    },
+    "t_CameraDepthNormalsTexture": {
+     "kind": "tex",
+     "unity": "_CameraDepthNormalsTexture"
+    },
+    "clamp_CameraDepthNormalsTexture": {
+     "kind": "clamp",
+     "unity": "_CameraDepthNormalsTexture"
+    },
+    "t_SSAO": {
+     "kind": "tex",
+     "unity": "_SSAO"
+    },
+    "clamp_SSAO": {
+     "kind": "clamp",
+     "unity": "_SSAO"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ],
+    "_RandomTexture": [
+     "2D",
+     ""
+    ],
+    "_SSAO": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_SSAO_p3.gdshader"
+  },
+  {
+   "uniforms": {
+    "f_AOFOG": {
+     "kind": "float",
+     "unity": "_AOFOG"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    },
+    "t_CameraDepthNormalsTexture": {
+     "kind": "tex",
+     "unity": "_CameraDepthNormalsTexture"
+    },
+    "clamp_CameraDepthNormalsTexture": {
+     "kind": "clamp",
+     "unity": "_CameraDepthNormalsTexture"
+    },
+    "t_SSAO": {
+     "kind": "tex",
+     "unity": "_SSAO"
+    },
+    "clamp_SSAO": {
+     "kind": "clamp",
+     "unity": "_SSAO"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ],
+    "_RandomTexture": [
+     "2D",
+     ""
+    ],
+    "_SSAO": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_SSAO_p4.gdshader"
+  }
+ ],
+ "Hidden/ScreenMask": [
+  {
+   "uniforms": {
+    "f_Cutoff": {
+     "kind": "float",
+     "unity": "_Cutoff"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ],
+    "_Cutoff": [
+     "Float",
+     0.5
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_ScreenMask_p0.gdshader"
+  }
+ ],
+ "Hidden/ScreenWater": [
+  {
+   "uniforms": {
+    "f_Speed": {
+     "kind": "float",
+     "unity": "_Speed"
+    },
+    "f_Intens": {
+     "kind": "float",
+     "unity": "_Intens"
+    },
+    "t_Splat": {
+     "kind": "tex",
+     "unity": "_Splat"
+    },
+    "clamp_Splat": {
+     "kind": "clamp",
+     "unity": "_Splat"
+    },
+    "t_Flow": {
+     "kind": "tex",
+     "unity": "_Flow"
+    },
+    "clamp_Flow": {
+     "kind": "clamp",
+     "unity": "_Flow"
+    },
+    "t_Water": {
+     "kind": "tex",
+     "unity": "_Water"
+    },
+    "clamp_Water": {
+     "kind": "clamp",
+     "unity": "_Water"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ],
+    "_Splat": [
+     "2D",
+     "black"
+    ],
+    "_Flow": [
+     "2D",
+     "black"
+    ],
+    "_Water": [
+     "2D",
+     "black"
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_ScreenWater_p0.gdshader"
+  }
+ ],
+ "Hidden/SeparableBlur": [
+  {
+   "uniforms": {
+    "voffsets": {
+     "kind": "vec",
+     "unity": "offsets"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_SeparableBlur_p0.gdshader"
+  }
+ ],
+ "Hidden/SeparableBlurPlus": [
+  {
+   "uniforms": {
+    "voffsets": {
+     "kind": "vec",
+     "unity": "offsets"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_SeparableBlurPlus_p0.gdshader"
+  }
+ ],
+ "Hidden/SeparableWeightedBlurDof34": [
+  {
+   "uniforms": {
+    "voffsets": {
+     "kind": "vec",
+     "unity": "offsets"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ],
+    "_TapMedium": [
+     "2D",
+     ""
+    ],
+    "_TapLow": [
+     "2D",
+     ""
+    ],
+    "_TapHigh": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_SeparableWeightedBlurDof34_p0.gdshader"
+  },
+  {
+   "uniforms": {
+    "voffsets": {
+     "kind": "vec",
+     "unity": "offsets"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    },
+    "t_TapHigh": {
+     "kind": "tex",
+     "unity": "_TapHigh"
+    },
+    "clamp_TapHigh": {
+     "kind": "clamp",
+     "unity": "_TapHigh"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ],
+    "_TapMedium": [
+     "2D",
+     ""
+    ],
+    "_TapLow": [
+     "2D",
+     ""
+    ],
+    "_TapHigh": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_SeparableWeightedBlurDof34_p1.gdshader"
+  },
+  {
+   "uniforms": {
+    "voffsets": {
+     "kind": "vec",
+     "unity": "offsets"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    },
+    "t_TapHigh": {
+     "kind": "tex",
+     "unity": "_TapHigh"
+    },
+    "clamp_TapHigh": {
+     "kind": "clamp",
+     "unity": "_TapHigh"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ],
+    "_TapMedium": [
+     "2D",
+     ""
+    ],
+    "_TapLow": [
+     "2D",
+     ""
+    ],
+    "_TapHigh": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_SeparableWeightedBlurDof34_p2.gdshader"
+  },
+  {
+   "uniforms": {
+    "t_TapMedium": {
+     "kind": "tex",
+     "unity": "_TapMedium"
+    },
+    "clamp_TapMedium": {
+     "kind": "clamp",
+     "unity": "_TapMedium"
+    },
+    "t_TapLow": {
+     "kind": "tex",
+     "unity": "_TapLow"
+    },
+    "clamp_TapLow": {
+     "kind": "clamp",
+     "unity": "_TapLow"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ],
+    "_TapMedium": [
+     "2D",
+     ""
+    ],
+    "_TapLow": [
+     "2D",
+     ""
+    ],
+    "_TapHigh": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_SeparableWeightedBlurDof34_p3.gdshader"
+  },
+  {
+   "uniforms": {
+    "voffsets": {
+     "kind": "vec",
+     "unity": "offsets"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ],
+    "_TapMedium": [
+     "2D",
+     ""
+    ],
+    "_TapLow": [
+     "2D",
+     ""
+    ],
+    "_TapHigh": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_SeparableWeightedBlurDof34_p4.gdshader"
+  }
+ ],
+ "Hidden/Shadow-ScreenBlur": [
+  {
+   "uniforms": {
+    "v_BlurOffsets0": {
+     "kind": "vec",
+     "unity": "_BlurOffsets0"
+    },
+    "v_BlurOffsets1": {
+     "kind": "vec",
+     "unity": "_BlurOffsets1"
+    },
+    "v_BlurOffsets2": {
+     "kind": "vec",
+     "unity": "_BlurOffsets2"
+    },
+    "v_BlurOffsets3": {
+     "kind": "vec",
+     "unity": "_BlurOffsets3"
+    },
+    "v_BlurOffsets4": {
+     "kind": "vec",
+     "unity": "_BlurOffsets4"
+    },
+    "v_BlurOffsets5": {
+     "kind": "vec",
+     "unity": "_BlurOffsets5"
+    },
+    "v_BlurOffsets6": {
+     "kind": "vec",
+     "unity": "_BlurOffsets6"
+    },
+    "v_BlurOffsets7": {
+     "kind": "vec",
+     "unity": "_BlurOffsets7"
+    },
+    "vunity_ShadowBlurParams": {
+     "kind": "vec",
+     "unity": "unity_ShadowBlurParams"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Shadow_ScreenBlur_p0.gdshader"
+  }
+ ],
+ "Hidden/Shadow-ScreenBlurRotated": [
+  {
+   "uniforms": {
+    "v_ScreenParams": {
+     "kind": "vec",
+     "unity": "_ScreenParams"
+    },
+    "v_BlurOffsets0": {
+     "kind": "vec",
+     "unity": "_BlurOffsets0"
+    },
+    "v_BlurOffsets1": {
+     "kind": "vec",
+     "unity": "_BlurOffsets1"
+    },
+    "v_BlurOffsets2": {
+     "kind": "vec",
+     "unity": "_BlurOffsets2"
+    },
+    "v_BlurOffsets3": {
+     "kind": "vec",
+     "unity": "_BlurOffsets3"
+    },
+    "v_BlurOffsets4": {
+     "kind": "vec",
+     "unity": "_BlurOffsets4"
+    },
+    "v_BlurOffsets5": {
+     "kind": "vec",
+     "unity": "_BlurOffsets5"
+    },
+    "v_BlurOffsets6": {
+     "kind": "vec",
+     "unity": "_BlurOffsets6"
+    },
+    "v_BlurOffsets7": {
+     "kind": "vec",
+     "unity": "_BlurOffsets7"
+    },
+    "vunity_ShadowBlurParams": {
+     "kind": "vec",
+     "unity": "unity_ShadowBlurParams"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    },
+    "tunity_RandomRotation16": {
+     "kind": "tex",
+     "unity": "unity_RandomRotation16"
+    },
+    "clampunity_RandomRotation16": {
+     "kind": "clamp",
+     "unity": "unity_RandomRotation16"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Shadow_ScreenBlurRotated_p0.gdshader"
+  }
+ ],
+ "Hidden/SimpleClear": [
+  {
+   "uniforms": {},
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_SimpleClear_p0.gdshader"
+  }
+ ],
+ "Hidden/SnowDepthFix": [
+  {
+   "uniforms": {
+    "t_CameraDepthTexture": {
+     "kind": "tex",
+     "unity": "_CameraDepthTexture"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_SnowDepthFix_p0.gdshader"
+  }
+ ],
+ "Hidden/SunOnGlass": [
+  {
+   "uniforms": {
+    "v_SunPos": {
+     "kind": "vec",
+     "unity": "_SunPos"
+    },
+    "v_SunColor": {
+     "kind": "vec",
+     "unity": "_SunColor"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    },
+    "t_SunVisible": {
+     "kind": "tex",
+     "unity": "_SunVisible"
+    },
+    "clamp_SunVisible": {
+     "kind": "clamp",
+     "unity": "_SunVisible"
+    },
+    "t_ScreenTex": {
+     "kind": "tex",
+     "unity": "_ScreenTex"
+    },
+    "clamp_ScreenTex": {
+     "kind": "clamp",
+     "unity": "_ScreenTex"
+    },
+    "t_FallofTex": {
+     "kind": "tex",
+     "unity": "_FallofTex"
+    },
+    "clamp_FallofTex": {
+     "kind": "clamp",
+     "unity": "_FallofTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_SunOnGlass_p0.gdshader"
+  }
+ ],
+ "Hidden/SunShaftsComposite": [
+  {
+   "uniforms": {
+    "v_SunColor": {
+     "kind": "vec",
+     "unity": "_SunColor"
+    },
+    "t_ColorBuffer": {
+     "kind": "tex",
+     "unity": "_ColorBuffer"
+    },
+    "clamp_ColorBuffer": {
+     "kind": "clamp",
+     "unity": "_ColorBuffer"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ],
+    "_ColorBuffer": [
+     "2D",
+     ""
+    ],
+    "_Skybox": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_SunShaftsComposite_p0.gdshader"
+  },
+  {
+   "uniforms": {
+    "v_BlurRadius4": {
+     "kind": "vec",
+     "unity": "_BlurRadius4"
+    },
+    "v_SunPosition": {
+     "kind": "vec",
+     "unity": "_SunPosition"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ],
+    "_ColorBuffer": [
+     "2D",
+     ""
+    ],
+    "_Skybox": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_SunShaftsComposite_p1.gdshader"
+  },
+  {
+   "uniforms": {
+    "f_NoSkyBoxMask": {
+     "kind": "float",
+     "unity": "_NoSkyBoxMask"
+    },
+    "v_SunPosition": {
+     "kind": "vec",
+     "unity": "_SunPosition"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    },
+    "t_CameraDepthTexture": {
+     "kind": "tex",
+     "unity": "_CameraDepthTexture"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ],
+    "_ColorBuffer": [
+     "2D",
+     ""
+    ],
+    "_Skybox": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_SunShaftsComposite_p2.gdshader"
+  },
+  {
+   "uniforms": {
+    "f_NoSkyBoxMask": {
+     "kind": "float",
+     "unity": "_NoSkyBoxMask"
+    },
+    "v_SunPosition": {
+     "kind": "vec",
+     "unity": "_SunPosition"
+    },
+    "t_Skybox": {
+     "kind": "tex",
+     "unity": "_Skybox"
+    },
+    "clamp_Skybox": {
+     "kind": "clamp",
+     "unity": "_Skybox"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ],
+    "_ColorBuffer": [
+     "2D",
+     ""
+    ],
+    "_Skybox": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_SunShaftsComposite_p3.gdshader"
+  },
+  {
+   "uniforms": {
+    "v_SunColor": {
+     "kind": "vec",
+     "unity": "_SunColor"
+    },
+    "t_ColorBuffer": {
+     "kind": "tex",
+     "unity": "_ColorBuffer"
+    },
+    "clamp_ColorBuffer": {
+     "kind": "clamp",
+     "unity": "_ColorBuffer"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ],
+    "_ColorBuffer": [
+     "2D",
+     ""
+    ],
+    "_Skybox": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_SunShaftsComposite_p4.gdshader"
+  }
+ ],
+ "Hidden/SunVisibility": [
+  {
+   "uniforms": {
+    "v_SunPos": {
+     "kind": "vec",
+     "unity": "_SunPos"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_SunVisibility_p0.gdshader"
+  },
+  {
+   "uniforms": {
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_SunVisibility_p1.gdshader"
+  },
+  {
+   "uniforms": {
+    "t_CameraDepthTexture": {
+     "kind": "tex",
+     "unity": "_CameraDepthTexture"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_SunVisibility_p2.gdshader"
+  }
+ ],
+ "Hidden/TerrainEngine/BillboardTree": [
+  {
+   "uniforms": {
+    "v_TreeBillboardCameraRight": {
+     "kind": "vec",
+     "unity": "_TreeBillboardCameraRight"
+    },
+    "v_TreeBillboardCameraUp": {
+     "kind": "vec",
+     "unity": "_TreeBillboardCameraUp"
+    },
+    "v_TreeBillboardCameraFront": {
+     "kind": "vec",
+     "unity": "_TreeBillboardCameraFront"
+    },
+    "v_TreeBillboardCameraPos": {
+     "kind": "vec",
+     "unity": "_TreeBillboardCameraPos"
+    },
+    "v_TreeBillboardDistances": {
+     "kind": "vec",
+     "unity": "_TreeBillboardDistances"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_TerrainEngine_BillboardTree_p0.gdshader"
+  },
+  null
+ ],
+ "Hidden/Tonemapper2": [
+  {
+   "uniforms": {
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    },
+    "t_Curve": {
+     "kind": "tex",
+     "unity": "_Curve"
+    },
+    "clamp_Curve": {
+     "kind": "clamp",
+     "unity": "_Curve"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "black"
+    ],
+    "_Curve": [
+     "2D",
+     "black"
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_Tonemapper2_p0.gdshader"
+  }
+ ],
+ "Hidden/VignetteShader": [
+  {
+   "uniforms": {
+    "fvignetteIntensity": {
+     "kind": "float",
+     "unity": "vignetteIntensity"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_VignetteShader_p0.gdshader"
+  }
+ ],
+ "Hidden/VignettingShader": [
+  {
+   "uniforms": {
+    "f_Intensity": {
+     "kind": "float",
+     "unity": "_Intensity"
+    },
+    "f_Blur": {
+     "kind": "float",
+     "unity": "_Blur"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    },
+    "t_VignetteTex": {
+     "kind": "tex",
+     "unity": "_VignetteTex"
+    },
+    "clamp_VignetteTex": {
+     "kind": "clamp",
+     "unity": "_VignetteTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     ""
+    ],
+    "_VignetteTex": [
+     "2D",
+     ""
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/blit/Hidden_VignettingShader_p0.gdshader"
+  }
+ ]
+}

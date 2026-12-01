@@ -7,7 +7,7 @@
      project/  Unity project (YAML scenes/materials/..., textures png, audio ogg, meshes .asset)  -> unity_to_json.py
      glb/      Primary Content (glTF): the scene glb (+ mesh glbs for content matching)
 2. copy into the Godot project: assets/maps/<map>/{scene .glb, Mesh/*.glb, textures/, audio/}
-Then run unity_to_json.py (indexes _maps/*/project as extra roots) and a Godot import (see PROGRESS.md).
+Then run unity_to_json.py (indexes _maps/*/project as extra roots) and a Godot import (see HISTORY.md (PROGRESS)).
 """
 import shutil, subprocess, sys, time, urllib.parse, urllib.request
 from pathlib import Path

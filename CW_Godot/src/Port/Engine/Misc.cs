@@ -22,8 +22,6 @@ namespace CW.Port
 		public Object Load(string name) => m_Assets.TryGetValue(name, out var o) ? o : null;
 		public Object Load(string name, Type type) => m_Assets.TryGetValue(name, out var o) && type.IsInstanceOfType(o) ? o : null;
 		public AssetBundleRequest LoadAsync(string name, Type type) => new AssetBundleRequest { asset = Load(name, type) };
-		public Object[] LoadAll() => m_Assets.Values.ToArray();
-		public Object[] LoadAll(Type type) => m_Assets.Values.Where(type.IsInstanceOfType).ToArray();
 		public void Unload(bool unloadAllLoadedObjects)
 		{
 			// Unity: unloads the bundle; with unloadAllLoadedObjects the assets loaded from it are destroyed. Here the assets are
@@ -32,7 +30,6 @@ namespace CW.Port
 			if (unloadAllLoadedObjects) AssetLifetime.Release(this);
 			m_Assets.Clear(); m_MainAsset = null;
 		}
-		public static AssetBundle CreateFromMemoryImmediate(byte[] binary) => MemoryLoader?.Invoke(binary);
 		public static AssetBundleCreateRequest CreateFromMemory(byte[] binary) => new AssetBundleCreateRequest { assetBundle = MemoryLoader?.Invoke(binary) };
 		public static AssetBundle CreateFromFile(string path) => FromUrl(path);
 	}
@@ -46,10 +43,7 @@ namespace CW.Port
 		public static T Load<T>(string path) where T : Object => (T)Load(path, typeof(T));
 		public static Object Load(string path, Type systemTypeInstance) => Loader?.Invoke(path, systemTypeInstance);
 		public static Object LoadAssetAtPath(string assetPath, Type type) => Loader?.Invoke(assetPath, type);
-		public static Object[] LoadAll(string path) => Array.Empty<Object>();
-		public static Object[] LoadAll(string path, Type t) => Array.Empty<Object>();
 		public static Object[] FindObjectsOfTypeAll(Type type) => Object.FindObjectsOfTypeAll(type);
-		public static void UnloadAsset(Object assetToUnload) => AssetLifetime.ReleaseObject(assetToUnload);
 		/// Unity frees assets no object references. A managed-heap reachability scan is not possible from the shim, so this only
 		/// reports the asset caches (it frees nothing that could still be in use); bundle assets are freed by
 		/// AssetBundle.Unload(true) for the bundle's own objects that the live scene does not reference.
@@ -227,8 +221,6 @@ namespace CW.Port
 		public static int GetQualityLevel() { _ = Levels; return s_Current; }
 		public static void SetQualityLevel(int index) => SetQualityLevel(index, true);
 		public static void SetQualityLevel(int index, bool applyExpensiveChanges) { if (index >= 0 && index < Levels.Count) Apply(index); }
-		public static void IncreaseLevel(bool applyExpensiveChanges = false) => SetQualityLevel(Math.Min(GetQualityLevel() + 1, Levels.Count - 1));
-		public static void DecreaseLevel(bool applyExpensiveChanges = false) => SetQualityLevel(Math.Max(GetQualityLevel() - 1, 0));
 		public static int pixelLightCount { get; set; } = 4;
 		internal static int shadows { get; private set; }               // 0 off, 1 hard only, 2 hard and soft
 		internal static int shadowProjection { get; private set; } = 1;  // 0 close fit, 1 stable fit
@@ -243,10 +235,7 @@ namespace CW.Port
 		public static int particleRaycastBudget { get; set; } = 4096;
 		public static bool softVegetation { get; set; } = true;
 		public static int maxQueuedFrames { get; set; } = -1;
-		public static int vSyncCount { get => G.DisplayServer.WindowGetVsyncMode() == G.DisplayServer.VSyncMode.Disabled ? 0 : 1; set => G.DisplayServer.WindowSetVsyncMode(value == 0 ? G.DisplayServer.VSyncMode.Disabled : G.DisplayServer.VSyncMode.Enabled); }
 		public static int antiAliasing { get; set; }
-		public static ColorSpace activeColorSpace => ColorSpace.Gamma;
-		public static ColorSpace desiredColorSpace => ColorSpace.Gamma;
 		public static BlendWeights blendWeights { get; set; } = BlendWeights.FourBones;
 		public static int currentLevel => GetQualityLevel();
 	}
@@ -260,7 +249,6 @@ namespace CW.Port
 		public static void Blit(Texture source, RenderTexture dest) => ImageEffects.Blit(source, dest, null, -1);
 		public static void Blit(Texture source, RenderTexture dest, Material mat, int pass = -1) => ImageEffects.Blit(source, dest, mat, pass);
 		public static void Blit(Texture source, Material mat, int pass = -1) => ImageEffects.Blit(source, RenderTexture.active, mat, pass);
-		public static void BlitMultiTap(Texture source, RenderTexture dest, Material mat, params Vector2[] offsets) { }
 		/// Unity: draws the mesh for one frame as a scene object (culled by the camera like any renderer, one layer, optional
 		/// single camera). The material is the generated translation of its Unity shader; a camera with a targetTexture gets
 		/// the mesh inside that camera's SubViewport, so only that camera renders it. Re-issued every frame by the caller;
@@ -310,7 +298,6 @@ namespace CW.Port
 			n.Visible = true; entry.frame = CW.Port.GameTime.frameCount;
 		}
 		internal static void EndFrameDrawn() { foreach (var d in s_Drawn) if (d.frame != CW.Port.GameTime.frameCount && d.node != null && G.GodotObject.IsInstanceValid(d.node)) d.node.Visible = false; }
-		public static void SetRenderTarget(RenderTexture rt) => RenderTexture.active = rt;
 		/// Unity: draws the mesh immediately, with the pass last selected by Material.SetPass, in the current GL matrices
 		/// (identity after GL.LoadIdentity -> mesh vertices are clip space, as Quads builds them for DepthOfField34).
 		public static void DrawMeshNow(Mesh mesh, Vector3 position, Quaternion rotation) => DrawMeshNow(mesh, Matrix4x4.TRS(position, rotation, Vector3.one));
@@ -373,7 +360,6 @@ namespace CW.Port
 		public static void LoadPixelMatrix() => LoadPixelMatrix(0f, Display.width, Display.height, 0f);
 		public static void LoadPixelMatrix(float left, float right, float bottom, float top) { s_Modelview = Matrix4x4.identity; s_Projection = Matrix4x4.Ortho(left, right, bottom, top, -1f, 100f); }
 		public static void LoadProjectionMatrix(Matrix4x4 mat) => s_Projection = mat;
-		public static void MultMatrix(Matrix4x4 mat) => s_Modelview = s_Modelview * mat;
 		public static void Begin(int mode) { s_Mode = mode; s_Verts.Clear(); s_Tc0 = s_Tc1 = new Vector4(0f, 0f, 0f, 1f); s_Color = CW.Port.Color.white; }
 		public static void End()
 		{
@@ -393,49 +379,22 @@ namespace CW.Port
 		public static void Color(CW.Port.Color c) => s_Color = c;
 		public static void Viewport(Rect pixelRect) { }
 		public static void Flush() { }
-		public static bool wireframe { get; set; }
 		public static Matrix4x4 modelview { get => s_Modelview; set => s_Modelview = value; }
 		/// Unity: flips which face of the polygons is front-facing. The effects that use it (water reflection) draw through a
 		/// generated pass whose culling is fixed at generation time, so the state is recorded only.
 		public static bool revertBackfacing { get; private set; }
 		public static void SetRevertBackfacing(bool revertBackFaces) => revertBackfacing = revertBackFaces;
 	}
-	public static class GeometryUtility
-	{
-		public static Plane[] CalculateFrustumPlanes(Camera camera)
-		{
-			Matrix4x4 m = camera.projectionMatrix * camera.worldToCameraMatrix; var p = new Plane[6];
-			Vector4 r0 = m.GetRow(0), r1 = m.GetRow(1), r2 = m.GetRow(2), r3 = m.GetRow(3);
-			Vector4[] e = { r3 + r0, r3 - r0, r3 + r1, r3 - r1, r3 + r2, r3 - r2 };
-			for (int i = 0; i < 6; i++) { var n = new Vector3(e[i].x, e[i].y, e[i].z); float l = n.magnitude; p[i] = new Plane(n / l, e[i].w / l); }
-			return p;
-		}
-		public static bool TestPlanesAABB(Plane[] planes, Bounds bounds)
-		{
-			foreach (var pl in planes) { Vector3 n = pl.normal; Vector3 pv = new Vector3(n.x >= 0 ? bounds.max.x : bounds.min.x, n.y >= 0 ? bounds.max.y : bounds.min.y, n.z >= 0 ? bounds.max.z : bounds.min.z); if (pl.GetDistanceToPoint(pv) < 0) return false; }
-			return true;
-		}
-	}
 	public static class Caching { public static bool CleanCache() => true; public static bool ready => true; public static long spaceOccupied => CW.Port.LocalContent.CacheSize(); public static long maximumAvailableDiskSpace { get; set; } = long.MaxValue; public static bool enabled { get; set; } = true; public static bool IsVersionCached(string url, int version) => CW.Port.LocalContent.IsCached(url, version); public static bool Authorize(string name, string domain, long size, string signature) => true; }
-	public static class Profiler { public static void BeginSample(string name) { } public static void EndSample() { } public static bool enabled { get; set; } }
 	public static class Security { public static bool PrefetchSocketPolicy(string ip, int atPort) => true; public static bool PrefetchSocketPolicy(string ip, int atPort, int timeout) => true; }
 	public sealed class Cursor
 	{
-		/// Unity: replace the mouse cursor with a texture (hotspot = pixel offset inside it); null/texture-less restores the default.
-		public static void SetCursor(Texture2D texture, Vector2 hotspot, CursorMode cursorMode)
-		{
-			var tex = texture?.GodotTexture;
-			Godot.Input.SetCustomMouseCursor(tex, Godot.Input.CursorShape.Arrow, tex != null ? new Godot.Vector2(hotspot.x, hotspot.y) : (Godot.Vector2?)null);
-		}
 	}
 	public enum CursorMode { Auto = 0, ForceSoftware = 1 }
-	public enum CursorLockMode { None = 0, Locked = 1, Confined = 2 }
-	public class StateMachineBehaviour { }
 	public sealed class Avatar : Object { }
 	/// Mecanim Animator (Unity 4) on 3rd-person weapon LOD prefabs; the game drives those with legacy code.
 	public class Animator : Behaviour { public Avatar avatar { get; set; } public RuntimeAnimatorController runtimeAnimatorController { get; set; } public bool applyRootMotion { get; set; } public float speed { get; set; } = 1f; }
 	public sealed class RuntimeAnimatorController : Object { }
 	public sealed class Sprite : Object { }
-	public sealed class WaitForRealSeconds { }
 	public sealed class MaterialPropertyBlock { public void SetColor(string n, Color c) { } public void SetFloat(string n, float f) { } public void SetTexture(string n, Texture t) { } public void SetVector(string n, Vector4 v) { } public void Clear() { } }
 }

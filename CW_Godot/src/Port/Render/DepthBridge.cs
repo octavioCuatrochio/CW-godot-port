@@ -106,7 +106,7 @@ void fragment() {
 				if (!s_CamN.Current) s_CamN.Current = true;
 				var qn = new G.Vector3(0, 0, -(s_CamN.Near + s_CamN.Far) * 0.5f);
 				if (s_QuadN.Position != qn) s_QuadN.Position = qn;
-				s_MatN.SetShaderParameter("far_plane", Mathf.Max(f, 1e-4f));
+				s_MatN.SetShaderParameter(SN.Of("far_plane"), Mathf.Max(f, 1e-4f));
 			}
 			else if (s_VpN != null && s_VpN.RenderTargetUpdateMode != G.SubViewport.UpdateMode.Disabled) s_VpN.RenderTargetUpdateMode = G.SubViewport.UpdateMode.Disabled;
 		}

@@ -21,10 +21,10 @@ namespace CW.Port
 		// which slots already hold this renderer's own copy (Unity .material/.materials); sized lazily because the loader
 		// and the cloner assign m_Materials directly
 		bool[] Inst { get { if (m_Instanced.Length < Math.Max(1, m_Materials.Length)) Array.Resize(ref m_Instanced, Math.Max(1, m_Materials.Length)); return m_Instanced; } }
-		public Material material { get { if (m_Materials.Length == 0) return null; if (!Inst[0]) { m_Materials[0] = new Material(m_Materials[0]); m_Instanced[0] = true; MaterialsChanged?.Invoke(); } return m_Materials[0]; } set { if (m_Materials.Length == 0) sharedMaterials = new[] { value }; else { m_Materials[0] = value; MaterialsChanged?.Invoke(); } } }
+		public Material material { get { if (m_Materials.Length == 0) return null; if (!Inst[0] && m_Materials[0] != null) { m_Materials[0] = new Material(m_Materials[0]); m_Instanced[0] = true; MaterialsChanged?.Invoke(); } return m_Materials[0]; } set { if (m_Materials.Length == 0) sharedMaterials = new[] { value }; else { m_Materials[0] = value; MaterialsChanged?.Invoke(); } } }
 		public Material sharedMaterial { get => m_Materials.Length > 0 ? m_Materials[0] : null; set => material = value; }
 		bool[] m_Instanced = new bool[1];
-		public Material[] materials { get { var inst = Inst; for (int i = 0; i < m_Materials.Length; i++) if (!inst[i]) { m_Materials[i] = new Material(m_Materials[i]); m_Instanced[i] = true; } MaterialsChanged?.Invoke(); return (Material[])m_Materials.Clone(); } set => sharedMaterials = value; }
+		public Material[] materials { get { var inst = Inst; for (int i = 0; i < m_Materials.Length; i++) if (!inst[i] && m_Materials[i] != null) { m_Materials[i] = new Material(m_Materials[i]); m_Instanced[i] = true; } MaterialsChanged?.Invoke(); return (Material[])m_Materials.Clone(); } set => sharedMaterials = value; }
 		public Material[] sharedMaterials { get => (Material[])m_Materials.Clone(); set { m_Materials = value ?? Array.Empty<Material>(); m_Instanced = new bool[Math.Max(1, m_Materials.Length)]; MaterialsChanged?.Invoke(); } }
 		public bool castShadows { get; set; } = true;
 		public bool receiveShadows { get; set; } = true;
@@ -37,7 +37,6 @@ namespace CW.Port
 		public Vector4 lightmapTilingOffset { get => m_LightmapTilingOffset; set { if (m_LightmapTilingOffset == value) return; m_LightmapTilingOffset = value; MaterialsChanged?.Invoke(); } }
 		public bool useLightProbes { get; set; }
 		public Transform lightProbeAnchor { get; set; }
-		public int sortingOrder { get; set; }
 		/// world-space AABB (Unity semantics, Godot space): the mesh's Godot local bounds through
 		/// localToWorldMatrix; no mesh -> zero-size box at the position
 		public Bounds bounds
@@ -88,7 +87,6 @@ namespace CW.Port
 		public bool updateWhenOffscreen { get; set; }
 		public SkinQuality quality { get; set; }
 		public Bounds localBounds { get; set; }
-		public void BakeMesh(Mesh mesh) { }
 	}
 	public enum SkinQuality { Auto = 0, Bone1 = 1, Bone2 = 2, Bone4 = 4 }
 	public class MeshFilter : Component
@@ -100,11 +98,7 @@ namespace CW.Port
 	}
 	public class LineRenderer : Renderer
 	{
-		public bool useWorldSpace { get; set; } = true;
-		public void SetVertexCount(int count) { }
 		public void SetPosition(int index, Vector3 position) { }
-		public void SetWidth(float start, float end) { }
-		public void SetColors(Color start, Color end) { }
 	}
 	public class TrailRenderer : Renderer { public float time { get; set; } public float startWidth { get; set; } public float endWidth { get; set; } public bool autodestruct { get; set; } }
 	public class ParticleRenderer : Renderer { }
@@ -122,7 +116,6 @@ namespace CW.Port
 		internal override void DestroyNow() { s_All.Remove(this); base.DestroyNow(); }
 		public bool enabled { get => m_EnabledFlag; set { m_EnabledFlag = value; Update(); } }
 		public void ForceLOD(int index) { m_Forced = index; Update(); }
-		public int lodCount => m_Lods.Count;
 		internal static void UpdateAll() { foreach (var g in s_All.ToArray()) if (g) g.Update(); }
 		void Update()
 		{
@@ -154,10 +147,6 @@ namespace CW.Port
 		// so the component loads (an unhandled class would be skipped) and are available for terrain detail wind.
 		public int mode { get; set; }
 		public float radius { get; set; } = 1f;
-		public float windMain { get; set; } = 1f;
-		public float windTurbulence { get; set; }
-		public float windPulseMagnitude { get; set; }
-		public float windPulseFrequency { get; set; }
 	}
 	public class Projector : Behaviour
 	{
@@ -173,8 +162,6 @@ namespace CW.Port
 
 	public class Skybox : Behaviour { public Material material { get; set; } }
 	public class Flare : Object { }
-	public class LensFlare : Behaviour { public float brightness { get; set; } = 1f; public Color color { get; set; } = Color.white; public Flare flare { get; set; } }
-	public class Halo : Behaviour { }
 
 	// ---------------------------------------------------------------- lighting
 	public enum LightType { Spot = 0, Directional = 1, Point = 2, Area = 3 }
@@ -199,7 +186,6 @@ namespace CW.Port
 		internal int m_Lightmapping = 1; // serialized value; every CW light (incl. runtime muzzle/explosion lights) has 1 = Auto
 		internal Vector2 m_AreaSize = Vector2.one;
 		internal float m_CookieSize = 10f;
-		public static Light[] GetLights(LightType type, int layer) => Object.FindObjectsOfType<Light>().Where(l => l.type == type).ToArray();
 	}
 
 	// ---------------------------------------------------------------- camera
@@ -235,7 +221,6 @@ namespace CW.Port
 		public float orthographicSize { get; set; } = 5f;
 		public int cullingMask { get; set; } = -1;
 		public float[] layerCullDistances { get; set; } = new float[32];
-		public bool layerCullSpherical { get; set; }
 		public Color backgroundColor { get; set; } = new Color(0.192157f, 0.301961f, 0.474510f, 1f);
 		public CameraClearFlags clearFlags { get; set; } = CameraClearFlags.Skybox;
 		public Rect rect { get; set; } = new Rect(0, 0, 1, 1);
@@ -244,14 +229,9 @@ namespace CW.Port
 		public int pixelHeight => (int)(rect.height * Display.height);
 		public RenderTexture targetTexture { get; set; }
 		public RenderingPath renderingPath { get; set; } = RenderingPath.UsePlayerSettings;
-		/// Unity: the path actually used = the camera's setting, or the Player Settings path when it is UsePlayerSettings.
-		/// ProjectSettings/GraphicsSettings renders with Deferred Lighting (m_RenderingPath 2, PROGRESS §3); every camera that
-		/// draws the visible scene serializes -1, the explicit Forward ones being the depth-0 water helper cameras.
-		public RenderingPath actualRenderingPath => renderingPath == RenderingPath.UsePlayerSettings ? PlayerRenderingPath : renderingPath;
 		public static RenderingPath PlayerRenderingPath { get; set; } = RenderingPath.DeferredLighting;
 		public DepthTextureMode depthTextureMode { get; set; }
 		public bool hdr { get; set; }
-		public bool useOcclusionCulling { get; set; } = true;
 		public Matrix4x4 projectionMatrix { get => _customProjection.HasValue ? _customProjection.Value : Matrix4x4.Perspective(fieldOfView, aspect, nearClipPlane, farClipPlane); set => _customProjection = value; }
 		public Matrix4x4 worldToCameraMatrix { get { if (_customWorldToCamera.HasValue) return _customWorldToCamera.Value; var m = Matrix4x4.Scale(new Vector3(-1, 1, -1)) * transform.worldToLocalMatrix; return m; } set => _customWorldToCamera = value; }   // REWRITE 4.1b-2: Godot world -> Unity's camera space (camera local x is mirrored: Unity right = -x)
 		Matrix4x4? _customProjection;
@@ -259,13 +239,8 @@ namespace CW.Port
 		public Matrix4x4 cameraToWorldMatrix => worldToCameraMatrix.inverse;
 		public Vector3 velocity => Vector3.zero;
 		public void ResetProjectionMatrix() { _customProjection = null; }
-		public void ResetWorldToCameraMatrix() { _customWorldToCamera = null; }
 		public void ResetAspect() { _customAspect = null; }
 		public void Render() => CameraBridge.RenderNow(this);
-		public void CopyFrom(Camera other) { fieldOfView = other.fieldOfView; nearClipPlane = other.nearClipPlane; farClipPlane = other.farClipPlane; cullingMask = other.cullingMask; backgroundColor = other.backgroundColor; clearFlags = other.clearFlags; rect = other.rect; depth = other.depth; orthographic = other.orthographic; orthographicSize = other.orthographicSize; }
-		public void SetReplacementShader(Shader shader, string replacementTag) { }
-		public void ResetReplacementShader() { }
-		public void RenderWithShader(Shader shader, string replacementTag) { }
 		// Unity screen space: origin bottom-left, pixels; z = distance in world units along view
 		public Vector3 WorldToScreenPoint(Vector3 position)
 		{
@@ -291,7 +266,6 @@ namespace CW.Port
 		}
 		public Vector3 ScreenToWorldPoint(Vector3 p) => ViewportToWorldPoint(ScreenToViewportPoint(p));
 		public Ray ViewportPointToRay(Vector3 p) { Vector3 far = ViewportToWorldPoint(new Vector3(p.x, p.y, 1f)); Vector3 o = transform.position; return new Ray(o, far - o); }
-		public Ray ScreenPointToRay(Vector3 p) => ViewportPointToRay(ScreenToViewportPoint(p));
 	}
 	public class GUILayer : Behaviour { public GUIElement HitTest(Vector3 screenPosition) => null; }
 	public class FlareLayer : Behaviour { }
@@ -309,23 +283,15 @@ namespace CW.Port
 	public class ParticleEmitter : Component
 	{
 		public bool emit { get; set; } = true;
-		public float minSize { get; set; } = 0.1f;
-		public float maxSize { get; set; } = 0.1f;
-		public float minEnergy { get; set; } = 3f;
-		public float maxEnergy { get; set; } = 3f;
-		public float minEmission { get; set; } = 50f;
-		public float maxEmission { get; set; } = 50f;
 		public Vector3 worldVelocity { get; set; }
 		public Vector3 localVelocity { get; set; }
 		public Vector3 rndVelocity { get; set; }
-		public bool useWorldSpace { get; set; } = true;
 		public bool enabled { get; set; } = true;
 		public int particleCount => 0;
 		public Particle[] particles { get; set; } = Array.Empty<Particle>();
 		public void Emit() { }
 		public void Emit(int count) { }
 		public void Emit(Vector3 pos, Vector3 velocity, float size, float energy, Color color) { }
-		public void ClearParticles() { }
 		public void Simulate(float deltaTime) { }
 	}
 	public struct Particle { public Vector3 position { get; set; } public Vector3 velocity { get; set; } public float energy { get; set; } public float startEnergy { get; set; } public float size { get; set; } public float rotation { get; set; } public float angularVelocity { get; set; } public Color color { get; set; } }
@@ -338,11 +304,6 @@ namespace CW.Port
 		public float detailObjectDistance { get; set; } = 80f;
 		public float detailObjectDensity { get; set; } = 1f;
 		internal bool drawTreesAndFoliage { get; set; } = true;   // Unity 4 Terrain.m_DrawTreesAndFoliage (internal property)
-		public float treeDistance { get; set; } = 5000f;
-		public float treeBillboardDistance { get; set; } = 50f;
-		public float heightmapPixelError { get; set; } = 5f;
-		public float basemapDistance { get; set; } = 1000f;
-		public int heightmapMaximumLOD { get; set; }
 		public bool castShadows { get; set; }
 		int m_LightmapIndex = -1;
 		internal event Action LightmapChanged;   // SceneVisuals.SetupTerrain: updates the bound terrain material
@@ -353,12 +314,6 @@ namespace CW.Port
 		public Material materialTemplate { get => m_MaterialTemplate; set { if (m_MaterialTemplate == value) return; m_MaterialTemplate = value; MaterialTemplateChanged?.Invoke(); } }
 		internal event Action MaterialTemplateChanged;
 		public static Terrain activeTerrain => Object.FindObjectOfType<Terrain>();
-		/// the heightmap grid is Unity data (along Unity +x = Godot -x): positions go back to Unity space for the lookup
-		public float SampleHeight(Vector3 worldPosition)
-		{
-			var w = CW.Port.UnitySpace.Point(worldPosition); var o = CW.Port.UnitySpace.Point(transform.position);
-			return terrainData?.GetInterpolatedHeight((w.x - o.x) / Math.Max(1e-6f, terrainData.size.x), (w.z - o.z) / Math.Max(1e-6f, terrainData.size.z)) ?? 0f;
-		}
 		public void Flush() { }
 	}
 	public class TerrainCollider : Collider { public TerrainData terrainData { get; set; } }
@@ -382,7 +337,6 @@ namespace CW.Port
 		public DetailPrototype[] detailPrototypes { get; set; } = Array.Empty<DetailPrototype>();
 		public SplatPrototype[] splatPrototypes { get; set; } = Array.Empty<SplatPrototype>();
 		internal Texture2D[] m_Alphamaps = Array.Empty<Texture2D>();   // m_SplatDatabase.m_AlphaTextures (control maps)
-		public int alphamapLayers => splatPrototypes.Length;
 		/// Unity's heightmap normal (CWClient.exe FUN_00575930, _reference/unity_player_decomp/terrain_details_helpers.c): 3x3
 		/// Sobel (weights -1/2, DAT_00b77870 / DAT_00b6c730) on heights raw/32766 * scale.y (_DAT_00b80408), gradients divided
 		/// by the grid spacing, normal = normalize(-dX, 5, -dZ) (DAT_00b70bd0 = 5.0, read from the executable); samples clamped

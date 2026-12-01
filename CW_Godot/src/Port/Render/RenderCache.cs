@@ -15,17 +15,25 @@ namespace CW.Port
 		{
 			if (s_Globals.TryGetValue(name, out var old) && Equals(old, value)) return;
 			s_Globals[name] = value;
-			G.RenderingServer.GlobalShaderParameterSet(name, G.Variant.From(value));
+			G.RenderingServer.GlobalShaderParameterSet(SN.Of(name), G.Variant.From(value));
 		}
 
-		// ---- the scene's Light components, scanned once and shared by the light/shadow bridges (same list and order as
-		// Object.FindObjectsOfType<Light>()). Invalid after the camera callbacks (scripts may toggle lights there) and on a new frame.
+		// ---- the scene's Light components shared by the light/shadow bridges: the live, active ones of a registry kept by the
+		// component hooks (perf: was a whole-scene FindObjectsOfType<Light>() scan, several per frame; order = creation
+		// order, Unity's FindObjectsOfType order is unspecified). Invalid after the camera callbacks (scripts may toggle
+		// lights there) and on a new frame.
+		static readonly List<Light> s_AllLights = new();
 		static Light[] s_Lights; static int s_LightsFrame = -1;
 		internal static Light[] Lights
 		{
 			get
 			{
-				if (s_Lights == null || s_LightsFrame != CW.Port.GameTime.frameCount) { s_Lights = Object.FindObjectsOfType<Light>(); s_LightsFrame = CW.Port.GameTime.frameCount; }
+				if (s_Lights == null || s_LightsFrame != CW.Port.GameTime.frameCount)
+				{
+					var l = new List<Light>();
+					foreach (var x in s_AllLights) if (Live(x)) l.Add(x);
+					s_Lights = l.ToArray(); s_LightsFrame = CW.Port.GameTime.frameCount;
+				}
 				return s_Lights;
 			}
 		}
@@ -34,8 +42,8 @@ namespace CW.Port
 		// ---- Renderer / Terrain registries for order-free uses (shadow caster extent = min/max over all casters)
 		internal static readonly HashSet<Renderer> Renderers = new();
 		internal static readonly HashSet<Terrain> Terrains = new();
-		internal static void OnAdded(Component c) { if (c is Renderer r) Renderers.Add(r); else if (c is Terrain t) Terrains.Add(t); }
-		internal static void OnDestroyed(Component c) { if (c is Renderer r) Renderers.Remove(r); else if (c is Terrain t) Terrains.Remove(t); }
+		internal static void OnAdded(Component c) { if (c is Light li) { if (!s_AllLights.Contains(li)) s_AllLights.Add(li); s_Lights = null; } else if (c is Renderer r) Renderers.Add(r); else if (c is Terrain t) Terrains.Add(t); }
+		internal static void OnDestroyed(Component c) { if (c is Light li) { s_AllLights.Remove(li); s_Lights = null; } else if (c is Renderer r) Renderers.Remove(r); else if (c is Terrain t) Terrains.Remove(t); }
 		/// the filter FindObjectsOfType applied: live component on a live, active, non-template GameObject
 		internal static bool Live(Component c) => c != null && !c.m_Destroyed && c.gameObject is { } g && !g.m_Destroyed && !g.m_IsPrefabAsset && g.activeInHierarchy;
 

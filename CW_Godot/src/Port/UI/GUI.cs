@@ -83,7 +83,6 @@ namespace CW.UI
 		public bool stretchHeight { get; set; }
 		public Vector2 clipOffset { get; set; }
 		public float lineHeight => CW.UI.UiMeasure.LineHeight(this);
-		public bool isHeightDependantOnWidth => wordWrap;
 		public UiStyle() { }
 		public UiStyle(UiStyle o)
 		{
@@ -102,16 +101,12 @@ namespace CW.UI
 		public float CalcHeight(UiContent content, float width) => fixedHeight > 0 ? fixedHeight : CW.UI.UiMeasure.MeasureText(this, content?.text ?? "", wordWrap ? width - padding.horizontal : -1f).y + padding.vertical;
 		public void CalcMinMaxWidth(UiContent content, out float minWidth, out float maxWidth) { minWidth = maxWidth = CalcSize(content).x; }
 		public Vector2 GetCursorPixelPosition(Rect position, UiContent content, int cursorStringIndex) => new Vector2(position.x + padding.left + CW.UI.UiMeasure.MeasureText(this, (content?.text ?? "").Substring(0, Math.Min(cursorStringIndex, content?.text?.Length ?? 0)), -1).x, position.y + padding.top);
-		public int GetCursorStringIndex(Rect position, UiContent content, Vector2 cursorPixelPosition) => content?.text?.Length ?? 0;
 		public override string ToString() => $"UiStyle '{name}'";
 	}
 
 	public sealed class UiSkinSettings
 	{
-		public bool doubleClickSelectsWord { get; set; } = true;
-		public bool tripleClickSelectsLine { get; set; } = true;
 		public Color cursorColor { get; set; } = Color.white;
-		public float cursorFlashSpeed { get; set; } = -1f;
 		public Color selectionColor { get; set; } = new Color(0.5f, 0.5f, 1f);
 	}
 
@@ -150,7 +145,6 @@ namespace CW.UI
 	{
 		public static string systemCopyBuffer { get => G.DisplayServer.ClipboardGet(); set => G.DisplayServer.ClipboardSet(value ?? ""); }
 	}
-	public enum FocusType { Native = 0, Keyboard = 1, Passive = 2 }
 	public sealed class UiExitException : Exception { }
 
 	/// GUI state (skin, colour, enabled ...) the game sets and the native UI reads (CW.UI.UiDraw); the IMGUI drawing
@@ -178,11 +172,5 @@ namespace CW.UI
 	{
 		public static UiLayoutOption Width(float w) => new(0, w);
 		public static UiLayoutOption Height(float h) => new(1, h);
-		public static UiLayoutOption MinWidth(float w) => new(2, w);
-		public static UiLayoutOption MinHeight(float h) => new(3, h);
-		public static UiLayoutOption MaxWidth(float w) => new(4, w);
-		public static UiLayoutOption MaxHeight(float h) => new(5, h);
-		public static UiLayoutOption ExpandWidth(bool e) => new(6, e ? 1 : 0);
-		public static UiLayoutOption ExpandHeight(bool e) => new(7, e ? 1 : 0);
 	}
 }

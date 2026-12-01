@@ -8,6 +8,7 @@ namespace CW.UI
 	/// (UnityRuntime.AfterLateUpdate), so CW.Port.GameInput.GetKeyDown/GetMouseButtonDown and game state read as the form saw them.
 	public abstract partial class UiView : G.Control
 	{
+		public override void _Notification(int what) { }   // perf: see BehaviourNode._Notification
 		public override void _EnterTree() => UiRoot.GuiFrame += Frame;
 		public override void _ExitTree() => UiRoot.GuiFrame -= Frame;
 		void Frame() { if (IsInsideTree()) GuiFrame(); }

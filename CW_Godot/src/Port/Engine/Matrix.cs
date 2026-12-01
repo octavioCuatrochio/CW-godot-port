@@ -42,7 +42,12 @@ namespace CW.Port
 		/// Godot's Projection inverse; a singular matrix gives Unity's zero matrix
 		public static Matrix4x4 Inverse(Matrix4x4 m) { var p = CW.Port.GM.P(m); return p.Determinant() == 0f ? zero : CW.Port.GM.U(p.Inverse()); }
 		public bool isIdentity => this == identity;
-		public static bool operator ==(Matrix4x4 lhs, Matrix4x4 rhs) { for (int i = 0; i < 16; i++) if (lhs[i] != rhs[i]) return false; return true; }
+		// perf: field by field in index order (same comparisons as the indexer loop, no switch per element)
+		public static bool operator ==(Matrix4x4 lhs, Matrix4x4 rhs) =>
+			lhs.m00 == rhs.m00 && lhs.m10 == rhs.m10 && lhs.m20 == rhs.m20 && lhs.m30 == rhs.m30 &&
+			lhs.m01 == rhs.m01 && lhs.m11 == rhs.m11 && lhs.m21 == rhs.m21 && lhs.m31 == rhs.m31 &&
+			lhs.m02 == rhs.m02 && lhs.m12 == rhs.m12 && lhs.m22 == rhs.m22 && lhs.m32 == rhs.m32 &&
+			lhs.m03 == rhs.m03 && lhs.m13 == rhs.m13 && lhs.m23 == rhs.m23 && lhs.m33 == rhs.m33;
 		public static bool operator !=(Matrix4x4 lhs, Matrix4x4 rhs) => !(lhs == rhs);
 		public override bool Equals(object o) => o is Matrix4x4 m && this == m;
 		public bool Equals(Matrix4x4 m) => this == m;

@@ -9,9 +9,7 @@ namespace CW.Port
 
 	public enum LogType { Error = 0, Assert = 1, Warning = 2, Log = 3, Exception = 4 }
 
-	public enum RuntimePlatform { OSXEditor = 0, OSXPlayer = 1, WindowsPlayer = 2, OSXWebPlayer = 3, OSXDashboardPlayer = 4, WindowsWebPlayer = 5, WindowsEditor = 7, IPhonePlayer = 8, PS3 = 9, XBOX360 = 10, Android = 11, NaCl = 12, LinuxPlayer = 13, FlashPlayer = 15 }
 	public enum ThreadPriority { Low = 0, BelowNormal = 1, Normal = 2, High = 4 }
-	public enum SystemLanguage { Afrikaans, Arabic, Basque, Belarusian, Bulgarian, Catalan, Chinese, Czech, Danish, Dutch, English, Estonian, Faroese, Finnish, French, German, Greek, Hebrew, Hugarian, Icelandic, Indonesian, Italian, Japanese, Korean, Latvian, Lithuanian, Norwegian, Polish, Portuguese, Romanian, Russian, SerboCroatian, Slovak, Slovenian, Spanish, Swedish, Thai, Turkish, Ukrainian, Vietnamese, Unknown, Hungarian = Hugarian }
 
 	public struct Resolution { public int width; public int height; public int refreshRate; }
 

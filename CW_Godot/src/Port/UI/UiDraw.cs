@@ -73,7 +73,7 @@ namespace CW.UI
 			Trim(m_Stack.Pop());
 			// groups not reached this frame keep their last contents but are hidden with their slot
 			foreach (var (parent, pool) in m_Pools)
-				if (!m_Touched.Contains(parent)) foreach (var n in pool) n.Visible = false;
+				if (!m_Touched.Contains(parent)) foreach (var n in pool) SetVisible(n, false);
 			MainGUIColorReset();
 		}
 
@@ -82,7 +82,7 @@ namespace CW.UI
 		void Trim(Group g)
 		{
 			if (!m_Pools.TryGetValue(g.Node, out var pool)) return;
-			for (int i = g.Used; i < pool.Count; i++) pool[i].Visible = false;
+			for (int i = g.Used; i < pool.Count; i++) SetVisible(pool[i], false);
 		}
 
 		T Next<T>() where T : G.Control, new()
@@ -90,18 +90,21 @@ namespace CW.UI
 			var g = m_Stack.Peek();
 			if (!m_Pools.TryGetValue(g.Node, out var pool)) m_Pools[g.Node] = pool = new List<G.Control>();
 			int i = g.Used++;
-			if (i < pool.Count && pool[i] is T same) { same.Visible = true; return same; }
+			// exact type: every node is a Control, so `is T` let a group (T = Control) take over a button or label node, which then
+			// kept its texture/text stretched to the group's rect (settings: GAME tab's price buttons smeared over VIDEO/AUDIO)
+			if (i < pool.Count && pool[i].GetType() == typeof(T)) { var same = (T)pool[i]; SetVisible(same, true); return same; }
 			// another node of this type further down (the sequence shifted): bring it here; nodes are never freed, so a
 			// group keeps its children and a text field its focus
 			for (int j = i + 1; j < pool.Count; j++)
-				if (pool[j] is T later)
+				if (pool[j].GetType() == typeof(T) && pool[j] is T later)
 				{
 					pool.RemoveAt(j); pool.Insert(i, later);
 					g.Node.MoveChild(later, i);
-					later.Visible = true;
+					SetVisible(later, true);
 					return later;
 				}
 			var n = new T { MouseFilter = G.Control.MouseFilterEnum.Ignore };
+			Track(n);
 			if (n is G.TextureRect tr) tr.ExpandMode = G.TextureRect.ExpandModeEnum.IgnoreSize;
 			pool.Insert(System.Math.Min(i, pool.Count), n);
 			g.Node.AddChild(n);
@@ -132,9 +135,9 @@ namespace CW.UI
 		void PushGroup(URect r)
 		{
 			var c = Next<G.Control>();
-			c.ClipContents = true;
-			c.Position = new G.Vector2(r.x, r.y); c.Size = new G.Vector2(r.width, r.height);
-			c.Rotation = 0f; c.Modulate = G.Colors.White;
+			SetClip(c, true);
+			SetRect(c, new G.Vector2(r.x, r.y), new G.Vector2(r.width, r.height));
+			SetRotation(c, 0f); SetModulate(c, G.Colors.White);
 			var parent = m_Stack.Peek();
 			m_Stack.Push(new Group { Node = c, SavedColor = GuiColor, Screen = parent.Screen + new UVec2(r.x, r.y) });
 			m_Touched.Add(c);
@@ -190,8 +193,8 @@ namespace CW.UI
 		void Transform(G.Control n, float x, float y)
 		{
 			var m = matrix;
-			n.PivotOffset = G.Vector2.Zero;
-			if (m.isIdentity) { n.Rotation = 0f; n.Scale = G.Vector2.One; return; }
+			SetPivot(n, G.Vector2.Zero);
+			if (m.isIdentity) { SetRotation(n, 0f); SetScale(n, G.Vector2.One); return; }
 			var g = m_Stack.Peek().Screen;
 			float a = m.m00, b = m.m10, c = m.m01, d = m.m11;
 			float sx = (float)System.Math.Sqrt(a * a + b * b);
@@ -199,9 +202,9 @@ namespace CW.UI
 			float sy = sx == 0f ? 0f : (a * d - b * c) / sx;
 			float px = g.x + x, py = g.y + y;
 			float tx = a * px + c * py + m.m03, ty = b * px + d * py + m.m13;
-			n.Position = new G.Vector2(tx - g.x, ty - g.y);
-			n.Rotation = rot;
-			n.Scale = new G.Vector2(sx, sy);
+			if (n is G.TextureRect) SetPosition(n, new G.Vector2(tx - g.x, ty - g.y)); else n.Position = new G.Vector2(tx - g.x, ty - g.y);
+			SetRotation(n, rot);
+			SetScale(n, new G.Vector2(sx, sy));
 		}
 
 		/// Event.current.mousePosition (current group coordinates)
@@ -225,15 +228,27 @@ namespace CW.UI
 			DrawTexture(r, Tex(tex));
 		}
 
+		/// Unity draws a rect with a negative width/height extending left/up from its position, the image mirrored (the weapon
+		/// stat bars rely on it: ProgressBarLineInvert grows each segment leftwards); a Godot Control can't have a negative size
+		static void SetFlip(G.TextureRect n, bool fx, bool fy)
+		{
+			if (n.FlipH != fx) n.FlipH = fx;
+			if (n.FlipV != fy) n.FlipV = fy;
+		}
+
 		public void DrawTexture(URect r, G.Texture2D tex, bool scaleToFit = false, bool scaleAndCrop = false)
 		{
 			if (tex == null) return;
 			var n = Next<G.TextureRect>();
-			n.Texture = tex;
-			n.StretchMode = scaleToFit ? G.TextureRect.StretchModeEnum.KeepAspectCentered : scaleAndCrop ? G.TextureRect.StretchModeEnum.KeepAspectCovered : G.TextureRect.StretchModeEnum.Scale;
-			n.Material = null;
-			n.Position = new G.Vector2(r.x, r.y); n.Size = new G.Vector2(r.width, r.height);
-			n.Modulate = C(GuiColor);
+			bool fx = r.width < 0f, fy = r.height < 0f;
+			if (fx) r = new URect(r.x + r.width, r.y, -r.width, r.height);
+			if (fy) r = new URect(r.x, r.y + r.height, r.width, -r.height);
+			SetFlip(n, fx, fy);
+			SetTexture(n, tex);
+			SetStretch(n, scaleToFit ? G.TextureRect.StretchModeEnum.KeepAspectCentered : scaleAndCrop ? G.TextureRect.StretchModeEnum.KeepAspectCovered : G.TextureRect.StretchModeEnum.Scale);
+			SetMaterial(n, null);
+			SetRect(n, new G.Vector2(r.x, r.y), new G.Vector2(r.width, r.height));
+			SetModulate(n, C(GuiColor));
 			Transform(n, r.x, r.y);
 		}
 
@@ -248,28 +263,29 @@ namespace CW.UI
 			var gt = Tex(tex);
 			if (gt == null) return;
 			var n = Next<G.TextureRect>();
-			n.Texture = gt; n.StretchMode = G.TextureRect.StretchModeEnum.Scale;
-			n.Position = new G.Vector2(r.x, r.y); n.Size = new G.Vector2(r.width, r.height);
+			SetFlip(n, false, false);
+			SetTexture(n, gt); SetStretch(n, G.TextureRect.StretchModeEnum.Scale);
+			SetRect(n, new G.Vector2(r.x, r.y), new G.Vector2(r.width, r.height));
 			if (mat != null && mat.shader != null && mat.shader.name == "p0/Unlit/Transparent")
 			{
-				var sm = n.Material as G.ShaderMaterial;
-				if (sm == null || sm.Shader != s_UnlitTransparent) n.Material = sm = new G.ShaderMaterial { Shader = s_UnlitTransparent };
+				var sm = St(n).Mat as G.ShaderMaterial;
+				if (sm == null || sm.Shader != s_UnlitTransparent) SetMaterial(n, sm = new G.ShaderMaterial { Shader = s_UnlitTransparent });
 				var mc = mat.color; var sc = mat.mainTextureScale; var of = mat.mainTextureOffset;
-				sm.SetShaderParameter("tint", new G.Color(mc.r, mc.g, mc.b, mc.a));
-				sm.SetShaderParameter("uv_scale", new G.Vector2(sc.x, sc.y));
-				sm.SetShaderParameter("uv_offset", new G.Vector2(of.x, of.y));
-				sm.SetShaderParameter("tex", gt);
-				n.Modulate = G.Colors.White;
+				sm.SetShaderParameter(SN.Of("tint"), new G.Color(mc.r, mc.g, mc.b, mc.a));
+				sm.SetShaderParameter(SN.Of("uv_scale"), new G.Vector2(sc.x, sc.y));
+				sm.SetShaderParameter(SN.Of("uv_offset"), new G.Vector2(of.x, of.y));
+				sm.SetShaderParameter(SN.Of("tex"), gt);
+				SetModulate(n, G.Colors.White);
 			}
 			else if (mat != null && mat.shader != null && mat.shader.name == "Particles/AdditiveSimple")
 			{
-				var sm = n.Material as G.ShaderMaterial;
-				if (sm == null || sm.Shader != s_AdditiveSimple) n.Material = sm = new G.ShaderMaterial { Shader = s_AdditiveSimple };
-				sm.SetShaderParameter("vcolor", new G.Vector4(color.r, color.g, color.b, color.a));
-				sm.SetShaderParameter("tex", gt);
-				n.Modulate = G.Colors.White;
+				var sm = St(n).Mat as G.ShaderMaterial;
+				if (sm == null || sm.Shader != s_AdditiveSimple) SetMaterial(n, sm = new G.ShaderMaterial { Shader = s_AdditiveSimple });
+				sm.SetShaderParameter(SN.Of("vcolor"), new G.Vector4(color.r, color.g, color.b, color.a));
+				sm.SetShaderParameter(SN.Of("tex"), gt);
+				SetModulate(n, G.Colors.White);
 			}
-			else { n.Material = null; n.Modulate = C(color); }
+			else { SetMaterial(n, null); SetModulate(n, C(color)); }
 			Transform(n, r.x, r.y);
 		}
 
@@ -281,14 +297,15 @@ namespace CW.UI
 		void DrawTextureWrapped(URect r, CW.Port.Texture tex, G.Texture2D gt, URect uv)
 		{
 			var n = Next<G.TextureRect>();
-			n.Texture = gt; n.StretchMode = G.TextureRect.StretchModeEnum.Scale;
-			var sm = n.Material as G.ShaderMaterial;
-			if (sm == null || sm.Shader != s_TexCoords) n.Material = sm = new G.ShaderMaterial { Shader = s_TexCoords };
-			sm.SetShaderParameter("uv_rect", new G.Vector4(uv.x, uv.y, uv.width, uv.height));
-			sm.SetShaderParameter("repeat_uv", tex.wrapMode == CW.Port.TextureWrapMode.Repeat);
-			sm.SetShaderParameter("tex", gt);
-			n.Position = new G.Vector2(r.x, r.y); n.Size = new G.Vector2(r.width, r.height);
-			n.Modulate = C(GuiColor);
+			SetFlip(n, false, false);
+			SetTexture(n, gt); SetStretch(n, G.TextureRect.StretchModeEnum.Scale);
+			var sm = St(n).Mat as G.ShaderMaterial;
+			if (sm == null || sm.Shader != s_TexCoords) SetMaterial(n, sm = new G.ShaderMaterial { Shader = s_TexCoords });
+			sm.SetShaderParameter(SN.Of("uv_rect"), new G.Vector4(uv.x, uv.y, uv.width, uv.height));
+			sm.SetShaderParameter(SN.Of("repeat_uv"), tex.wrapMode == CW.Port.TextureWrapMode.Repeat);
+			sm.SetShaderParameter(SN.Of("tex"), gt);
+			SetRect(n, new G.Vector2(r.x, r.y), new G.Vector2(r.width, r.height));
+			SetModulate(n, C(GuiColor));
 			Transform(n, r.x, r.y);
 		}
 
@@ -300,12 +317,13 @@ namespace CW.UI
 			if (uv.x < 0f || uv.y < 0f || uv.xMax > 1f || uv.yMax > 1f) { DrawTextureWrapped(r, tex, gt, uv); return; }
 			float tw = gt.GetWidth(), th = gt.GetHeight();
 			var n = Next<G.TextureRect>();
-			var at = n.Texture as G.AtlasTexture;
-			if (at == null || at.Atlas != gt) n.Texture = at = new G.AtlasTexture { Atlas = gt };
+			SetFlip(n, false, false);
+			var at = St(n).Tex as G.AtlasTexture;
+			if (at == null || at.Atlas != gt) SetTexture(n, at = new G.AtlasTexture { Atlas = gt });
 			at.Region = new G.Rect2(uv.x * tw, (1f - uv.y - uv.height) * th, uv.width * tw, uv.height * th);
-			n.StretchMode = G.TextureRect.StretchModeEnum.Scale; n.Material = null;
-			n.Position = new G.Vector2(r.x, r.y); n.Size = new G.Vector2(r.width, r.height);
-			n.Modulate = C(GuiColor);
+			SetStretch(n, G.TextureRect.StretchModeEnum.Scale); SetMaterial(n, null);
+			SetRect(n, new G.Vector2(r.x, r.y), new G.Vector2(r.width, r.height));
+			SetModulate(n, C(GuiColor));
 			Transform(n, r.x, r.y);
 		}
 
@@ -333,7 +351,7 @@ namespace CW.UI
 			var l = Next<G.Label>();
 			UiText.Set(l, content?.ToString() ?? "", textSize, textColor, C(GuiColor));
 			UiText.Place(l, r.x, r.y, r.width, r.height, alignment, wordWrap);
-			Transform(l, l.Position.X, l.Position.Y);
+			if (matrix.isIdentity) Transform(l, 0f, 0f); else Transform(l, l.Position.X, l.Position.Y);   // perf: x/y only matter under a matrix
 		}
 
 		/// gui.TextField (display only; editable fields are native LineEdit/TextEdit nodes in the views)
@@ -342,7 +360,7 @@ namespace CW.UI
 			var l = Next<G.Label>();
 			UiText.Field(l, content?.ToString() ?? "", textSize, textColor, C(GuiColor));
 			UiText.Place(l, r.x, r.y, r.width, r.height, alignment, true);
-			Transform(l, l.Position.X, l.Position.Y);
+			if (matrix.isIdentity) Transform(l, 0f, 0f); else Transform(l, l.Position.X, l.Position.Y);   // perf: x/y only matter under a matrix
 		}
 
 		/// gui.TextField(rect, text, size, colour, alignment, editable, selectable): editable (and not disabled) = a
@@ -455,7 +473,7 @@ namespace CW.UI
 		public ButtonState Button(UVec2 pos, CW.Port.Texture2D idle = null, CW.Port.Texture2D over = null, CW.Port.Texture2D selected = null, string text = "", int textSize = 24, string textColor = "#ffffff", CW.UI.TextAnchor anchor = CW.UI.TextAnchor.MiddleCenter, ButtonState? state = null, UVec2? scale = null, CW.Port.AudioClip hoverSound = null, CW.Port.AudioClip clickSound = null)
 		{
 			var b = Next<UiButton>();
-			b.MouseFilter = G.Control.MouseFilterEnum.Stop;
+			SetMouseFilter(b, G.Control.MouseFilterEnum.Stop);
 			b.AutoToggle = false;
 			b.Idle = idle?.GodotTexture; b.Over = over?.GodotTexture; b.SelectedTex = selected?.GodotTexture;
 			b.Text = text ?? ""; b.TextSize = textSize; b.TextColor = textColor; b.Anchor = anchor;
@@ -464,7 +482,7 @@ namespace CW.UI
 			b.HoverSound = hoverSound; b.ClickSound = clickSound;
 			b.Tint = C(GuiColor);
 			b.Position = new G.Vector2(pos.x, pos.y);
-			if (state.HasValue && b.Selected == null) b.Selected = state.Value.Selected;
+			if (state.HasValue) b.Selected = state.Value.Selected;   // MainGUI.Button draws the caller's state every frame (a reused node kept a stale one)
 			if (!state.HasValue) b.Selected = null;
 			bool clicked = b.TakeClick();
 			if (Disabled) return new ButtonState(h: false, c: false, s: false);

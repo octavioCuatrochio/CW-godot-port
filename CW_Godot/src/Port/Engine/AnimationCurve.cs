@@ -19,6 +19,8 @@ namespace CW.Port
 	public sealed class AnimationCurve
 	{
 		Keyframe[] m_Keys;
+		// perf: AnimationClip.SampleCurve's per-clip lookups (track index, bezier keys) cached on the curve for its owner clip
+		internal object m_SampleOwner, m_SampleKeys; internal int m_SampleTrack;
 		public WrapMode preWrapMode { get; set; } = WrapMode.ClampForever;
 		public WrapMode postWrapMode { get; set; } = WrapMode.ClampForever;
 		public AnimationCurve(params Keyframe[] keys) { m_Keys = keys ?? Array.Empty<Keyframe>(); Array.Sort(m_Keys, (a, b) => a.time.CompareTo(b.time)); KeysChanged(); }

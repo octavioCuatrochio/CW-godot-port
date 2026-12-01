@@ -48,12 +48,14 @@ namespace CW.Port
 		internal static void Detach(Collider c)
 		{
 			s_Colliders.Remove(c);
+			CW.Port.Px.PxWorld.Remove(c); if (c is CharacterController dcc) CW.Port.Px.PxController.Forget(dcc);
 			if (c.m_Body != null && G.GodotObject.IsInstanceValid(c.m_Body)) { s_ByBody.Remove(c.m_Body.GetInstanceId()); c.m_Body.QueueFree(); }
 			c.m_Body = null; c.m_Shape = null;
 		}
 		static uint MaskFor(int layer) => ProjectSettingsData.CollideMatrix[Mathf.Clamp(layer, 0, 31)];
 		internal static void Refresh(Collider c)
 		{
+			CW.Port.Px.PxWorld.Invalidate(c);
 			if (!s_Colliders.Contains(c) || UnityRuntime.WorldRoot == null) return;
 			// A Rigidbody owns its GameObject's shapes: one Godot RigidBody3D, one CollisionShape3D per collider.
 			var owner = c is CharacterController ? null : c.gameObject.GetComponent<Rigidbody>();
@@ -145,7 +147,7 @@ namespace CW.Port
 							faces.Add(Transform.ToGodot(Vector3.Scale(v[tri[i + 2]], s)));
 						}
 					if (mc.convex) c.m_Shape.Shape = new G.ConvexPolygonShape3D { Points = faces.ToArray() };
-					else c.m_Shape.Shape = new G.ConcavePolygonShape3D { Data = faces.ToArray(), BackfaceCollision = true };
+					else c.m_Shape.Shape = new G.ConcavePolygonShape3D { Data = faces.ToArray(), BackfaceCollision = System.Environment.GetEnvironmentVariable("CW_NOBACKFACE") != "1" };   // experiment: CW_NOBACKFACE=1
 					break;
 				}
 				case TerrainCollider tc when tc.terrainData != null:
@@ -153,8 +155,17 @@ namespace CW.Port
 					var td = tc.terrainData; int w = td.heightmapWidth, h = td.heightmapHeight; var sc = td.heightmapScale;
 					var faces = new List<G.Vector3>();
 					G.Vector3 P(int x, int z) => Transform.ToGodot(CW.Port.UnitySpace.Point(new Vector3(x * sc.x, td.m_Heights[z, x] * sc.y, z * sc.z)));   // Unity grid -> Godot space
-					for (int z = 0; z < h - 1; z++) for (int x = 0; x < w - 1; x++) { faces.Add(P(x, z)); faces.Add(P(x + 1, z)); faces.Add(P(x, z + 1)); faces.Add(P(x + 1, z)); faces.Add(P(x + 1, z + 1)); faces.Add(P(x, z + 1)); }
+					// Winding: the x mirror of ToGodot flips handedness, so the grid order (x,z),(x+1,z),(x,z+1) made every triangle face DOWN in
+					// Godot (a downward ray with HitBackFaces=false found nothing; verified on lighthouse: back faces hit at the exact heightmap
+					// height, front faces none) and the terrain let players and hit-scan rays through. Top faces must point up.
+					for (int z = 0; z < h - 1; z++) for (int x = 0; x < w - 1; x++) { faces.Add(P(x, z)); faces.Add(P(x, z + 1)); faces.Add(P(x + 1, z)); faces.Add(P(x + 1, z)); faces.Add(P(x, z + 1)); faces.Add(P(x + 1, z + 1)); }
 					c.m_Shape.Shape = new G.ConcavePolygonShape3D { Data = faces.ToArray(), BackfaceCollision = true };
+					if (CW.CWBoot.DebugMode && faces.Count > 0)
+					{
+						var mn = faces[0]; var mx = faces[0];
+						foreach (var q in faces) { mn = new G.Vector3(Math.Min(mn.X, q.X), Math.Min(mn.Y, q.Y), Math.Min(mn.Z, q.Z)); mx = new G.Vector3(Math.Max(mx.X, q.X), Math.Max(mx.Y, q.Y), Math.Max(mx.Z, q.Z)); }
+						CW.Port.Log.Info($"[terrain-collider] {c.gameObject.name}: {faces.Count / 3} tris, local x {mn.X:F1}..{mx.X:F1} y {mn.Y:F1}..{mx.Y:F1} z {mn.Z:F1}..{mx.Z:F1}; body at {c.transform.GodotPosition} (Godot space; Unity x = -Godot x)");
+					}
 					break;
 				}
 			}
@@ -163,29 +174,56 @@ namespace CW.Port
 		internal static void SyncTransform(Collider c)
 		{
 			if (c.m_Body == null || !G.GodotObject.IsInstanceValid(c.m_Body)) return;
-			if (c.m_Body is G.RigidBody3D rbBody && !rbBody.Freeze) return;   // simulated bodies move the transform
+			if (c.m_Body is G.RigidBody3D rbBody && !Frozen(rbBody)) return;   // simulated bodies move the transform
 			var t = c.transform;
 			// TerrainCollider: Unity terrains ignore the GameObject's rotation/scale (position only)
 			var basis = c is TerrainCollider ? G.Basis.Identity : new G.Basis(t.GodotRotation.Normalized());
-			c.m_Body.GlobalTransform = new G.Transform3D(basis, t.GodotPosition);
+			var xf = new G.Transform3D(basis, t.GodotPosition);
+			// perf: write only a changed pose (every write makes Godot move the body in the broadphase; static map colliders
+			// were rewritten every frame). Anything else that moves the body node clears m_SyncedBody.
+			if (SyncedValid(c) && c.m_SyncedXf == xf) return;
+			c.m_Body.GlobalTransform = xf; c.m_SyncedBody = c.m_Body; c.m_SyncedXf = xf; c.m_SyncedStamp = BodyStamp(c.m_Body);
 		}
+		// perf: a frozen (kinematic) RigidBody3D only moves when written; the writers other than SyncTransform (Teleport, the
+		// simulation while unfrozen, a Freeze change) bump the body's stamp, which voids the colliders' last-written pose
+		static readonly Dictionary<G.RigidBody3D, int> s_BodyStamp = new();
+		static int s_StampSeq;
+		static int BodyStamp(G.CollisionObject3D b) => b is G.RigidBody3D rb && s_BodyStamp.TryGetValue(rb, out var s) ? s : 0;
+		static void BumpBody(G.RigidBody3D b) { if (b != null) s_BodyStamp[b] = ++s_StampSeq; }
+		static bool SyncedValid(Collider c) => c.m_SyncedBody == c.m_Body && c.m_Body != null && (c.m_Body is not G.RigidBody3D || c.m_SyncedStamp == BodyStamp(c.m_Body));
 		/// called after Update/LateUpdate: keep bodies on their (possibly moved) GameObjects
 		internal static void SyncAll()
 		{
+			// perf: only colliders whose Transform (or an ancestor) changed since the last sync, plus ones not synced yet
+			int epoch = Transform.s_MovedEpoch;
+			Transform.s_MovedEpoch++;
 			foreach (var c in s_Colliders)
 			{
 				if (c is CharacterController) continue;
-				if (c.gameObject.GetComponent<Rigidbody>() is Rigidbody rb && BodyOf(rb) != null && !BodyOf(rb).Freeze) continue;   // simulated: read back instead
+				if (c.transform.m_MovedEpoch != epoch && SyncedValid(c)) continue;
+				if (c.gameObject.GetComponent<Rigidbody>() is Rigidbody rb && BodyOf(rb) is { } rbb && !Frozen(rbb)) continue;   // simulated: read back instead
 				SyncTransform(c);
 			}
 			SyncRigidbodies();
 			SyncJoints();
 		}
 
+		/// the shape's own AABB (perf: primitives analytically, equal to their debug mesh's AABB; other shapes from the debug
+		/// mesh, which Godot rebuilds on every GetDebugMesh call)
+		static G.Aabb LocalAabb(G.Shape3D sh)
+		{
+			switch (sh)
+			{
+				case G.BoxShape3D b: return new G.Aabb(-b.Size * 0.5f, b.Size);
+				case G.SphereShape3D sp: return new G.Aabb(-G.Vector3.One * sp.Radius, G.Vector3.One * sp.Radius * 2f);
+				case G.CapsuleShape3D cp: return new G.Aabb(new G.Vector3(-cp.Radius, -cp.Height * 0.5f, -cp.Radius), new G.Vector3(cp.Radius * 2f, cp.Height, cp.Radius * 2f));
+				default: return sh.GetDebugMesh().GetAabb();
+			}
+		}
 		internal static Bounds Bounds(Collider c)
 		{
 			if (c.m_Shape?.Shape == null) return new Bounds(c.transform.position, Vector3.zero);
-			var aabb = c.m_Shape.GlobalTransform * c.m_Shape.Shape.GetDebugMesh().GetAabb();
+			var aabb = c.m_Shape.GlobalTransform * LocalAabb(c.m_Shape.Shape);
 			var mn = Transform.FromGodot(aabb.Position); var mx = Transform.FromGodot(aabb.End);
 			var b = new Bounds(mn, Vector3.zero); b.Encapsulate(mx); return b;
 		}
@@ -203,38 +241,46 @@ namespace CW.Port
 		}
 		internal static bool Raycast(Vector3 origin, Vector3 dir, out RaycastHit hit, float distance, int mask)
 		{
+			if (CW.Port.Px.PxEngine.Active) return CW.Port.Px.PxQuery.Raycast(origin, dir, out hit, distance, mask);
+			return RaycastJolt(origin, dir, out hit, distance, mask);
+		}
+		internal static bool RaycastJolt(Vector3 origin, Vector3 dir, out RaycastHit hit, float distance, int mask, bool hitBackFaces = false)
+		{
 			hit = default;
 			var space = Space; if (space == null) return false;
 			Vector3 d = dir.normalized; if (d.sqrMagnitude < 1e-12f) return false;
 			float dist = float.IsInfinity(distance) || distance > 1e5f ? 1e5f : distance;
-			var q = G.PhysicsRayQueryParameters3D.Create(Transform.ToGodot(origin), Transform.ToGodot(origin + d * dist), (uint)mask);
-			q.CollideWithAreas = Physics.raycastsHitTriggers; q.HitBackFaces = false;
-			var r = space.IntersectRay(q);
+			using var q = G.PhysicsRayQueryParameters3D.Create(Transform.ToGodot(origin), Transform.ToGodot(origin + d * dist), (uint)mask);   // perf: disposed now (finalizer churn)
+			q.CollideWithAreas = Physics.raycastsHitTriggers; q.HitBackFaces = hitBackFaces;
+			using var r = space.IntersectRay(q);
 			if (r.Count == 0) return false;
 			hit = ToHit(r, origin); return hit.m_Collider != null || true;
 		}
 		internal static RaycastHit[] RaycastAll(Vector3 origin, Vector3 dir, float distance, int mask)
 		{
+			if (CW.Port.Px.PxEngine.Active) return CW.Port.Px.PxQuery.RaycastAll(origin, dir, distance, mask);
 			var space = Space; var list = new List<RaycastHit>(); if (space == null) return list.ToArray();
 			Vector3 d = dir.normalized; float dist = float.IsInfinity(distance) || distance > 1e5f ? 1e5f : distance;
 			var exclude = new G.Collections.Array<G.Rid>();
 			for (int i = 0; i < 64; i++)
 			{
-				var q = G.PhysicsRayQueryParameters3D.Create(Transform.ToGodot(origin), Transform.ToGodot(origin + d * dist), (uint)mask, exclude);
+				using var q = G.PhysicsRayQueryParameters3D.Create(Transform.ToGodot(origin), Transform.ToGodot(origin + d * dist), (uint)mask, exclude);
 				q.CollideWithAreas = Physics.raycastsHitTriggers;
-				var r = space.IntersectRay(q); if (r.Count == 0) break;
+				using var r = space.IntersectRay(q); if (r.Count == 0) break;
 				list.Add(ToHit(r, origin)); exclude.Add((G.Rid)r["rid"]);
 			}
 			return list.ToArray();
 		}
 		internal static Collider[] OverlapSphere(Vector3 pos, float radius, int mask)
 		{
+			if (CW.Port.Px.PxEngine.Active) return CW.Port.Px.PxQuery.OverlapSphere(pos, radius, mask);
 			var space = Space; if (space == null) return Array.Empty<Collider>();
 			var p = new G.PhysicsShapeQueryParameters3D { Shape = new G.SphereShape3D { Radius = radius }, Transform = new G.Transform3D(G.Basis.Identity, Transform.ToGodot(pos)), CollisionMask = (uint)mask, CollideWithAreas = true };
 			return space.IntersectShape(p, 256).Select(r => s_ByBody.TryGetValue(((G.GodotObject)r["collider"]).GetInstanceId(), out var c) ? c : null).Where(c => c != null).Distinct().ToArray();
 		}
 		internal static bool CapsuleCast(Vector3 p1, Vector3 p2, float radius, Vector3 dir, out RaycastHit hit, float distance, int mask, bool overlapOnly = false)
 		{
+			if (!overlapOnly && CW.Port.Px.PxEngine.Active) return CW.Port.Px.PxQuery.CapsuleCast(p1, p2, radius, dir, out hit, distance, mask);   // CheckCapsule stays on Jolt
 			hit = default; var space = Space; if (space == null) return false;
 			Vector3 mid = (p1 + p2) * 0.5f; float len = (p2 - p1).magnitude;
 			G.Shape3D shape = len < 1e-5f ? new G.SphereShape3D { Radius = radius } : new G.CapsuleShape3D { Radius = radius, Height = len + 2 * radius };
@@ -259,8 +305,12 @@ namespace CW.Port
 			return false;
 		}
 		static readonly HashSet<(Collider, Collider)> s_Ignored = new();
+		/// every registered collider (the PhysX engine builds its own geometry from them)
+		internal static IEnumerable<Collider> Colliders => s_Colliders;
+		internal static bool IsIgnored(Collider a, Collider b) => s_Ignored.Count > 0 && (s_Ignored.Contains((a, b)) || s_Ignored.Contains((b, a)));
 		internal static void IgnoreCollision(Collider a, Collider b, bool ignore)
 		{
+			if (a != null && b != null) { if (ignore) s_Ignored.Add((a, b)); else { s_Ignored.Remove((a, b)); s_Ignored.Remove((b, a)); } }
 			if (a?.m_Body is G.PhysicsBody3D pa && b?.m_Body is G.PhysicsBody3D pb) { if (ignore) { pa.AddCollisionExceptionWith(pb); } else { pa.RemoveCollisionExceptionWith(pb); } }
 		}
 		internal static void IgnoreLayerCollision(int l1, int l2, bool ignore)
@@ -272,6 +322,9 @@ namespace CW.Port
 		internal static bool GetIgnoreLayerCollision(int l1, int l2) => (ProjectSettingsData.CollideMatrix[l1] >> l2 & 1) == 0;
 		// ------------------------------------------------------------ Rigidbody -> Godot RigidBody3D
 		static readonly Dictionary<Rigidbody, G.RigidBody3D> s_RigidBodies = new();
+		// perf: the Freeze flag as last written (line above in ApplyRigidbody is its only writer); no native getter per collider
+		static readonly Dictionary<G.RigidBody3D, bool> s_Frozen = new();
+		static bool Frozen(G.RigidBody3D b) => s_Frozen.TryGetValue(b, out var f) ? f : b.Freeze;
 		internal static G.RigidBody3D BodyOf(Rigidbody rb) => rb != null && rb.m_Godot != null && G.GodotObject.IsInstanceValid(rb.m_Godot) ? rb.m_Godot : null;
 		internal static G.RigidBody3D EnsureBody(Rigidbody rb)
 		{
@@ -299,7 +352,7 @@ namespace CW.Port
 			b.CenterOfMass = Transform.ToGodot(rb.centerOfMass);
 			// kinematic: frozen body moved by its transform (Unity's isKinematic)
 			b.FreezeMode = G.RigidBody3D.FreezeModeEnum.Kinematic;
-			b.Freeze = rb.isKinematic || !rb.gameObject.activeInHierarchy;
+			b.Freeze = rb.isKinematic || !rb.gameObject.activeInHierarchy; s_Frozen[b] = b.Freeze; BumpBody(b);
 			var c = rb.constraints;
 			bool frzAll = rb.freezeRotation;
 			b.AxisLockLinearX = (c & RigidbodyConstraints.FreezePositionX) != 0;
@@ -316,7 +369,7 @@ namespace CW.Port
 		{
 			var b = BodyOf(rb); if (b == null) return;
 			var t = rb.transform;
-			b.GlobalTransform = new G.Transform3D(new G.Basis(t.GodotRotation.Normalized()), t.GodotPosition);
+			b.GlobalTransform = new G.Transform3D(new G.Basis(t.GodotRotation.Normalized()), t.GodotPosition); BumpBody(b);
 		}
 		internal static Vector3 GetVelocity(Rigidbody rb) { var b = BodyOf(rb); return b != null ? Transform.FromGodot(b.LinearVelocity) : Vector3.zero; }
 		internal static void SetVelocity(Rigidbody rb, Vector3 v) { var b = BodyOf(rb); if (b != null) b.LinearVelocity = Transform.ToGodot(v); }
@@ -361,8 +414,9 @@ namespace CW.Port
 			foreach (var kv in s_RigidBodies.ToArray())
 			{
 				var rb = kv.Key; var b = kv.Value;
-				if (rb == null || rb.m_Destroyed || b == null || !G.GodotObject.IsInstanceValid(b)) { s_RigidBodies.Remove(rb); continue; }
-				if (b.Freeze) continue;   // driven by the GameObject transform (SyncAll pushes it)
+				if (rb == null || rb.m_Destroyed || b == null || !G.GodotObject.IsInstanceValid(b)) { s_RigidBodies.Remove(rb); if (b != null) { s_Frozen.Remove(b); s_BodyStamp.Remove(b); } continue; }
+				if (Frozen(b)) continue;   // driven by the GameObject transform (SyncAll pushes it)
+				BumpBody(b);   // simulated: moves by itself
 				var gt = b.GlobalTransform;
 				var t = rb.transform;
 				t.SetGodotPosition(gt.Origin); t.SetGodotRotation(gt.Basis.GetRotationQuaternion());   // Godot space, no conversion
@@ -370,7 +424,7 @@ namespace CW.Port
 		}
 		internal static void DropRigidbody(Rigidbody rb)
 		{
-			if (s_RigidBodies.TryGetValue(rb, out var b)) { if (G.GodotObject.IsInstanceValid(b)) b.QueueFree(); s_RigidBodies.Remove(rb); }
+			if (s_RigidBodies.TryGetValue(rb, out var b)) { if (b != null) { s_Frozen.Remove(b); s_BodyStamp.Remove(b); } if (G.GodotObject.IsInstanceValid(b)) b.QueueFree(); s_RigidBodies.Remove(rb); }
 			rb.m_Godot = null;
 		}
 
@@ -438,6 +492,13 @@ namespace CW.Port
 		static int s_MoveLog, s_MoveCalls;
 		internal static CollisionFlags MoveController(CharacterController cc, Vector3 motion)
 		{
+			if (CW.Port.Px.PxEngine.Active)
+			{
+				// PhysX 2.8 NxCharacter port (Port/Physics/PhysX, HISTORY.md (PHYSX)); the Godot body only follows for Jolt-side queries
+				var f = CW.Port.Px.PxController.Move(cc, motion);
+				if (cc.m_Body != null && G.GodotObject.IsInstanceValid(cc.m_Body)) SyncTransform(cc);
+				return f;
+			}
 			if (cc.m_Body is not G.CharacterBody3D body || !G.GodotObject.IsInstanceValid(body)) { cc.transform.position += motion; return CollisionFlags.None; }
 			Vector3 start = cc.transform.position;
 			SyncTransform(cc);
@@ -446,70 +507,155 @@ namespace CW.Port
 			// ignored in the matrix) shove each other every tick. Other controllers overlapping at the start are excluded for
 			// this move; ones it runs into during the move still block it.
 			var overlapping = new List<G.PhysicsBody3D>();
+			s_SweepExclude = new G.Collections.Array<G.Rid> { body.GetRid() };
 			if (cc.m_Shape?.Shape != null && Space != null)
 			{
 				var q = new G.PhysicsShapeQueryParameters3D { Shape = cc.m_Shape.Shape, Transform = cc.m_Shape.GlobalTransform, CollisionMask = body.CollisionMask, CollideWithAreas = false };
 				q.Exclude = new Godot.Collections.Array<G.Rid> { body.GetRid() };
 				foreach (var r in Space.IntersectShape(q, 8))
-					if (r["collider"].AsGodotObject() is G.CharacterBody3D other && other != body) { body.AddCollisionExceptionWith(other); overlapping.Add(other); }
+					if (r["collider"].AsGodotObject() is G.CharacterBody3D other && other != body) { body.AddCollisionExceptionWith(other); overlapping.Add(other); s_SweepExclude.Add(other.GetRid()); }
 			}
 			try { return MoveControllerInner(cc, body, motion, start); }
 			finally { foreach (var o in overlapping) if (G.GodotObject.IsInstanceValid(o)) body.RemoveCollisionExceptionWith(o); }
 		}
+		// ---- Unity's CharacterController.Move is PhysX 2.8's NxController::move. Ported from CWClient.exe (Ghidra: _reference/unity_player_decomp/cct/NOTES.md):
+		// Controller::move FUN_00851d80 -> SweepTest::moveCharacter FUN_00851330 (up / side / down passes) -> SweepTest::doSweepTest FUN_00850c90 (the slide loop).
+		static G.Collections.Array<G.Rid> s_SweepExclude = new();
+		static G.PhysicsShapeQueryParameters3D s_SweepQ, s_SweepR;
+
 		static CollisionFlags MoveControllerInner(CharacterController cc, G.CharacterBody3D body, Vector3 motion, Vector3 start)
 		{
-			CollisionFlags flags = CollisionFlags.None;
 			var hits = new List<ControllerColliderHit>();
-			Vector3 horizontal = new Vector3(motion.x, 0, motion.z);
-			float up = Math.Max(0f, motion.y), down = Math.Min(0f, motion.y);
-			float step = horizontal.sqrMagnitude > 0f ? cc.stepOffset : 0f;
-			float slopeCos = Mathf.Cos(cc.slopeLimit * Mathf.Deg2Rad);
-			// 1) up pass (jump + step offset)
-			float upMove = up + step;
-			if (upMove > 0f && Slide(cc, body, new Vector3(0, upMove, 0), hits, out var nUp)) { if (nUp.y < -0.1f) flags |= CollisionFlags.Above; }
-			float actuallyUp = cc.transform.position.y - start.y;
-			// 2) side pass
-			if (horizontal.sqrMagnitude > 0f && Slide(cc, body, horizontal, hits, out var nSide))
+			// Controller::move: moveCharacter; ending on a non-walkable slope makes it restore the position and re-run in "constrained climbing" mode
+			bool nonWalkable = MoveCharacter(cc, body, motion, false, hits, out var flags);
+			if (nonWalkable)
 			{
-				flags |= CollisionFlags.Sides;
-			}
-			// 3) down pass (undo step + downward motion)
-			float downMove = down - Math.Min(step, actuallyUp);
-			if (downMove < 0f && Slide(cc, body, new Vector3(0, downMove, 0), hits, out var nDown))
-			{
-				if (nDown.y >= slopeCos || nDown.y > 0.05f) flags |= CollisionFlags.Below;
-			}
-			if ((flags & CollisionFlags.Below) == 0 && motion.y <= 0f)
-			{
-				// PhysX keeps a contact offset (skinWidth) and reports ground within it; a sweep shorter than Godot's safe
-				// margin finds nothing, so probe the skin width below as well (also covers zero downward motion)
-				// probe ground contact within skin width
-				if (body.TestMove(body.GlobalTransform, new G.Vector3(0, -Math.Max(cc.skinWidth, 0.01f), 0))) flags |= CollisionFlags.Below;
+				body.GlobalPosition = Transform.ToGodot(start); cc.transform.SetGodotPosition(body.GlobalPosition); hits.Clear();
+				MoveCharacter(cc, body, motion, true, hits, out flags);
 			}
 			cc.collisionFlags = flags;
 			cc.velocity = CW.Port.GameTime.deltaTime > 0 ? (cc.transform.position - start) / CW.Port.GameTime.deltaTime : Vector3.zero;
-			if (CW.CWBoot.DebugMode && s_MoveLog < 40 && cc.gameObject.name == "server_player" && (++s_MoveCalls % 25) == 0)
-			{ s_MoveLog++; CW.Port.Log.Info($"[CCT] {cc.gameObject.name} motion={motion.x:F4},{motion.y:F4},{motion.z:F4} start={start} end={cc.transform.position} flags={flags} hits={hits.Count} [{string.Join("; ", hits.Take(4).Select(h => (h.collider == null ? "?" : h.collider.gameObject.name + "/L" + h.collider.gameObject.layer) + " n=" + h.normal))}]"); }
+			if (CW.CWBoot.DebugMode && s_MoveLog < 60 && (cc.gameObject.name == "server_player" || cc.gameObject.name.StartsWith("client_")) && (++s_MoveCalls % 25) == 0)
+			{ s_MoveLog++; CW.Port.Log.Info($"[CCT] {cc.gameObject.name} unityLayer={cc.gameObject.layer} bodyLayer=0x{body.CollisionLayer:x} bodyMask=0x{body.CollisionMask:x} (terrain layer11 in mask: {(body.CollisionMask & 2048u) != 0}) motion={motion.x:F4},{motion.y:F4},{motion.z:F4} start={start} end={cc.transform.position} flags={flags} hits={hits.Count} [{string.Join("; ", hits.Take(4).Select(h => (h.collider == null ? "?" : h.collider.gameObject.name + "/L" + h.collider.gameObject.layer) + " n=" + h.normal))}]"); }
 			foreach (var h in hits) UnityRuntime.SendMessage(cc.gameObject, "OnControllerColliderHit", h, false);
 			return flags;
 		}
-		static bool Slide(CharacterController cc, G.CharacterBody3D body, Vector3 motion, List<ControllerColliderHit> hits, out Vector3 lastNormal)
+
+		/// SweepTest::moveCharacter. Returns true when the DOWN pass ended on a non-walkable slope (the caller re-runs constrained).
+		static bool MoveCharacter(CharacterController cc, G.CharacterBody3D body, Vector3 motion, bool constrained, List<ControllerColliderHit> hits, out CollisionFlags flags)
 		{
-			lastNormal = Vector3.zero; bool hitAny = false;
-			Vector3 remaining = motion;
-			for (int i = 0; i < 4 && remaining.sqrMagnitude > 1e-10f; i++)
+			flags = CollisionFlags.None;
+			float dp = motion.y;
+			// the step offset is dropped when moving up or in constrained mode; it is added to the up pass only when there is a side move
+			float step = (dp > 0f || constrained) ? 0f : cc.stepOffset;
+			var side = new Vector3(motion.x, 0f, motion.z);
+			float up = Math.Max(dp, 0f), down = Math.Min(dp, 0f);
+			if (side.sqrMagnitude > 0f && step > 0f) up += step;
+			float minDist = cc.minMoveDistance, offset = Math.Max(0.001f, cc.skinWidth);
+			float slopeCos = Mathf.Cos(cc.slopeLimit * Mathf.Deg2Rad);
+			float y0 = cc.transform.position.y;
+			int sideIters = 10;
+			// pass 0: UP (one iteration; skipped in constrained mode)
+			if (!constrained && up > 0f)
 			{
-				var col = body.MoveAndCollide(Transform.ToGodot(remaining), false, Math.Max(0.001f, cc.skinWidth * 0.1f));
-				cc.transform.SetGodotPosition(body.GlobalPosition);
-				if (col == null) break;
-				hitAny = true;
-				Vector3 n = Transform.FromGodot(col.GetNormal()); lastNormal = n;
-				s_ByBody.TryGetValue(((G.GodotObject)col.GetCollider()).GetInstanceId(), out var other);
-				hits.Add(new ControllerColliderHit { controller = cc, collider = other, point = Transform.FromGodot(col.GetPosition()), normal = n, moveDirection = motion.normalized, moveLength = motion.magnitude });
-				Vector3 rem = Transform.FromGodot(col.GetRemainder());
-				remaining = rem - n * Vector3.Dot(rem, n);
+				bool upSwept = DoSweep(cc, body, new Vector3(0f, up, 0f), 1, minDist, offset, false, false, false, hits, out int upHits, out _);
+				if (upHits != 0)
+				{
+					flags |= CollisionFlags.Above;
+					float moved = cc.transform.position.y - y0;
+					if (upSwept && step > moved) step = moved;   // the step is only what was really climbed
+					sideIters = 2;
+				}
 			}
-			return hitAny;
+			// pass 1: SIDE
+			if (side.sqrMagnitude > 0f)
+			{
+				DoSweep(cc, body, side, sideIters, minDist, offset, false, constrained, false, hits, out int sideHits, out _);
+				if (sideHits != 0) flags |= CollisionFlags.Sides;
+			}
+			// pass 2: DOWN (undoes the step, plus the downward motion); 8 more iterations once its first sweep hits
+			float downMove = down - (side.sqrMagnitude > 0f ? step : 0f);
+			bool onNonWalkable = false;
+			if (downMove < 0f)
+			{
+				DoSweep(cc, body, new Vector3(0f, downMove, 0f), 1, minDist, offset, true, constrained, false, hits, out int downHits, out var nDown);
+				if (downHits != 0)
+				{
+					flags |= CollisionFlags.Below;
+					if (!constrained && side.sqrMagnitude > 0f && nDown.y > 0.05f && nDown.y < slopeCos) onNonWalkable = true;
+				}
+			}
+			return onNonWalkable;
+		}
+
+		/// SweepTest::doSweepTest: sweep the capsule along the displacement; on a hit stop contactOffset short of the surface and slide along the tangent
+		/// with the remaining length. Returns true when a sweep was made.
+		static bool DoSweep(CharacterController cc, G.CharacterBody3D body, Vector3 disp, int maxIter, float minDist, float offset, bool extraOnFirstHit, bool constrained, bool normalize,
+			List<ControllerColliderHit> hits, out int collisions, out Vector3 lastNormal)
+		{
+			collisions = 0; lastNormal = Vector3.zero;
+			if (disp.sqrMagnitude <= 0f) return false;
+			Vector3 pos = cc.transform.position, target = pos + disp;
+			bool swept = false; int iters = maxIter;
+			while (iters > 0)
+			{
+				Vector3 dir = target - pos; float length = dir.magnitude;
+				int itersAtStart = iters; iters--;
+				if (length < minDist || length <= 0f) break;                // stays where it is
+				dir /= length;
+				if (Vector3.Dot(disp, dir) <= 0f) break;                      // never slide back against the original displacement
+				swept = true;
+				if (!SweepCapsule(cc, body, dir, length + offset, out float t, out Vector3 n, out var other, out Vector3 point))
+				{
+					SetControllerPosition(cc, body, target);                  // free: the whole displacement
+					break;
+				}
+				if (t > offset) { pos += dir * (t - offset); SetControllerPosition(cc, body, pos); }   // stops contactOffset short; never pushes out
+				s_ByBody.TryGetValue(other?.GetInstanceId() ?? 0, out var oc);
+				hits.Add(new ControllerColliderHit { controller = cc, collider = oc, point = point, normal = n, moveDirection = disp.normalized, moveLength = disp.magnitude });
+				if (extraOnFirstHit && collisions == 0) iters = itersAtStart + 8;
+				collisions++; lastNormal = n;
+				if (constrained) { n.y = 0f; if (n.sqrMagnitude > 0f) n = n.normalized; }
+				float dn = Vector3.Dot(dir, n);
+				Vector3 sl = dir - n * (2f * dn);                             // K = 2.0 (0xb709ac)
+				if (sl.sqrMagnitude > 0f) sl = sl.normalized;
+				sl -= n * Vector3.Dot(sl, n);                                 // the tangent of dir
+				if (normalize && sl.sqrMagnitude > 0f) sl = sl.normalized;
+				float remaining = (target - pos).magnitude;                   // from the new position to the old target (contains the offset back-off)
+				target = pos + sl * remaining;
+			}
+			return swept;
+		}
+
+		static void SetControllerPosition(CharacterController cc, G.CharacterBody3D body, Vector3 p)
+		{
+			body.GlobalPosition = Transform.ToGodot(p);
+			cc.transform.SetGodotPosition(body.GlobalPosition);
+		}
+
+		/// the capsule swept along dir for dist (a pure shape cast: unlike MoveAndCollide it never depenetrates, like the original). t = distance to the first contact.
+		static bool SweepCapsule(CharacterController cc, G.CharacterBody3D body, Vector3 dir, float dist, out float t, out Vector3 normal, out G.GodotObject collider, out Vector3 point)
+		{
+			t = dist; normal = Vector3.zero; collider = null; point = Vector3.zero;
+			var space = Space; if (space == null || cc.m_Shape?.Shape == null) return false;
+			var xf = cc.m_Shape.GlobalTransform;
+			var q = s_SweepQ ??= new G.PhysicsShapeQueryParameters3D { CollideWithAreas = false, Margin = 0f };   // reused: the controller sweeps several times per tick per player
+			q.Shape = cc.m_Shape.Shape; q.Transform = xf; q.Motion = Transform.ToGodot(dir * dist); q.CollisionMask = body.CollisionMask; q.Exclude = s_SweepExclude;
+			var frac = space.CastMotion(q);
+			if (frac.Length < 2 || frac[0] >= 1f) return false;
+			t = dist * frac[0];
+			var at = new G.Transform3D(xf.Basis, xf.Origin + Transform.ToGodot(dir * (dist * frac[1])));
+			var r = s_SweepR ??= new G.PhysicsShapeQueryParameters3D { CollideWithAreas = false, Margin = 0.01f };
+			r.Shape = cc.m_Shape.Shape; r.Transform = at; r.Motion = G.Vector3.Zero; r.CollisionMask = body.CollisionMask; r.Exclude = s_SweepExclude;
+			var info = space.GetRestInfo(r);
+			if (info.Count > 0)
+			{
+				var gp = (G.Vector3)info["point"];
+				normal = Transform.FromGodot((G.Vector3)info["normal"]); point = Transform.FromGodot(gp);
+				collider = G.GodotObject.InstanceFromId((ulong)(long)info["collider_id"]);
+			}
+			else normal = -dir;
+			return true;
 		}
 	}
 }
