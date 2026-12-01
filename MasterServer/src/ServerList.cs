@@ -14,7 +14,7 @@ sealed class ServerList(Config config)
 	/// fields a match server may set; anything else in the body is ignored
 	static readonly string[] Fields = { "name", "map", "mode", "players", "maxPlayers", "passworded", "minLevel", "maxLevel", "hardcore", "region", "version" };
 
-	public (JsonObject? entry, string? error) Register(string ip, JsonObject body, bool official)
+	public (JsonObject entry, string error) Register(string ip, JsonObject body, bool official)
 	{
 		string proto = body["proto"]?.ToString() ?? "";
 		if (!config.Protocols.Contains(proto)) return (null, $"unsupported proto '{proto}' (this master lists: {string.Join(", ", config.Protocols)})");
@@ -34,7 +34,7 @@ sealed class ServerList(Config config)
 
 	public bool Unregister(string ip, int port) { lock (_lock) return _byKey.Remove(ip + ":" + port); }
 
-	public JsonArray List(string? proto)
+	public JsonArray List(string proto)
 	{
 		lock (_lock)
 		{

@@ -29,6 +29,7 @@ playable in Godot and looking the same as the original.
 ## Docs
 
 - [`AGENTS.md`](AGENTS.md): instructions for agents working here
+- [`REMASTERED.md`](REMASTERED.md): the remaster's architecture (servers, accounts, profile import) in one place
 - [`HISTORY.md`](HISTORY.md): everything recorded so far: working guide (layout, paths, tools, build and test),
   progress logs, plans, and the converter, PhysX, RakNet, anti-cheat and executable records
 

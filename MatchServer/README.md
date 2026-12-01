@@ -26,10 +26,11 @@ server).
 Uses the preset "Match Server (Linux)" in `CW_Godot/export_presets.cfg`. Needs Godot's **.NET** export templates for the
 exact engine version (`~/.local/share/godot/export_templates/<version>.mono`); `build.sh` says so when they're missing.
 
-## Where it registers today
-It logs in and registers through the backend given as `BACKEND` (today: `../LegacyBackend`, the original game's API).
-Moving it to `../MasterServer` (heartbeat to `POST /v1/servers`, official key, join tickets, match results) is the next
-step.
+## Where it registers
+`BACKEND` = the server it logs in to, loads/saves players with and lists itself on: `../MasterServer` for the remaster
+(put the match server's account email in MasterServer's `config.json` `matchServerAccounts`, or it can't save players'
+match results), or `../LegacyBackend` for offline tests. The `/v1` heartbeat, official key and join tickets are not used
+by the game yet.
 
 ## As a service (systemd example)
 ```ini

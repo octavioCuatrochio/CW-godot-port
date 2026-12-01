@@ -4,36 +4,48 @@ What the remaster hosts centrally: **accounts and login, player profiles, the ma
 (`../MatchServer/`) and players talk to it over HTTP + JSON. Independent of `../LegacyBackend/` (the original game's
 API, kept for compatibility) and free to change: it is versioned under `/v1/`.
 
-Status: works on its own and is smoke-tested route by route. **The game does not call it yet**: the port still logs in and
-lists servers via the legacy web API (`--cw-net server=` -> LegacyBackend). Wiring the game and the match server to this
-API is the next step.
+It serves the game directly: one port, two APIs.
+- **The game's own web API** (everything outside `/v1/`): login (`init`), profile `load`/`save`, shop, clans... This is
+  LegacyBackend's code compiled in (`MasterServer.csproj` includes `../LegacyBackend/src`), running on this server's
+  account store (`MasterAccounts`) instead of LegacyBackend's. The launcher's "Remastered" server points here.
+- **`/v1/`**: this server's own JSON API (below).
+
+Differences from LegacyBackend's account handling: an unknown email does **not** create an account (the game's login
+answers `result 2001`, and the launcher asks the player to import or start fresh); requests without a session get no
+account (LegacyBackend falls back to the first account); only match-server accounts (`matchServerAccounts`) can load or
+save another player's profile (`idload` / `idsave`); passwords are PBKDF2 hashes, not SHA-256.
 
 ## Run
 ```sh
 cd ~/Desktop/CW/MasterServer && dotnet build 2>&1 | grep -E ' error |Error\(s\)'
-dotnet bin/Debug/net10.0/CWMasterServer.dll --port 8080 [--data ./data] [--lan]   # loopback unless --lan
+dotnet bin/Debug/net10.0/CWMasterServer.dll --port 8080 [--data ./data] [--root ~/Desktop/CW] [--lan]   # loopback unless --lan
 ```
-Plain .NET (no ASP.NET runtime needed). For the internet, put TLS in front (Caddy/nginx reverse proxy): passwords and
+Plain .NET (no ASP.NET runtime needed). `--root` = the repo, for the game data recorded from the original servers
+(`CW_Godot/data/server/archive.jsonl`: prices, maps, weapons...) and the seed profile. Game files come from the original CDN.
+Point the launcher's "Remastered" server (`user://launcher.json`, `address`) at `host:port`. For the internet, put TLS in front (Caddy/nginx reverse proxy): passwords and
 tokens travel in the request bodies/headers.
 
 ## Data (`data/`, private, not in git)
 | file | what |
 |---|---|
-| `config.json` | created on first run: `protocols` listed, `serverTtlSeconds`, `officialServerKeys`, `allowCommunityServers`, `maxServersPerIp` |
-| `accounts.json` | id, email, nick, PBKDF2-SHA256 password hash + salt, SHA-256 of session tokens (never the tokens) |
-| `profiles/<id>.json` | each player's profile (free-form JSON for now; `version` bumps on every write) |
+| `config.json` | created on first run: `protocols`, `serverTtlSeconds`, `officialServerKeys`, `matchServerAccounts`, `allowCommunityServers`, `maxServersPerIp`, `originalApi`, `originalVersion`, `importsPerIpPerHour` |
+| `accounts.json` | id (from 1,000,000,000, above every original id), email, nick, PBKDF2-SHA256 password hash + salt, SHA-256 of the /v1 tokens and of the game's sessionHash, original user id if imported |
+| `profiles/<id>.json` | each player's profile in the game's own `load` format (+ `server_mastering`, `imported_from`) |
+| `fresh_profile.json` | what "start fresh" gives: made on first run from the seed profile with all progress reset. **Edit its money and unlocks** (`data.cr`, `gp`, `sp`, `weapons`...): the original servers' new-player values were never recorded, so they are the seed's |
+| `world.json`, `misses.jsonl` | clans; game-API requests nothing answered (as in LegacyBackend) |
 The server list and join tickets are in memory only (servers re-register every few seconds anyway).
 
 ## API (`/v1`)
 | call | who | what |
 |---|---|---|
 | `GET /health` | anyone | `{ok, protocols}` |
-| `POST /auth/register` `{email, password, nick}` | anyone | new account (password >= 8, nick 3-20 `[A-Za-z0-9_.-]`) |
-| `POST /auth/login` `{email, password}` | anyone | `{token, id, nick}`; token valid 30 days |
+| `POST /auth/register` `{email, password, nick?}` | anyone | start fresh: new account with `fresh_profile.json` (nick defaults to the email's name) |
+| `POST /auth/import` `{email, password, consent: true}` | anyone | import from the original servers (below); the account gets the same email + password |
+| `POST /auth/login` `{email, password}` | anyone | `{token, id, nick}`; token valid 30 days; unknown email: 404 `code 2001` |
 | `POST /auth/logout` | player | ends that session |
-| `GET /profile` | player | own full profile |
+| `GET /profile` | player | own full profile (game format) |
 | `GET /profiles/<id>` | anyone / official server | public part (nick, level, stats) / everything |
-| `PATCH /profiles/<id>` `{field: value...}` | official server | merges match results (`id`, `nick`, `version` can't be set) |
+| `PATCH /profiles/<id>` `{data: ..., stats: ...}` | official server | replaces those top-level parts (`user_id`, `imported_from` can't be set) |
 | `GET /servers[?proto=cw-enet/1]` | anyone | listed match servers (official first) with `ip`, `port`, `official` |
 | `POST /servers` `{proto, port, name, map, mode, players, maxPlayers, ...}` | match server | register / heartbeat (ip = as the master sees it) |
 | `DELETE /servers/<port>` | match server | unlist (same ip) |
@@ -42,6 +54,17 @@ The server list and join tickets are in memory only (servers re-register every f
 
 Auth: players send `Authorization: Bearer <token>`; official match servers send `X-Server-Key: <key>` (a key from
 `config.json`). A request with an unknown key is refused; with no key a server is listed as a community server.
+
+## Importing a profile from the original servers
+The launcher's login on "Remastered" answers 2001 for an email nobody registered. The launcher then shows a popup:
+**Import my profile** (explains that the email + password are used once to copy the profile, and stored here only as a
+salted hash) / **Start fresh** / Cancel. Import calls `/v1/auth/import` with `consent: true`; this server then:
+1. signs in to the original servers with them (`?action=init`, the original client's signed request),
+2. reads the profile (`?action=load`) and weapon mastery (`adm.php?q=customization/player/load`), read-only,
+3. creates the account with the same email + password and the profile (ids remapped, clan membership dropped),
+4. forgets the credentials (never stored or logged; the game-API error log prints paths only).
+One import per original account (its user id is remembered), `importsPerIpPerHour` attempts per IP (so this server is
+not a password-guessing proxy for the original one). Then the launcher sends the game's login again.
 
 ## Why it is shaped this way
 - **Profiles are server-authoritative.** A player can read their profile but never write it; only official match

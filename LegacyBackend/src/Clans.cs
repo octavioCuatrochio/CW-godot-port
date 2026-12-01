@@ -8,7 +8,7 @@ namespace CWServer;
 /// are patched with them (did_request, the own clan appended). Formats = the recorded answers (list_clans, clan_info,
 /// get_transactions, getClanRating); rules = the client code named per action. Offline there are no other players, so
 /// actions on other members/requests only find what the store holds.
-sealed class Clans(Accounts accounts, GameData g, Archive archive, string worldFile)
+sealed class Clans(IAccounts accounts, GameData g, Archive archive, string worldFile)
 {
 	static readonly object s_Lock = new();   // all clan operations (they touch several profiles + the world)
 	JsonObject _world;

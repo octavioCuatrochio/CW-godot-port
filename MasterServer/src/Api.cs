@@ -1,123 +1,217 @@
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json.Nodes;
+using CWServer;
 
 namespace CWMaster;
 
-/// HTTP routes (all JSON). Player calls carry `Authorization: Bearer <token>` from /v1/auth/login; match servers carry
-/// `X-Server-Key: <key>` when they are official (config.json officialServerKeys).
-sealed class Api(Config config, Accounts accounts, Profiles profiles, ServerList servers)
+/// /v1: this server's own JSON API. Players send `Authorization: Bearer <token>` (from /v1/auth/login); official match
+/// servers send `X-Server-Key: <key>` (config officialServerKeys). The game client itself uses the original-format API
+/// (Program.cs); the launcher uses /v1/auth/import and /v1/auth/register when that login answers "not registered".
+sealed class V1Api(Config config, Accounts accounts, MasterAccounts store, ServerList servers, OriginalServers original)
 {
-	// join tickets: a player asks for one for a server, gives it to that server, the server redeems it here once and so
-	// learns who joined, without ever seeing the player's session token
 	readonly Dictionary<string, (long id, string server, DateTime expires)> _tickets = new();
-	readonly object _ticketLock = new();
+	readonly Dictionary<string, List<DateTime>> _imports = new();   // ip -> import attempts (rate limit)
+	readonly object _lock = new();
 	static readonly TimeSpan TicketLife = TimeSpan.FromSeconds(60);
 
-	public Response Handle(Request r)
+	sealed record Req(string Method, string[] Seg, Dictionary<string, string> Query, string Bearer, string ServerKey, string Ip, JsonObject Body);
+
+	public HttpResponse Handle(HttpRequest http)
 	{
-		string[] seg = r.Path.Split('/', StringSplitOptions.RemoveEmptyEntries);
-		if (seg.Length < 2 || seg[0] != "v1") return Response.Error(404, "not found");
-		return (r.Method, seg[1], seg.Length) switch
+		JsonObject body = null;
+		if (http.Body.Length > 0)
 		{
-			("GET", "health", 2) => Response.Ok(new JsonObject { ["ok"] = true, ["protocols"] = new JsonArray(config.Protocols.Select(p => (JsonNode)p).ToArray()) }),
-			("POST", "auth", 3) when seg[2] == "register" => Register(r),
-			("POST", "auth", 3) when seg[2] == "login" => Login(r),
-			("POST", "auth", 3) when seg[2] == "logout" => Logout(r),
-			("GET", "profile", 2) => OwnProfile(r),
-			("GET", "profiles", 3) => ReadProfile(r, seg[2]),
-			("PATCH", "profiles", 3) => WriteProfile(r, seg[2]),
-			("GET", "servers", 2) => Response.Ok(new JsonObject { ["servers"] = servers.List(r.Query.TryGetValue("proto", out var p) && p != "" ? p : null) }),
-			("POST", "servers", 2) => RegisterServer(r),
-			("DELETE", "servers", 3) => int.TryParse(seg[2], out int port) && servers.Unregister(r.RemoteIp, port) ? Response.Ok() : Response.Error(404, "not listed"),
-			("POST", "tickets", 2) => IssueTicket(r),
-			("POST", "tickets", 3) when seg[2] == "redeem" => RedeemTicket(r),
-			_ => Response.Error(404, "not found"),
-		};
+			if (http.Body.Length > 1 << 20) return Error(413, "body too large");
+			try { body = JsonNode.Parse(http.Body) as JsonObject; } catch (System.Text.Json.JsonException) { return Error(400, "body is not JSON"); }
+		}
+		string auth = http.Headers.TryGetValue("Authorization", out var a) ? a : null;
+		var r = new Req(http.Method, http.Path.Split('/', StringSplitOptions.RemoveEmptyEntries).Skip(1).ToArray(), Archive.Query(http.QueryString),
+			auth != null && auth.StartsWith("Bearer ", StringComparison.Ordinal) ? auth[7..].Trim() : null,
+			http.Headers.TryGetValue("X-Server-Key", out var k) ? k : null, http.RemoteIp, body);
+		var res = Route(r);
+		Log.Line($"[v1] {r.Method} /{string.Join('/', r.Seg)} -> {res.Status} ({r.Ip})");   // never the body: it can hold passwords
+		return res;
 	}
 
-	static string Str(Request r, string key) => r.Body?[key]?.ToString() ?? "";
-
-	Response Register(Request r)
+	HttpResponse Route(Req r) => (r.Method, r.Seg.FirstOrDefault(), r.Seg.Length) switch
 	{
-		var (a, err) = accounts.Register(Str(r, "email"), Str(r, "password"), Str(r, "nick"));
-		return a == null ? Response.Error(400, err!) : Response.Ok(new JsonObject { ["id"] = a.Id, ["nick"] = a.Nick });
+		("GET", "health", 1) => Ok(new JsonObject { ["ok"] = true, ["protocols"] = new JsonArray(config.Protocols.Select(p => (JsonNode)p).ToArray()) }),
+		("POST", "auth", 2) when r.Seg[1] == "register" => Register(r),
+		("POST", "auth", 2) when r.Seg[1] == "import" => Import(r),
+		("POST", "auth", 2) when r.Seg[1] == "login" => Login(r),
+		("POST", "auth", 2) when r.Seg[1] == "logout" => Logout(r),
+		("POST", "account", 2) when r.Seg[1] == "import" => ImportIntoSelf(r),
+		("GET", "profile", 1) => OwnProfile(r),
+		("GET", "profiles", 2) => ReadProfile(r, r.Seg[1]),
+		("PATCH", "profiles", 2) => WriteProfile(r, r.Seg[1]),
+		("GET", "servers", 1) => Ok(new JsonObject { ["servers"] = servers.List(r.Query.TryGetValue("proto", out var p) && p != "" ? Uri.UnescapeDataString(p) : null) }),
+		("POST", "servers", 1) => RegisterServer(r),
+		("DELETE", "servers", 2) => int.TryParse(r.Seg[1], out int port) && servers.Unregister(r.Ip, port) ? Ok() : Error(404, "not listed"),
+		("POST", "tickets", 1) => IssueTicket(r),
+		("POST", "tickets", 2) when r.Seg[1] == "redeem" => RedeemTicket(r),
+		_ => Error(404, "not found"),
+	};
+
+	static string Str(Req r, string key) => r.Body?[key]?.ToString() ?? "";
+
+	/// start fresh: a new account with the fresh-player profile
+	HttpResponse Register(Req r)
+	{
+		var (a, err) = accounts.Register(Str(r, "email"), Str(r, "password"), Str(r, "nick") is { Length: > 0 } n ? n : null);
+		if (a == null) return Error(err == "email already registered" ? 409 : 400, err);
+		store.CreateProfile(a, null);
+		Log.Line($"[v1] new account {a.Id} (fresh)");
+		return Ok(new JsonObject { ["id"] = a.Id, ["nick"] = a.Nick, ["imported"] = false });
 	}
 
-	Response Login(Request r)
+	/// sign in to the original servers with these credentials and return the profile, or an error response (rate-limited
+	/// per IP so this server is not a password-guessing proxy). The result's `imported_from` is stamped on the profile.
+	(OriginalServers.Result res, HttpResponse error) FetchOriginal(string ip, string email, string password)
 	{
+		lock (_lock)
+		{
+			var list = _imports.TryGetValue(ip, out var l) ? l : _imports[ip] = new();
+			list.RemoveAll(t => t < DateTime.UtcNow.AddHours(-1));
+			if (list.Count >= config.ImportsPerIpPerHour) return (null, Error(429, "too many import attempts from this address; try again later", 1006));
+			list.Add(DateTime.UtcNow);
+		}
+		var res = original.Fetch(email, password).GetAwaiter().GetResult();
+		if (!res.Ok) return (null, Error(res.Code == 1001 ? 401 : res.Code == 1006 ? 429 : 502, res.Error, res.Code));
+		if (accounts.OriginalImported(res.OriginalUserId)) return (null, Error(409, "that original account was already imported", 4090));
+		res.Profile["imported_from"] = new JsonObject { ["server"] = "original", ["user_id"] = res.OriginalUserId, ["at"] = DateTime.UtcNow.ToString("o") };
+		if (res.Mastering != null) res.Profile["server_mastering"] = res.Mastering;
+		return (res, null);
+	}
+
+	/// the player agreed to let this server use their email + password once to copy their profile from the original
+	/// servers; the new account here gets the same email + password
+	HttpResponse Import(Req r)
+	{
+		if (r.Body?["consent"]?.GetValueKind() != System.Text.Json.JsonValueKind.True) return Error(400, "consent missing: the player must agree to the one-time use of their credentials");
+		string email = Accounts.NormEmail(Str(r, "email")), password = Str(r, "password");
+		if (Accounts.CheckNew(email, password) is { } bad) return Error(400, bad);
+		if (accounts.IsRegistered(email)) return Error(409, "email already registered");
+		var (res, error) = FetchOriginal(r.Ip, email, password);
+		if (error != null) return error;
+		var (a, err) = accounts.Register(email, password, res.Profile["data"]?["username"]?.ToString(), res.OriginalUserId);
+		if (a == null) return Error(409, err);
+		store.CreateProfile(a, res.Profile);
+		Log.Line($"[v1] new account {a.Id} (imported from the original servers)");
+		return Ok(new JsonObject { ["id"] = a.Id, ["nick"] = a.Nick, ["imported"] = true, ["mastering"] = res.Mastering != null });
+	}
+
+	/// import later: a logged-in account that started fresh (never imported) copies an original profile into itself. The
+	/// original credentials (`origEmail`/`origPassword`, default to this account's own email) are used once, with consent.
+	HttpResponse ImportIntoSelf(Req r)
+	{
+		var a = accounts.BySession(r.Bearer);
+		if (a == null) return Error(401, "not logged in");
+		if (a.OriginalUserId != null) return Error(409, "this account has already imported a profile", 4091);
+		if (r.Body?["consent"]?.GetValueKind() != System.Text.Json.JsonValueKind.True) return Error(400, "consent missing: the player must agree to the one-time use of their credentials");
+		string origEmail = Str(r, "origEmail") is { Length: > 0 } oe ? oe : a.Email, origPass = Str(r, "origPassword");
+		var (res, error) = FetchOriginal(r.Ip, origEmail, origPass);
+		if (error != null) return error;
+		if (!accounts.SetOriginalUserId(a.Id, res.OriginalUserId)) return Error(409, "this account has already imported a profile", 4091);
+		store.CreateProfile(a, res.Profile);
+		Log.Line($"[v1] account {a.Id} imported an original profile (import-later)");
+		return Ok(new JsonObject { ["id"] = a.Id, ["nick"] = a.Nick, ["imported"] = true, ["mastering"] = res.Mastering != null });
+	}
+
+	HttpResponse Login(Req r)
+	{
+		if (!accounts.IsRegistered(Str(r, "email"))) return Error(404, "not registered", 2001);
 		var res = accounts.Login(Str(r, "email"), Str(r, "password"));
-		if (res is not { } ok) return Response.Error(401, "wrong email or password");
-		return Response.Ok(new JsonObject { ["token"] = ok.token, ["id"] = ok.account.Id, ["nick"] = ok.account.Nick });
+		if (res is not { } ok) return Error(401, "wrong email or password");
+		return Ok(new JsonObject { ["token"] = ok.token, ["id"] = ok.account.Id, ["nick"] = ok.account.Nick });
 	}
 
-	Response Logout(Request r)
+	HttpResponse Logout(Req r)
 	{
-		if (r.Bearer == null) return Response.Error(401, "not logged in");
+		if (r.Bearer == null) return Error(401, "not logged in");
 		accounts.Logout(r.Bearer);
-		return Response.Ok();
+		return Ok();
 	}
 
-	Response OwnProfile(Request r)
+	HttpResponse OwnProfile(Req r)
 	{
 		var a = accounts.BySession(r.Bearer);
-		return a == null ? Response.Error(401, "not logged in") : Response.Ok(profiles.Get(a.Id, a.Nick));
+		return a == null ? Error(401, "not logged in") : Raw(store.ProfileOf(a.Id.ToString()).Load(false));
 	}
 
-	/// anyone: the public part (nick, level, stats); an official match server: everything
-	Response ReadProfile(Request r, string idText)
+	/// anyone: the public part; an official match server: everything
+	HttpResponse ReadProfile(Req r, string idText)
 	{
-		if (!long.TryParse(idText, out long id) || accounts.ById(id) is not { } a) return Response.Error(404, "no such player");
-		var p = profiles.Get(a.Id, a.Nick);
-		if (config.IsOfficialKey(r.ServerKey)) return Response.Ok(p);
-		return Response.Ok(new JsonObject { ["id"] = p["id"]?.DeepClone(), ["nick"] = p["nick"]?.DeepClone(), ["level"] = p["level"]?.DeepClone(), ["stats"] = p["stats"]?.DeepClone() });
-	}
-
-	/// official match servers only: merge match results into a profile
-	Response WriteProfile(Request r, string idText)
-	{
-		if (!config.IsOfficialKey(r.ServerKey)) return Response.Error(403, "only official match servers write profiles");
-		if (!long.TryParse(idText, out long id) || accounts.ById(id) is not { } a) return Response.Error(404, "no such player");
-		if (r.Body == null) return Response.Error(400, "body missing");
-		return Response.Ok(profiles.Update(a.Id, a.Nick, r.Body));
-	}
-
-	Response RegisterServer(Request r)
-	{
-		if (r.Body == null) return Response.Error(400, "body missing");
-		bool official = config.IsOfficialKey(r.ServerKey);
-		if (r.ServerKey != null && !official) return Response.Error(403, "unknown server key");
-		var (entry, err) = servers.Register(r.RemoteIp, r.Body, official);
-		return entry == null ? Response.Error(400, err!) : Response.Ok(new JsonObject { ["server"] = entry, ["ttl"] = config.ServerTtlSeconds });
-	}
-
-	Response IssueTicket(Request r)
-	{
-		var a = accounts.BySession(r.Bearer);
-		if (a == null) return Response.Error(401, "not logged in");
-		string server = Str(r, "server");   // "ip:port" the player is joining
-		if (server == "") return Response.Error(400, "server missing");
-		string ticket = Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();
-		lock (_ticketLock)
+		if (!long.TryParse(idText, out long id) || accounts.ById(id) == null) return Error(404, "no such player");
+		string json = store.ProfileOf(id.ToString()).Load(false);
+		if (config.IsOfficialKey(r.ServerKey)) return Raw(json);
+		var d = JsonNode.Parse(json)?["data"];
+		return Ok(new JsonObject
 		{
-			foreach (var k in _tickets.Where(t => t.Value.expires < DateTime.UtcNow).Select(t => t.Key).ToList()) _tickets.Remove(k);
+			["id"] = id, ["nick"] = d?["username"]?.DeepClone(), ["level"] = d?["currentLevel"]?.DeepClone(), ["xp"] = d?["currentXP"]?.DeepClone(),
+			["kills"] = d?["killCount"]?.DeepClone(), ["deaths"] = d?["deathCount"]?.DeepClone(), ["wins"] = d?["winCount"]?.DeepClone(), ["losses"] = d?["lossCount"]?.DeepClone(),
+		});
+	}
+
+	/// official match servers: merge top-level parts (data / stats / class ...) into a profile
+	HttpResponse WriteProfile(Req r, string idText)
+	{
+		if (!config.IsOfficialKey(r.ServerKey)) return Error(403, "only official match servers write profiles");
+		if (!long.TryParse(idText, out long id) || accounts.ById(id) == null) return Error(404, "no such player");
+		if (r.Body == null) return Error(400, "body missing");
+		store.ProfileOf(id.ToString()).Mutate(p =>
+		{
+			foreach (var (k, v) in r.Body) if (k is not ("user_id" or "imported_from")) p[k] = v?.DeepClone();
+			return (true, true);
+		});
+		return Ok();
+	}
+
+	HttpResponse RegisterServer(Req r)
+	{
+		if (r.Body == null) return Error(400, "body missing");
+		bool official = config.IsOfficialKey(r.ServerKey);
+		if (r.ServerKey != null && !official) return Error(403, "unknown server key");
+		var (entry, err) = servers.Register(r.Ip, r.Body, official);
+		return entry == null ? Error(400, err) : Ok(new JsonObject { ["server"] = entry, ["ttl"] = config.ServerTtlSeconds });
+	}
+
+	HttpResponse IssueTicket(Req r)
+	{
+		var a = accounts.BySession(r.Bearer);
+		if (a == null) return Error(401, "not logged in");
+		string server = Str(r, "server");
+		if (server == "") return Error(400, "server missing");
+		string ticket = Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();
+		lock (_lock)
+		{
+			foreach (var key in _tickets.Where(t => t.Value.expires < DateTime.UtcNow).Select(t => t.Key).ToList()) _tickets.Remove(key);
 			_tickets[ticket] = (a.Id, server, DateTime.UtcNow + TicketLife);
 		}
-		return Response.Ok(new JsonObject { ["ticket"] = ticket, ["expiresIn"] = (int)TicketLife.TotalSeconds });
+		return Ok(new JsonObject { ["ticket"] = ticket, ["expiresIn"] = (int)TicketLife.TotalSeconds });
 	}
 
-	/// the match server: who is this ticket for? Single use, and only for the server it was issued for (by port; the ip
-	/// is the server's as the master sees it)
-	Response RedeemTicket(Request r)
+	HttpResponse RedeemTicket(Req r)
 	{
-		string ticket = Str(r, "ticket");
-		if (r.Body?["port"] is not JsonValue pv || !pv.TryGetValue(out int port)) return Response.Error(400, "port missing");
+		if (r.Body?["port"] is not JsonValue pv || !pv.TryGetValue(out int port)) return Error(400, "port missing");
 		(long id, string server, DateTime expires) t;
-		lock (_ticketLock)
-		{
-			if (!_tickets.Remove(ticket, out t) || t.expires < DateTime.UtcNow) return Response.Error(404, "unknown or expired ticket");
-		}
-		if (t.server != r.RemoteIp + ":" + port) return Response.Error(403, "ticket was issued for another server");
-		var a = accounts.ById(t.id)!;
-		return Response.Ok(new JsonObject { ["id"] = a.Id, ["nick"] = a.Nick });
+		lock (_lock) if (!_tickets.Remove(Str(r, "ticket"), out t) || t.expires < DateTime.UtcNow) return Error(404, "unknown or expired ticket");
+		if (t.server != r.Ip + ":" + port) return Error(403, "ticket was issued for another server");
+		var a = accounts.ById(t.id);
+		return Ok(new JsonObject { ["id"] = a.Id, ["nick"] = a.Nick });
 	}
+
+	static HttpResponse Ok(JsonNode body = null) => Json(200, body ?? new JsonObject { ["ok"] = true });
+	static HttpResponse Raw(string json) => new() { Headers = { new[] { "content-type", "application/json" } }, Body = Encoding.UTF8.GetBytes(json ?? "{}") };
+	static HttpResponse Error(int status, string message, int code = 0)
+	{
+		var o = new JsonObject { ["error"] = message };
+		if (code != 0) o["code"] = code;
+		return Json(status, o);
+	}
+	static HttpResponse Json(int status, JsonNode body) => new()
+	{
+		Status = status, Message = status == 200 ? "OK" : "Error",
+		Headers = { new[] { "content-type", "application/json" } }, Body = Encoding.UTF8.GetBytes(body.ToJsonString()),
+	};
 }

@@ -8,8 +8,12 @@ namespace CWServer;
 /// that account's profile in the game's `load` format (plus the server's own per-account state: mastering, attempts).
 /// Sessions: init answers with a PHPSESSID cookie like the live server; HtmlLayer sends it back with every request
 /// (Request.SendBody), which is how a request is tied to its account.
-sealed class Accounts
+sealed class Accounts : IAccounts
 {
+	/// offline: any email logs in (the first login creates the account) and every session is trusted
+	public bool IsRegistered(string email) => true;
+	public bool MayWriteOthers(string uid) => true;
+
 	readonly string _dir, _file, _seed;
 	readonly Archive _archive;
 	readonly object _lock = new();

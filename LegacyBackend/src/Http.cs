@@ -63,7 +63,7 @@ sealed class HttpServer(IPAddress bind, int port, Func<HttpRequest, HttpResponse
 					req.RemoteIp = (c.Client.RemoteEndPoint as IPEndPoint)?.Address.MapToIPv4().ToString() ?? "127.0.0.1";
 					HttpResponse res;
 					try { res = handler(req); }
-					catch (Exception e) { Log.Line($"ERROR {req.Method} {req.Target}: {e}"); res = new HttpResponse { Status = 500, Message = "Internal Server Error" }; }
+					catch (Exception e) { Log.Line($"ERROR {req.Method} {req.Path}: {e}"); res = new HttpResponse { Status = 500, Message = "Internal Server Error" }; }
 					Write(s, res);
 					if (req.Headers.TryGetValue("Connection", out var conn) && conn.Equals("close", StringComparison.OrdinalIgnoreCase)) return;
 				}

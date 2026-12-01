@@ -6,7 +6,7 @@ namespace CWServer;
 /// gw-01.contractwarsgame.com: the game's web API (`/?action=`, clans.php, adm.php?q=, ...).
 /// Order: actions implemented here -> recorded live response -> MISS (logged to data/misses.jsonl for the inventory).
 /// Only rules that are known go in here (from the client code or recorded responses); see ACTIONS.md for what is open.
-sealed class Api(Archive archive, Accounts accounts, GameData g, Clans clans, MasterServer master, bool moder, string missFile)
+sealed class Api(Archive archive, IAccounts accounts, GameData g, Clans clans, MasterServer master, bool moder, string missFile)
 {
 	readonly object _missLock = new();
 
@@ -17,8 +17,13 @@ sealed class Api(Archive archive, Accounts accounts, GameData g, Clans clans, Ma
 		string adm = r.Path.EndsWith("adm.php") && q.TryGetValue("q", out var qq) ? Uri.UnescapeDataString(qq) : null;
 		// the account: session cookie from init; without one (the port's in-process mode, old clients) the first account
 		string uid = accounts.UidForCookie(r.Headers.TryGetValue("Cookie", out var ck) ? ck : null) ?? accounts.DefaultUid;
+		// no session and no default account (MasterServer): nothing tied to an account answers (the login, the anti-cheat
+		// keepalive and the host list still do); global reads (setting/getMaps ...) still come from the recordings below
+		bool anonymousOk = action is "init" or "keepalive" or "gethosts" || r.Path.EndsWith("/ms/") || r.Path.EndsWith("/ms");
+		if (uid == null && !anonymousOk && (action is "load" or "save" or "idload" or "idsave" || r.Path.EndsWith("clans.php")))
+			return HttpResponse.Text("{\"result\":1,\"error\":\"not logged in\"}");
 
-		var local = Local(r, q, action, adm, uid);
+		var local = uid == null && !anonymousOk ? null : Local(r, q, action, adm, uid);
 		if (local != null) { Log.Line($"{r.Method} {r.Path} {action ?? adm} [{uid}] -> local"); return local; }
 
 		var bodies = new HashSet<string> { r.Body.Length > 0 ? Convert.ToBase64String(r.Body) : "", Encoding.UTF8.GetString(r.Body) };
@@ -45,8 +50,11 @@ sealed class Api(Archive archive, Accounts accounts, GameData g, Clans clans, Ma
 	{
 		// server-side calls (match server: idload/idsave/customization/server/load) name the player explicitly
 		string forUid = q.TryGetValue("user_id", out var qu) && (action == "idload" || action == "idsave") ? Uri.UnescapeDataString(qu) : uid;
-		var profile = accounts.ProfileOf(forUid);
-		var rules = new Rules(profile, g);
+		var profile = forUid == null ? null : accounts.ProfileOf(forUid);
+		var rules = profile == null ? null : new Rules(profile, g);
+		// reading / writing someone else's whole profile (a match server loading / saving a player): only accounts allowed to
+		const string denied = "{\"result\":1,\"error\":\"not allowed\"}";
+		if (action is "idsave" or "idload" && forUid != uid && forUid != "-999" && !accounts.MayWriteOthers(uid)) return HttpResponse.Text(denied);
 		if (r.Path.EndsWith("/ms/") || r.Path.EndsWith("/ms"))
 		{
 			switch (action)
@@ -80,6 +88,7 @@ sealed class Api(Archive archive, Accounts accounts, GameData g, Clans clans, Ma
 			{
 				var pr = adm[su2.Length..].Split('/');
 				if (pr.Length < 2 || !accounts.Exists(pr[0])) return HttpResponse.Text("{\"result\":1}");
+				if (pr[0] != uid && !accounts.MayWriteOthers(uid)) return HttpResponse.Text(denied);
 				return HttpResponse.Text(new Rules(accounts.ProfileOf(pr[0]), g).HandleAdm("customization/player/set_wtask_info/" + pr[1], q).ToJsonString());
 			}
 			// ServerNetPlayer.OnCustomizationLoaded: the joining player's mastering state (MasteringInfo, same format as
@@ -125,9 +134,13 @@ sealed class Api(Archive archive, Accounts accounts, GameData g, Clans clans, Ma
 				string pass = q.TryGetValue("password", out var pw) ? Uri.UnescapeDataString(pw) : "";
 				bool hashed = q.TryGetValue("passHashed", out var ph) && ph.Equals("True", StringComparison.OrdinalIgnoreCase);
 				var j = System.Text.Json.Nodes.JsonNode.Parse(Encoding.UTF8.GetString(e.Data)).AsObject();
+				// MasterServer: an email nobody registered -> 2001; the launcher then offers to import the original
+				// profile or to start fresh (MasterServer /v1/auth/import, /v1/auth/register) and logs in again
+				if (email.Length > 0 && !accounts.IsRegistered(email))
+					return HttpResponse.Text("{\"result\":2001,\"error\":\"not registered\",\"data\":false,\"ss\":\"none\"}");
 				var login = email.Length > 0 ? accounts.Login(email, pass, hashed) : null;
-				if (login == null)
-					return HttpResponse.Text("{\"result\":1007,\"error\":\"wrong hash\",\"data\":false,\"ss\":\"none\"}");   // the live refusal (recorded)
+				if (login == null)   // a saved (hashed) password that no longer matches: the live refusal (recorded); a typed one: wrong password
+					return HttpResponse.Text(hashed ? "{\"result\":1007,\"error\":\"wrong hash\",\"data\":false,\"ss\":\"none\"}" : "{\"result\":1001,\"error\":\"wrong email or password\",\"data\":false,\"ss\":\"none\"}");
 				var (luid, session, cookie) = login.Value;
 				j["user_id"] = long.Parse(luid);
 				j["sessionHash"] = session;

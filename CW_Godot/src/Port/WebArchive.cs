@@ -66,6 +66,8 @@ namespace CW.Port
 		// ------------------------------------------------------------------ game socket client (Request.Send)
 		/// Called at the start of the network part of `Request.Send()`. Returns true when the request was taken over.
 		static string s_ServerBase;
+		/// the server mode's base URL (http://host:port), also for the launcher's account calls (MasterServer /v1)
+		internal static string ServerBase => s_ServerBase;
 		static bool IsCdn(Uri u) => u.Host.StartsWith("cdn", StringComparison.OrdinalIgnoreCase);
 
 		/// server mode: the request as the game's own client would send it (method, body, Host, session cookies), to server/

@@ -171,6 +171,7 @@ void fragment() {
 					if (o["servers"] is JsonArray a && a.Count > 0)
 						m_Servers = a.OfType<JsonObject>().Select(s => new Server { Name = (string)s["name"], Mode = (string)s["mode"], Address = (string)s["address"] }).Where(s => s.Name != null && s.Mode != null).ToArray();
 					if (o["server"] is JsonNode n) m_Server = Math.Clamp((int)n, 0, m_Servers.Length - 1);
+					if (o["importPending"] is JsonArray ip) foreach (var e in ip) if ((string)e is { Length: > 0 } em) m_ImportPending.Add(em);
 				}
 			}
 			catch (Exception e) { CW.Port.Log.Warning("[launcher] " + ConfigPath + ": " + e.Message); }
@@ -188,6 +189,7 @@ void fragment() {
 			}
 			var root = new JsonObject { ["server"] = m_Server, ["servers"] = servers };
 			if (InstallDir.Dir != null) root["installDir"] = InstallDir.Dir;
+			if (m_ImportPending.Count > 0) root["importPending"] = new JsonArray(m_ImportPending.Select(e => (JsonNode)e).ToArray());
 			using var f = G.FileAccess.Open(ConfigPath, G.FileAccess.ModeFlags.Write);
 			f?.StoreString(root.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
 		}
@@ -353,7 +355,7 @@ void fragment() {
 			var (statusBox, loginButtons) = Split(Section(m_LoginPage, "Status", 1.2f));
 			m_LoginStatus = Text("", 15);
 			statusBox.AddChild(m_LoginStatus);
-			m_LoginHint = Text("A new email creates a new account on this server.", 12);
+			m_LoginHint = Text("New here? Log in with your original Contract Wars email to bring your profile over, or start fresh.", 12);
 			m_LoginHint.AddThemeColorOverride("font_color", Grey);
 			statusBox.AddChild(m_LoginHint);
 			m_SignUp = new G.LinkButton { Text = "Create an account", Underline = G.LinkButton.UnderlineMode.OnHover };
@@ -741,6 +743,9 @@ void fragment() {
 			m_LoginHint.Visible = !IsOfficial;
 			m_ShowGame.Visible = false;
 			if (string.IsNullOrEmpty(m_Email.Text)) m_Email.Text = CW.Port.Prefs.GetString("Login") ?? "";
+			// dev runs only (--cw-launcher, driven by --cw-click / --cw-shot): CW_FILL_EMAIL / CW_FILL_PASS fill the fields
+			if (G.OS.GetCmdlineUserArgs().Contains("--cw-launcher") && System.Environment.GetEnvironmentVariable("CW_FILL_EMAIL") is { Length: > 0 } fe)
+			{ m_Email.Text = fe; m_Password.Text = System.Environment.GetEnvironmentVariable("CW_FILL_PASS") ?? ""; }
 			m_HasSavedPass = CW.Port.Prefs.GetInt("SavePass") != 0 && !string.IsNullOrEmpty(CW.Port.Prefs.GetString("Password"));
 			m_Remember.ButtonPressed = CW.Port.Prefs.GetInt("SavePass") != 0;
 			m_Password.PlaceholderText = m_HasSavedPass ? "Saved password" : "";
@@ -766,7 +771,18 @@ void fragment() {
 			if (pass.Length == 0 && !m_HasSavedPass) { SetStatus(m_LoginStatus, "Enter your password.", Red); m_Password.GrabFocus(); return; }
 			SaveConfig();
 			WebArchive.Select(IsOfficial ? WebArchive.Mode.Record : WebArchive.Mode.Server, Current.Address);
-			m_Pending = (mail, pass, m_Remember.ButtonPressed);
+			m_LastLogin = (mail, pass, m_Remember.ButtonPressed);
+			// a fresh account that never imported: offer to import now, before the game boots and loads the profile
+			if (MaybeOfferImportLater()) return;
+			ProceedLogin();
+		}
+
+		/// resume the login after the import dialog (import done, or kept fresh): boot the game and sign in
+		void ContinueLoginAfterImport() => ProceedLogin();
+
+		void ProceedLogin()
+		{
+			m_Pending = m_LastLogin;
 			m_Sent = false;
 			SetLoginEnabled(false);
 			SetStage(Stage.Starting);
@@ -803,6 +819,7 @@ void fragment() {
 		{
 			m_Pending = null;
 			SetStage(Stage.Login);
+			if (code == 2001 && !IsOfficial) { SetLoginEnabled(true); ShowImportDialog(); return; }   // not registered here: import or start fresh
 			string msg = code switch
 			{
 				1001 => "Wrong email or password.",
@@ -820,6 +837,7 @@ void fragment() {
 
 		void TickLogin()
 		{
+			TickImport();
 			if (m_Stage == Stage.SigningIn && m_StageTime > 30)
 				SetStatus(m_LoginStatus, "Still waiting for the server…", Gold);
 			if (m_Stage == Stage.Loading)

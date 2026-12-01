@@ -2,9 +2,14 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
-    <Nullable>enable</Nullable>
+    <Nullable>disable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>CWMaster</RootNamespace>
     <AssemblyName>CWMasterServer</AssemblyName>
   </PropertyGroup>
+  <!-- the game's own web API (init, load/save, shop, clans, ...) is LegacyBackend's code, compiled in (not copied): MasterServer
+       swaps in its own account store (MasterAccounts : CWServer.IAccounts) and adds the /v1 API -->
+  <ItemGroup>
+    <Compile Include="../LegacyBackend/src/*.cs" Exclude="../LegacyBackend/src/Program.cs" LinkBase="LegacyBackend" />
+  </ItemGroup>
 </Project>
