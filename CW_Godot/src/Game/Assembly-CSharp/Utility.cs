@@ -201,8 +201,12 @@ internal class Utility
 					if (int.TryParse(text, out result))
 					{
 						ModsStorage modsStorage = ModsStorage.Instance();
-						ModType type = modsStorage.GetModById(result).Type;
-						dictionary.Add(type, result);
+						MasteringMod mod = modsStorage.GetModById(result);
+						if (mod == null)   // port: unknown id (mod table not loaded): skip it instead of throwing inside the server tick
+						{
+							continue;
+						}
+						dictionary.Add(mod.Type, result);
 					}
 					else
 					{

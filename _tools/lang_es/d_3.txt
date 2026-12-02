@@ -1,0 +1,140 @@
+270|Vijlop (fusil de francotirador especial de gran calibre): fusil de francotirador silenciado de munición perforante de 12.7mm. Se diseñó para las fuerzas especiales del FSB ruso. Un arma única con características únicas, sin equivalente en el mundo.
+271|{vihlop_WtaskInfo}
+272|{vihlop_WtaskDescription}
+273|{vihlop_WtaskGearName}
+274|{vihlop_WtaskGearDesc}
+275|Saiga 12K muy modificada para disparar en automático. Además lleva un cargador de gran capacidad para 20 cartuchos del calibre 12. ¡El arma del fin del mundo!
+276|Saiga FA equipada con mira de punto rojo Aimpoint y munición de posta del calibre 12. Y no nos digas que no estás preparado para el apocalipsis zombi.
+277|{saigaFull_WtaskDescription}
+278|{saigaFull_WtaskGearName}
+279|{saigaFull_WtaskGearDesc}
+280|El clásico AK-74 con piezas de madera, veterano y curtido en combate. Equipado con cargador doble para recargar lo más rápido posible en combates intensos.
+281|Fusil de asalto AK-74 equipado con la mira colimadora rusa Nit-A.
+282|El Compact Adaptive Combat Rifle (ACR-C) lo diseñó Remington para sustituir al M4. Es un arma modular ligera con prestaciones bien equilibradas. Además lleva un cargador PMAG de 40 cartuchos.
+283|Variante especial del ACR-C diseñada para el Mando de Operaciones Especiales de EE. UU. Equipada con el dispositivo de boca avanzado OSS y la mira holográfica EOTech EXPS2.
+284|El 417D es un fusil de combate diseñado y fabricado en Alemania por Heckler & Koch. Es un fusil accionado por gases, con selector de fuego y cerrojo rotativo; en esencia un fusil de asalto HK416 agrandado. Con munición completa 7.62x51mm OTAN en vez de un cartucho intermedio menos potente, el HK417 está pensado como fusil de tirador designado.
+285|Variante del HK417D equipada con visor de asalto.
+286|La FN FNP-45T es una pistola semiautomática con armazón de polímero, diseñada y fabricada por FNH-USA. Es de calibre .45 ACP, así que es letal y una de las mejores pistolas tácticas del mundo.
+287|Equipada con todas las modificaciones tácticas, esta variante de la FNP se ha consolidado como un arma potente, silenciosa y precisa para las fuerzas especiales de EE. UU.
+288|Silenciador Osprey y mira de punto rojo
+289|Mira colimadora ligera y compacta y silenciador especial de pistola.
+290|Fusil de asalto compacto israelí en configuración bullpup y con munición rusa 5.45x39. Tiene cadencia alta y es ligero. Además lleva un colimador Mepro.
+291|Fusil de asalto X95-R equipado con silenciador de fusil.
+292|La PKP Pecheneg es una ametralladora pesada rusa derivada de la PKM por la empresa TSNIITOCHMASH. La usan activamente los spetsnaz del FSB en operaciones antiterroristas. Un arma SPEC muy potente para la clase destructor.
+293|PKP Pecheneg equipada con el magnificador EOTech. Con mira holográfica, esta arma puede hacer fuego de precisión contra blancos lejanos.
+294|Subfusil derivado del AK-105 con munición 9x19 Para. Tiene ergonomía mejorada gracias a las modificaciones de Zenitco y cargador doble. Lo usan activamente las fuerzas especiales del FSB ruso.
+295|Modificación especial del Vityaz hecha para los operativos del grupo Alfa. Equipada con mira colimadora y silenciador.
+296|Haz 50 bajas dobles con el AK-105
+297|La pistola Yarygin se adoptó en las fuerzas del Ministerio del Interior para sustituir a la PM. La usan activamente varios cuerpos de seguridad de la Federación Rusa con munición especial 7N31 de núcleo perforante.
+298|Pistola Yarygin equipada con silenciador para operaciones silenciosas.
+299|10 bajas dobles con la Grach
+300|El fusil de francotirador Dragunov de 7.62mm con culata plegable es una versión modificada del antiguo SVD. Se adoptó en 1995 para las tropas aerotransportadas rusas.
+301|SVD-S equipado con el visor de francotirador PSO
+302|100 disparos lejanos con el SVD-S
+303|HK UMP (Universale Maschinenpistole): subfusil diseñado por la empresa alemana Heckler & Koch en 1990 como arma complementaria de la familia MP5. Esta es la versión de calibre .45.
+304|Subfusil UMP45 equipado con el silenciador especial Osprey y la mira réflex ligera Walther MRS.
+305|{ump_WtaskDescription}
+306|{ump_WtaskGearName}
+307|{ump_WtaskGearDesc}
+308|El Desert Tech DT MDR (Micro Dynamic Rifle) es un nuevo fusil de asalto bullpup. La versión base usa munición 7.62x51mm y lleva un cargador de 20 cartuchos y la mira holográfica EXPS2-2.
+309|Desert Tech DT MDR equipado en la versión SOCOM Monster de 7.62mm.
+310|El AN-94 es un arma única. Los dos primeros disparos salen con una cadencia altísima y casi sin retroceso gracias a la compensación del retroceso por carro. No se usa mucho por su precio elevado y su complejidad.
+311|Fusil de asalto Nikonov equipado con la mira PK-AS.
+312|100 bajas dobles con el AN-94
+313|Mira PK-AS
+314|Mira réflex bielorrusa montada en cola de milano.
+315|Fusil de francotirador de cerrojo de gran calibre AWM-F (Arctic Warfare Magnum - Folding) de Accuracy International. Tiene buenas prestaciones en combate pero también reparaciones caras.
+316|Variante especial de asalto del AWM encargada por el SOCOM. Sustituye la mira óptica por una mira réflex ligera MRS. El fusil lleva además el módulo táctico AN-PEQ y silenciador de fusil.
+317|500 disparos lejanos con el AWM-F
+318|Kit SOCOM .338
+319|Kit de asalto para el AWF-M .338. Consta de mira MRS, AN-PEQ y silenciador de fusil.
+320|Clásico legendario: la Colt 1911 de calibre .45. Una de las pistolas más personalizables y respetadas de la historia. Los especialistas la usan activamente justo en esta variante clásica.
+321|Colt M1911A1 equipada con silenciador. ¡Conviértete en una sombra letal!
+322|2 prokills con la 1911
+323|El subfusil israelí supercompacto UZI PRO es una modificación del UZI de tamaño completo, con raíles tácticos para accesorios. Arma SPEC de armero.
+324|Modificación táctica del UZI PRO encargada por Maglan, unidad de fuerzas especiales de las FDI. Lleva módulo táctico, mira réflex y silenciador.
+325|{uzi_WtaskDescription}
+326|{uzi_WtaskGearName}
+327|{uzi_WtaskGearDesc}
+328|Modificación paracaidista del fusil FN FAL fabricada por DSA Inc. Tiene cañón acortado de 11 pulgadas, raíl táctico y guardamanos RIS. Un fusil de asalto potente y compacto.
+329|Fusil de asalto SA58 equipado con mira colimadora Aimpoint.
+330|La vieja y clásica escopeta recortada Izh-43. Arma compacta y fiable para combate cercano. Se usa como arma secundaria.
+331|La munición estándar se sustituye por cartuchos de posta
+332|1 prokill con la recortada
+333|Munición de posta
+334|Munición de posta del calibre 12 con balas de plomo
+335|Pistola de caza semiautomática de un solo disparo con munición de gran calibre .500. Diseñada para abatir todo lo que esté vivo. Su enorme potencia de fuego se compensa con recargas largas y frecuentes.
+336|Thor equipada con mira colimadora
+337|{thor_WtaskDescription}
+338|{thor_WtaskGearName}
+339|{thor_WtaskGearDesc}
+340|El nuevo subfusil de Sig Sauer, diseñado para operar en entornos y condiciones duras. Tiene una ergonomía y una fiabilidad altas.
+341|Subfusil MPX equipado con modificaciones tácticas: silenciador y mira de punto rojo.
+342|{mpx_WtaskDescription}
+343|{mpx_WtaskGearName}
+344|{mpx_WtaskGearDesc}
+345|La famosa pistola belga diseñada para munición especial. Tiene ergonomía mejorada, poco retroceso y un cargador ampliado de 30 cartuchos.
+346|Five-seven con silenciador de pistola para operaciones especiales silenciosas
+347|35 bajas dobles con la 5-7
+348|El nuevo fusil Heckler&Koch HK243, rediseñado por las CMP para disparar en automático. Además se le añadieron una empuñadura táctica y un cargador ampliado de 100 cartuchos.
+349|HK243 con silenciador y dispositivo LAM
+350|QBU-88 (o Tipo 88): fusil de tirador selecto chino de diseño bullpup usado por las tropas del EPL y las fuerzas especiales de la infantería de marina (PLAMC)
+351|QBU-88 adaptado para los operadores de la PLAMC
+352|150 disparos lejanos con el QBU-88
+353|Kit PLAMC
+354|Apagallamas y visor de asalto
+355|Desert Tech DT MDR-C (Micro Dynamic Rifle Compact): el último fusil de asalto bullpup de Desert Tech. Equipado con cargador de 30 cartuchos 5.56x45 y mira colimadora compacta
+356|Desert Tech DT MDR-C (Micro Dynamic Rifle Compact), el último fusil de asalto de Desert Tech
+357|{mdrc_WtaskDescription}
+358|{mdrc_WtaskGearName}
+359|{mdrc_WtaskGearDesc}
+360|Fusil de asalto Kalashnikov acortado y con culata plegable: el AKS74U (Ksukha, Ogryzok) es una versión acortada del fusil AK74 desarrollada entre 1970 y 1980. Se diseñó para tripulaciones de tanques y paracaidistas. El AKS74U es un arma automática fiable y compacta.
+361|Modificación especial del AKS74U hecha para el centro de operaciones especiales del FSB
+362|75 disparos a la cabeza con el AKS74U
+363|Kit 46-14
+364|PBS-2 y colimador Kobra
+365|ISR (Integrally Suppressed Remington): fusil desarrollado por Advanced Armament Corporation a partir del grupo de cierre del Rem 700. Un arma única que combina precisión, tamaño compacto y el menor ruido posible.
+366|Modificación del ISR para apuntar con la máxima comodidad a costa del aumento óptico.
+367|15 Rage-kills con el ISR
+368|Mira colimadora Aimpoint COMPM4
+369|Mira colimadora fiable para apuntar al blanco de forma rápida y cómoda.
+370|Escopeta semiautomática desarrollada en Italia para IPSC y cuerpos de seguridad. Destaca por la gran capacidad de su cargador tubular y su cómodo sistema de raíles para montar equipo adicional
+371|{fabarm_WtaskInfo}
+372|{fabarm_WtaskDescription}
+373|{fabarm_WtaskGearName}
+374|{fabarm_WtaskGearDesc}
+375|Analista I
+376|Visualización de la salud aliada
+377|Permite ver la salud de los combatientes de tu equipo
+378|Analista II
+379|Visualización de la salud de los enemigos
+380|Un mayor desarrollo de las dotes analíticas permite evaluar la salud de los combatientes enemigos
+381|Escáner
+382|Muestra en el radar los iconos de apoyo enemigos
+383|La conexión con el satélite permite localizar el apoyo que usan las tropas enemigas
+384|Analista III
+385|Muestra las clases de los combatientes enemigos en el minimapa táctico
+386|Habilidad de detección de clases enemigas
+387|Entrenamiento IPSC básico con pistola
+388|+5 puntos a la precisión de las pistolas
+389|Entrenamiento de precisión con pistola de la famosa IPSC
+390|Aligeramiento de piezas de serie
+391|+3 puntos a la movilidad del arma principal
+392|Optimización del peso de las piezas del arma con taladros y ranuras
+393|Movimiento agachado
+394|+10% a la velocidad de movimiento agachado
+395|Dominio de tácticas de movimiento avanzadas
+396|Curso de entrenamiento Magpul con pistola
+397|-10 puntos al retroceso de las pistolas
+398|Curso táctico básico de Magpul para tiradores de pistola
+399|Entrenamiento básico de recarga rápida
+400|+5 puntos a la velocidad de recarga del arma principal
+401|Permite recargar el arma principal más rápido
+402|Operador explorador
+403|Cambio rápido de arma
+404|Ejercicios tácticos de manejo de armas
+405|Entrenamiento IPSC avanzado con pistola
+406|+10 puntos a la velocidad de recarga de las pistolas
+407|Permite recargar las pistolas mucho más rápido
+408|Aleaciones ligeras en las piezas del arma
+409|+6 puntos a la movilidad del arma principal

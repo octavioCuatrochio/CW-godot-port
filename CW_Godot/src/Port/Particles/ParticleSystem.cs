@@ -131,9 +131,33 @@ namespace CW.Port
 				if (!ps.m_Started) { ps.m_Started = true; if (ps.Cfg.PlayOnAwake) ps.Play(); }
 				if (ps.isPaused) { ps.Rt.Hide(); continue; }
 				ps.StepSim(dt * ps.Cfg.Speed);
-				ps.Draw();
+				if (CW.CWBoot.Dedicated) continue;   // HOTSPOTS S06: simulated (state, isPlaying, lifetimes as before), never drawn
+				if (ps.DrawPrepare() is { } d) s_Draws.Add(d);
+			}
+			// REWRITE.md: the vertex arrays on the job threads, then the uploads in TickAll's order
+			if (s_Draws.Count > 0)
+			{
+				Jobs.Run(s_Draws.Count, s_Build);
+				if (s_Verify) foreach (var d in s_Draws) VerifyDraw(d);
+				foreach (var d in s_Draws) { try { d.ps.DrawFinish(d); } catch (Exception ex) { CW.Port.Log.Exception(ex); } }
+				s_Draws.Clear();
 			}
 		}
+		static readonly List<DrawItem> s_Draws = new();
+		// CW_JOBS_VERIFY=1: every job-built vertex buffer is built again here and compared bit for bit
+		static readonly bool s_Verify = System.Environment.GetEnvironmentVariable("CW_JOBS_VERIFY") == "1";
+		internal static long VerifiedVerts, VerifyMismatch;
+		static void VerifyDraw(DrawItem d)
+		{
+			var v = d.verts.ToArray(); var n = d.norms.ToArray(); var c = d.cols.ToArray(); var u = d.uvs.ToArray(); var ix = d.idx.ToArray();
+			d.verts.Clear(); d.norms.Clear(); d.cols.Clear(); d.uvs.Clear(); d.idx.Clear();
+			bool was = Jobs.InJob; Jobs.InJob = true; try { DrawBuild(d); } finally { Jobs.InJob = was; }
+			static bool Same<T>(T[] a, List<T> b) where T : unmanaged => System.MemoryExtensions.SequenceEqual(System.Runtime.InteropServices.MemoryMarshal.AsBytes<T>(a), System.Runtime.InteropServices.MemoryMarshal.AsBytes<T>(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(b)));
+			VerifiedVerts += v.Length;
+			if (!(Same(v, d.verts) && Same(n, d.norms) && Same(c, d.cols) && Same(u, d.uvs) && Same(ix, d.idx)) && VerifyMismatch++ < 20)
+				CW.Port.Log.Warning($"[jobs-verify] particle vertices differ: {d.ps.name}");
+		}
+		static readonly Action<int> s_Build = i => DrawBuild(s_Draws[i]);
 
 		internal void LoadData(JVal d)
 		{

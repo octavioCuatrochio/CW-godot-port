@@ -133,13 +133,17 @@ namespace CW.Net.RakNet
 			}
 			if (resendBudget <= 0 && newBudget <= 0) { m_Backlog = m_Queue.Count > 0; return; }
 
-			var datagrams = new List<List<Msg>>();
+			// perf (HOTSPOTS H13): the datagram lists are this connection's, reused from send to send (Update is called by
+			// one thread per connection, and nothing keeps them past this call)
+			var datagrams = m_OutDgrams;
+			for (int i = 0; i < datagrams.Count; i++) { datagrams[i].Clear(); m_DgPool.Push(datagrams[i]); }
+			datagrams.Clear();
 			List<Msg> current = null; int bits = 0, pushed = 0;
 			void Push(Msg m)
 			{
 				int size = m.HeaderBits + m.Bits;
 				if (current != null && bits + size > m_MaxBytes * 8) current = null;
-				if (current == null) { datagrams.Add(current = new List<Msg>()); bits = 0; }
+				if (current == null) { datagrams.Add(current = m_DgPool.Count > 0 ? m_DgPool.Pop() : new List<Msg>()); bits = 0; }
 				current.Add(m); bits = (bits + m.HeaderBits + m.Bits + 7) & ~7; pushed += (size + 7) >> 3;
 			}
 
@@ -190,12 +194,18 @@ namespace CW.Net.RakNet
 				m_Out(bytes);
 			}
 			m_Backlog = m_Queue.Count > 0;
+			for (int i = 0; i < datagrams.Count; i++) { datagrams[i].Clear(); m_DgPool.Push(datagrams[i]); }   // no Msg kept alive
+			datagrams.Clear();
 		}
+		readonly List<List<Msg>> m_OutDgrams = new();
+		readonly Stack<List<Msg>> m_DgPool = new();
+		[ThreadStatic] static byte[] t_RelByte;
 
 		static void Write(RakBits w, Msg m)
 		{
 			w.AlignWrite();
-			w.WriteBits(new[] { (byte)m.Reliability }, 3);
+			var rb = t_RelByte ??= new byte[1]; rb[0] = (byte)m.Reliability;   // HOTSPOTS H13: no 1-byte array per message
+			w.WriteBits(rb, 3);
 			w.WriteBit(m.SplitCount != 0);
 			w.AlignWrite(); w.WriteUInt16((ushort)m.Bits);
 			if (m.IsReliable) w.WriteUInt24(m.Number);
@@ -204,7 +214,7 @@ namespace CW.Net.RakNet
 			if (m.SplitCount != 0) { w.WriteUInt32(m.SplitCount); w.WriteUInt16(m.SplitId); w.WriteUInt32(m.SplitIndex); }
 			w.AlignWrite();
 			if (m.Data.Length == m.Bytes) w.WriteBytes(m.Data);
-			else { var d = new byte[m.Bytes]; Array.Copy(m.Data, d, m.Bytes); w.WriteBytes(d); }
+			else w.WriteBytes(m.Data, m.Bytes);   // HOTSPOTS H13: no copy of the payload
 		}
 
 		void SendAcks(long now)

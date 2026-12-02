@@ -19,24 +19,20 @@ namespace CW.Port
 	public sealed class AnimationCurve
 	{
 		Keyframe[] m_Keys;
-		// perf: AnimationClip.SampleCurve's per-clip lookups (track index, bezier keys) cached on the curve for its owner clip
-		internal object m_SampleOwner, m_SampleKeys; internal int m_SampleTrack;
 		public WrapMode preWrapMode { get; set; } = WrapMode.ClampForever;
 		public WrapMode postWrapMode { get; set; } = WrapMode.ClampForever;
-		public AnimationCurve(params Keyframe[] keys) { m_Keys = keys ?? Array.Empty<Keyframe>(); Array.Sort(m_Keys, (a, b) => a.time.CompareTo(b.time)); KeysChanged(); }
+		public AnimationCurve(params Keyframe[] keys) { m_Keys = keys ?? Array.Empty<Keyframe>(); Array.Sort(m_Keys, (a, b) => a.time.CompareTo(b.time)); }
 		public AnimationCurve() { m_Keys = Array.Empty<Keyframe>(); }
-		public Keyframe[] keys { get => (Keyframe[])m_Keys.Clone(); set { m_Keys = value ?? Array.Empty<Keyframe>(); Array.Sort(m_Keys, (a, b) => a.time.CompareTo(b.time)); KeysChanged(); } }
+		public Keyframe[] keys { get => (Keyframe[])m_Keys.Clone(); set { m_Keys = value ?? Array.Empty<Keyframe>(); Array.Sort(m_Keys, (a, b) => a.time.CompareTo(b.time)); } }
 		public int length => m_Keys.Length;
 		public Keyframe this[int index] => m_Keys[index];
 		public int AddKey(float time, float value) => AddKey(new Keyframe(time, value));
-		public int AddKey(Keyframe key) { var l = m_Keys.ToList(); if (l.Any(k => k.time == key.time)) return -1; l.Add(key); l.Sort((a, b) => a.time.CompareTo(b.time)); m_Keys = l.ToArray(); KeysChanged(); return Array.IndexOf(m_Keys, key); }
+		public int AddKey(Keyframe key) { var l = m_Keys.ToList(); if (l.Any(k => k.time == key.time)) return -1; l.Add(key); l.Sort((a, b) => a.time.CompareTo(b.time)); m_Keys = l.ToArray(); return Array.IndexOf(m_Keys, key); }
 		public int MoveKey(int index, Keyframe key) { var l = m_Keys.ToList(); l.RemoveAt(index); m_Keys = l.ToArray(); return AddKey(key); }
-		public void RemoveKey(int index) { var l = m_Keys.ToList(); l.RemoveAt(index); m_Keys = l.ToArray(); KeysChanged(); }
+		public void RemoveKey(int index) { var l = m_Keys.ToList(); l.RemoveAt(index); m_Keys = l.ToArray(); }
 		public void SmoothTangents(int index, float weight) { }
-		/// Unity's Hermite key curve evaluated by Godot's Curve (REWRITE 4.1): Curve.Sample is the cubic with control
-		/// points at 1/3 of each key interval, i.e. the Hermite form of the keys' tangents (left = inTangent, right =
-		/// outTangent). Wrap modes (Unity) are applied first; a stepped segment (an infinite tangent) holds the left
-		/// key's value, which a Godot curve cannot express. Checked against the Unity reference: `--cw-selftest` "math".
+		/// Unity's Hermite key curve (left tangent = inTangent, right = outTangent); wrap modes applied first; a stepped
+		/// segment (an infinite tangent) holds the left key's value. Checked against the Unity reference: `--cw-selftest` "math".
 		public float Evaluate(float time)
 		{
 			int n = m_Keys.Length;
@@ -47,23 +43,61 @@ namespace CW.Port
 			else if (time > t1) time = Wrap(time, t0, len, postWrapMode, false);
 			if (time <= t0) return m_Keys[0].value;
 			if (time >= t1) return m_Keys[n - 1].value;
-			if (m_Stepped)
-			{
-				int i = 0; while (i < n - 2 && time >= m_Keys[i + 1].time) i++;
-				if (float.IsInfinity(m_Keys[i].outTangent) || float.IsInfinity(m_Keys[i + 1].inTangent)) return m_Keys[i].value;
-			}
-			return (m_Godot ??= BuildGodotCurve()).Sample(time);
+			// REWRITE.md "Baked clips": Unity's Hermite exactly as the frozen reference (CW.MathRef.AnimationCurve.Evaluate),
+			// the segment found by binary search (the reference's linear scan stops at the same one: the last key at or
+			// before the time, at most n-2). Pure: safe on job threads.
+			var keys = m_Keys;
+			int lo = 0, hi = n - 2;
+			while (lo < hi) { int mid = (lo + hi + 1) >> 1; if (keys[mid].time <= time) lo = mid; else hi = mid - 1; }
+			var ka = keys[lo]; var kb = keys[lo + 1];
+			float dt = kb.time - ka.time;
+			if (float.IsInfinity(ka.outTangent) || float.IsInfinity(kb.inTangent)) return ka.value;   // stepped
+			float s = (time - ka.time) / dt;
+			float s2 = s * s, s3 = s2 * s;
+			float h00 = 2 * s3 - 3 * s2 + 1, h10 = s3 - 2 * s2 + s, h01 = -2 * s3 + 3 * s2, h11 = s3 - s2;
+			return h00 * ka.value + h10 * dt * ka.outTangent + h01 * kb.value + h11 * dt * kb.inTangent;
 		}
-		Godot.Curve m_Godot;
-		bool m_Stepped;
-		Godot.Curve BuildGodotCurve()
+		/// ClipBake (REWRITE.md "Baked clips"): the curve's slope (value per second) just before and just after `time`, within
+		/// the keys' span (0 outside it, where Evaluate holds the end values; 0 in a stepped segment). At a key they are the
+		/// key's in/out tangents; inside a segment both are the Hermite's derivative. A key within `snap` seconds counts as
+		/// at `time` (the shipped clips' keys sit a few microseconds off their frame grid: 3.8e-6, 0.0333366).
+		internal void Slopes(float time, out float inS, out float outS, float snap = 0f)
 		{
-			var c = new Godot.Curve { MinDomain = m_Keys[0].time, MaxDomain = m_Keys[m_Keys.Length - 1].time, MinValue = -1e30f, MaxValue = 1e30f };
-			foreach (var k in m_Keys)
-				c.AddPoint(new Godot.Vector2(k.time, k.value), float.IsInfinity(k.inTangent) ? 0f : k.inTangent, float.IsInfinity(k.outTangent) ? 0f : k.outTangent);
-			return c;
+			inS = outS = 0f;
+			int n = m_Keys.Length;
+			if (n < 2) return;
+			var keys = m_Keys;
+			if (snap > 0f)
+			{
+				int lo = 0, hi = n - 1;   // last key at or before time (or 0)
+				while (lo < hi) { int mid = (lo + hi + 1) >> 1; if (keys[mid].time <= time) lo = mid; else hi = mid - 1; }
+				if (Math.Abs(keys[lo].time - time) <= snap) time = keys[lo].time;
+				else if (lo + 1 < n && Math.Abs(keys[lo + 1].time - time) <= snap) time = keys[lo + 1].time;
+			}
+			if (time < keys[0].time || time > keys[n - 1].time) return;
+			// right side: the segment Evaluate uses (last key at or before time, at most n-2)
+			if (time < keys[n - 1].time)
+			{
+				int lo = 0, hi = n - 2;
+				while (lo < hi) { int mid = (lo + hi + 1) >> 1; if (keys[mid].time <= time) lo = mid; else hi = mid - 1; }
+				outS = SegSlope(keys[lo], keys[lo + 1], time);
+			}
+			// left side: the segment ending at or after time (first key after the one strictly before time)
+			if (time > keys[0].time)
+			{
+				int lo = 0, hi = n - 2;
+				while (lo < hi) { int mid = (lo + hi + 1) >> 1; if (keys[mid].time < time) lo = mid; else hi = mid - 1; }
+				inS = SegSlope(keys[lo], keys[lo + 1], time);
+			}
 		}
-		void KeysChanged() { m_Godot = null; m_Stepped = m_Keys.Any(k => float.IsInfinity(k.inTangent) || float.IsInfinity(k.outTangent)); }
+		static float SegSlope(Keyframe ka, Keyframe kb, float time)
+		{
+			float dt = kb.time - ka.time;
+			if (!(dt > 0f) || float.IsInfinity(ka.outTangent) || float.IsInfinity(kb.inTangent)) return 0f;
+			float s = Math.Clamp((time - ka.time) / dt, 0f, 1f), s2 = s * s;
+			float d00 = 6 * s2 - 6 * s, d10 = 3 * s2 - 4 * s + 1, d01 = -6 * s2 + 6 * s, d11 = 3 * s2 - 2 * s;
+			return (d00 * ka.value + d01 * kb.value) / dt + d10 * ka.outTangent + d11 * kb.inTangent;
+		}
 		static float Wrap(float time, float t0, float len, WrapMode mode, bool pre)
 		{
 			if (len <= 0f) return t0;

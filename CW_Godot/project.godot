@@ -90,6 +90,46 @@ cw_spotmap={
 "type": "sampler2D",
 "value": ""
 }
+cw_spotmap0={
+"type": "sampler2D",
+"value": ""
+}
+cw_spotmap1={
+"type": "sampler2D",
+"value": ""
+}
+cw_spotmap2={
+"type": "sampler2D",
+"value": ""
+}
+cw_spotmap3={
+"type": "sampler2D",
+"value": ""
+}
+cw_pointmap0={
+"type": "sampler2D",
+"value": ""
+}
+cw_pointmap1={
+"type": "sampler2D",
+"value": ""
+}
+cw_pointmap2={
+"type": "sampler2D",
+"value": ""
+}
+cw_pointmap3={
+"type": "sampler2D",
+"value": ""
+}
+cw_pointmap4={
+"type": "sampler2D",
+"value": ""
+}
+cw_pointmap5={
+"type": "sampler2D",
+"value": ""
+}
 cw_point_pos={
 "type": "vec3",
 "value": Vector3(0, 0, 0)

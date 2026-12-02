@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using CW.Port;
 using CW.UI;
 using System;
@@ -48,19 +49,27 @@ namespace CW.Port
 
 		public void Hide() { if (m_Node != null && G.GodotObject.IsInstanceValid(m_Node)) m_Node.Visible = false; }
 
-		public void Upload(G.Vector3[] verts, G.Vector3[] norms, G.Color[] cols, G.Vector2[] uvs, int[] idx)
+		static Godot.Collections.Array s_Arrays;
+		static readonly int[] s_Slots = { (int)G.Mesh.ArrayType.Vertex, (int)G.Mesh.ArrayType.Normal, (int)G.Mesh.ArrayType.Color, (int)G.Mesh.ArrayType.TexUV, (int)G.Mesh.ArrayType.Index };
+		static Godot.Collections.Array NewArrays() { var a = new Godot.Collections.Array(); a.Resize((int)G.Mesh.ArrayType.Max); return a; }
+		/// perf (HOTSPOTS H08): the draw item's lists go to Godot as spans (no per-frame ToArray copies); each Variant is freed
+		/// at once (no finalizer churn). The packed arrays get the same elements as the arrays did.
+		public void Upload(System.Collections.Generic.List<G.Vector3> verts, System.Collections.Generic.List<G.Vector3> norms, System.Collections.Generic.List<G.Color> cols, System.Collections.Generic.List<G.Vector2> uvs, System.Collections.Generic.List<int> idx)
 		{
 			if (m_Node == null || !G.GodotObject.IsInstanceValid(m_Node)) return;
 			m_Mesh.ClearSurfaces();
-			if (verts.Length == 0) { m_Node.Visible = false; return; }
-			using var arr = new Godot.Collections.Array();   // perf: freed now, not by the finalizer thread
-			arr.Resize((int)G.Mesh.ArrayType.Max);
-			arr[(int)G.Mesh.ArrayType.Vertex] = verts;
-			if (norms != null) arr[(int)G.Mesh.ArrayType.Normal] = norms;
-			arr[(int)G.Mesh.ArrayType.Color] = cols;
-			arr[(int)G.Mesh.ArrayType.TexUV] = uvs;
-			arr[(int)G.Mesh.ArrayType.Index] = idx;
+			if (verts.Count == 0) { m_Node.Visible = false; return; }
+			// perf (REWRITE.md): one surface Array for every upload (main thread only), the same contents as a fresh one:
+			// every slot this sets is set or reset each time, the rest stay nil; emptied after the copy into the mesh
+			var arr = s_Arrays ??= NewArrays();
+			using (var v = G.Variant.CreateFrom(CollectionsMarshal.AsSpan(verts))) arr[(int)G.Mesh.ArrayType.Vertex] = v;
+			if (norms != null) { using var v = G.Variant.CreateFrom(CollectionsMarshal.AsSpan(norms)); arr[(int)G.Mesh.ArrayType.Normal] = v; }
+			else arr[(int)G.Mesh.ArrayType.Normal] = default(G.Variant);
+			using (var v = G.Variant.CreateFrom(CollectionsMarshal.AsSpan(cols))) arr[(int)G.Mesh.ArrayType.Color] = v;
+			using (var v = G.Variant.CreateFrom(CollectionsMarshal.AsSpan(uvs))) arr[(int)G.Mesh.ArrayType.TexUV] = v;
+			using (var v = G.Variant.CreateFrom(CollectionsMarshal.AsSpan(idx))) arr[(int)G.Mesh.ArrayType.Index] = v;
 			m_Mesh.AddSurfaceFromArrays(G.Mesh.PrimitiveType.Triangles, arr);
+			foreach (var i in s_Slots) arr[i] = default(G.Variant);
 			m_Node.Visible = true;
 		}
 		public void LogMeshMode(ParticleSystem ps, ParticleSystemRenderer rend, G.ArrayMesh mesh, Material mat)

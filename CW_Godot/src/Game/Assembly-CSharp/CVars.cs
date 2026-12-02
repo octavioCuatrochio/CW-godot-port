@@ -774,6 +774,57 @@ public class CVars
 		}
 	}
 
+	/// server-side bots (CW.Bots): the line goes to the server as an admin command; the reply comes back as InfoFromServer
+	private static void BotCommand()
+	{
+		if ((bool)Peer.ClientGame && Peer.ClientGame.LocalPlayer != null && Main.UserInfo.Permission >= EPermission.Admin)
+		{
+			Peer.ClientGame.LocalPlayer.AdminCommand(line);
+		}
+	}
+
+	[CVarFunction("Server bot: add one [easy|normal|hard|expert]", CVarType.t_unknown, EPermission.Moder)]
+	internal static void bot_add(object[] values = null)
+	{
+		BotCommand();
+	}
+
+	[CVarFunction("Server bot: remove one [all]", CVarType.t_unknown, EPermission.Moder)]
+	internal static void bot_remove(object[] values = null)
+	{
+		BotCommand();
+	}
+
+	[CVarFunction("Server bots: how many to keep", CVarType.t_unknown, EPermission.Moder)]
+	internal static void bot_quota(object[] values = null)
+	{
+		BotCommand();
+	}
+
+	[CVarFunction("Server bots: difficulty of new bots", CVarType.t_unknown, EPermission.Moder)]
+	internal static void bot_difficulty(object[] values = null)
+	{
+		BotCommand();
+	}
+
+	[CVarFunction("Server bots: fill or normal quota", CVarType.t_unknown, EPermission.Moder)]
+	internal static void bot_mode(object[] values = null)
+	{
+		BotCommand();
+	}
+
+	[CVarFunction("Server bots: only with a human in (0|1)", CVarType.t_unknown, EPermission.Moder)]
+	internal static void bot_join_after_player(object[] values = null)
+	{
+		BotCommand();
+	}
+
+	[CVarFunction("Server bots: list", CVarType.t_unknown, EPermission.Moder)]
+	internal static void bot_status(object[] values = null)
+	{
+		BotCommand();
+	}
+
 	[CVarFunction("Add Fake", CVarType.t_unknown, EPermission.Moder)]
 	internal static void addfake(object[] values = null)
 	{

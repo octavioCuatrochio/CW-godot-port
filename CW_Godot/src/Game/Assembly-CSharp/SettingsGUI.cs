@@ -187,8 +187,10 @@ internal class SettingsGUI : Form, CW.UI.INativeDraw
 		}
 		if (dropDown)
 		{
-			ui.Picture(new Vector2(pos.x - 5f, pos.y + (float)gui.mainMenuButtons[0].height), gui.settings_window[10]);
-			ui.BeginGroup(new Rect(pos.x - 5f, pos.y + (float)gui.mainMenuButtons[0].height + 4f, gui.settings_window[4].width - 5, gui.settings_window[4].height - 8));
+			// port: a third entry (Spanish): the list background and its area grow by one row
+			float row = gui.mainMenuButtons[1].height + 5;
+			ui.Picture(new Vector2(pos.x - 5f, pos.y + (float)gui.mainMenuButtons[0].height), gui.settings_window[10], new Vector2(1f, (gui.settings_window[10].height + row) / gui.settings_window[10].height));
+			ui.BeginGroup(new Rect(pos.x - 5f, pos.y + (float)gui.mainMenuButtons[0].height + 4f, gui.settings_window[4].width - 5, gui.settings_window[4].height - 8 + row));
 			if (ui.Button(new Vector2(4f, 3f), null, gui.mainMenuButtons[1], gui.mainMenuButtons[1], Language.RusLanguage, 17).Clicked)
 			{
 				dropDown = false;
@@ -199,8 +201,13 @@ internal class SettingsGUI : Form, CW.UI.INativeDraw
 				dropDown = false;
 				language = ELanguage.EN;
 			}
+			if (ui.Button(new Vector2(4f, 3 + 2 * (gui.mainMenuButtons[1].height + 5)), null, gui.mainMenuButtons[1], gui.mainMenuButtons[1], Language.EspLanguage, 17).Clicked)
+			{
+				dropDown = false;
+				language = ELanguage.ES;
+			}
 			ui.EndGroup();
-			if (!gui.inRect(new Rect(pos.x - 5f, pos.y + (float)gui.mainMenuButtons[0].height + 4f, gui.settings_window[4].width - 5, gui.settings_window[4].height - 8), ui.upper, gui.cursorPosition) && dropDown && CW.Port.GameInput.GetMouseButtonDown(0))
+			if (!gui.inRect(new Rect(pos.x - 5f, pos.y + (float)gui.mainMenuButtons[0].height + 4f, gui.settings_window[4].width - 5, gui.settings_window[4].height - 8 + row), ui.upper, gui.cursorPosition) && dropDown && CW.Port.GameInput.GetMouseButtonDown(0))
 			{
 				dropDown = false;
 			}

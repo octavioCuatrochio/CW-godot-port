@@ -2,6 +2,8 @@ extends SceneTree
 # Checks that Unity's soft-particle depth decode (LinearEyeDepth via _ZBufferParams, as in the generated programs)
 # gives the right eye-space distance with Godot's depth texture. Wall at z=-10 (eye depth 10), quad at eye depth 7.
 # Expected output colour: r = sceneZ/20 = 0.5, g = (sceneZ - partZ)/10 = 0.3.
+# Run on both renderers: Compatibility (xvfb-run ... --rendering-driver opengl3) and Forward+ (Vulkan; e.g. under cage):
+# GL depth and Vulkan's reverse Z decode through different _ZBufferParams (unity_deferred_common.gdshaderinc).
 func _init():
 	var vp := SubViewport.new(); vp.size = Vector2i(64, 64); vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	get_root().add_child(vp)
@@ -38,6 +40,8 @@ void fragment() {
 	var n := wall.global_transform.basis.z.normalized(); var p0 := wall.global_position
 	for y in [6, 20, 32, 44, 58]:
 		var c := img.get_pixel(32, y)
+		# Forward+/Mobile store the viewport sRGB-encoded (Compatibility: as written)
+		if RenderingServer.get_current_rendering_method() != "gl_compatibility": c = c.srgb_to_linear()
 		var dir := cam.project_ray_normal(Vector2(32.5, y + 0.5)); var t := (p0 - cam.global_position).dot(n) / dir.dot(n)
 		var hit := cam.global_position + dir * t
 		print("depth_check row ", y, " measured=", snapped(c.r * 20.0, 0.08), " expected=", snapped(-hit.z, 0.01))

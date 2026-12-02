@@ -47,17 +47,17 @@ namespace CW.Net
 	/// Unity BitStream: OnSerializeNetworkView writes values in order on the owner and reads them back in the same order.
 	public sealed class NetStream
 	{
-		internal readonly GD.StreamPeerBuffer buf = new();
+		internal readonly WireBuffer buf;   // HOTSPOTS S02: C# (was a Godot StreamPeerBuffer: an engine call per value)
 		public bool IsWriting { get; internal set; } = true;
 		public bool IsReading => !IsWriting;
 		/// RakNet transport: values go into Unity's own BitStream layout instead of <see cref="buf"/>
 		internal readonly RakBits bits;
-		internal NetStream() { }
-		internal NetStream(byte[] data) { IsWriting = false; buf.DataArray = data; }
+		internal NetStream() { buf = new WireBuffer(); }
+		internal NetStream(byte[] data, int offset = 0) { IsWriting = false; buf = new WireBuffer(data, offset); }
 		internal NetStream(RakBits bits, bool writing) { this.bits = bits; IsWriting = writing; }
-		internal int Size => bits != null ? bits.BitLength : (int)buf.GetSize();
+		internal int Size => bits != null ? bits.BitLength : buf.Size;
 		/// Bits left to read in the current message (a message may carry a trailer the reader does not know).
-		internal int RemainingBits => bits != null ? bits.Remaining : ((int)buf.GetSize() - (int)buf.GetPosition()) * 8;
+		internal int RemainingBits => bits != null ? bits.Remaining : (buf.Size - buf.Position) * 8;
 		public void Serialize(ref bool v)
 		{
 			if (bits != null) { if (IsWriting) bits.WriteBit(v); else v = bits.ReadBit(); }
@@ -112,6 +112,17 @@ namespace CW.Net
 		static readonly List<NetView> s_All = new();
 		NetViewId m_ID;
 		public NetView() { s_All.Add(this); }
+		// perf (HOTSPOTS H12): per-packet view lookups were LINQ + ToArray. The same snapshots (live views with the id, in
+		// s_All order, taken before any delivery) now go into pooled lists: delivery runs game code, which can send or
+		// receive again (nested), so each call takes its own list.
+		static readonly Stack<List<NetView>> s_ViewPool = new();
+		static List<NetView> Matching(NetViewId id, bool remoteOnly)
+		{
+			var l = s_ViewPool.Count > 0 ? s_ViewPool.Pop() : new List<NetView>();
+			foreach (var v in s_All) if (v && v.m_ID == id && (!remoteOnly || !v.IsMine)) l.Add(v);
+			return l;
+		}
+		static void Return(List<NetView> l) { l.Clear(); s_ViewPool.Push(l); }
 		internal override void DestroyNow() { s_All.Remove(this); base.DestroyNow(); }
 		public Component Observed { get; set; }
 		public NetSync StateSync { get; set; } = NetSync.ReliableDeltaCompressed;
@@ -119,7 +130,7 @@ namespace CW.Net
 		public int Group { get; set; }
 		public bool IsMine => m_ID.IsMine;
 		public int Owner => m_ID.Owner;
-		public static NetView Find(NetViewId id) => s_All.FirstOrDefault(v => v && v.m_ID == id);
+		public static NetView Find(NetViewId id) { foreach (var v in s_All) if (v && v.m_ID == id) return v; return null; }   // HOTSPOTS S04: no LINQ (per relayed state)
 		public static NetView[] All => s_All.Where(v => v).ToArray();
 
 		/// NetworkView.RPC(name, NetworkPlayer target, args)
@@ -129,9 +140,11 @@ namespace CW.Net
 			if (target == GameNet.Player || !GameNet.Active)
 			{
 				if (!GameNet.SendAllowed(Group) || !GameNet.RecvAllowed(Group) || !m_ScopeForLocal) return;
-				CWBoot.Event("rpc " + name);   // dev switches: "@rpc <name>" also on local delivery (single player)
+				if (CW.Dev.DevHarness.Instance != null) CWBoot.Event("rpc " + name);   // dev switches: "@rpc <name>" also on local delivery (single player); HOTSPOTS S12: only with the dev harness
 				var info = new NetMessageInfo { time = GameNet.Time, sender = GameNet.Player, view = m_ID };
-				foreach (var v in s_All.Where(v => v && v.m_ID == m_ID).ToArray()) v.Deliver(name, args, info, keepPassedInfo: true);
+				var local = Matching(m_ID, false);
+				try { foreach (var v in local) v.Deliver(name, args, info, keepPassedInfo: true); }
+				finally { Return(local); }
 				return;
 			}
 			if (!GameNet.SendAllowedTo(target, Group)) return;
@@ -141,21 +154,30 @@ namespace CW.Net
 		/// an RPC from another peer: every view with this id, receiving group enabled for the sender
 		internal static void DeliverRemote(NetViewId id, string name, object[] args, NetMessageInfo info)
 		{
-			CWBoot.Event("rpc " + name);   // dev switches: "@rpc <name>+<s>" triggers
-			var views = s_All.Where(v => v && v.m_ID == id).ToArray();
-			if (views.Length == 0) { CW.Port.Log.Warning($"[net] RPC {name}: no NetworkView {id} (owner {id.Owner})"); return; }
-			foreach (var v in views) if (GameNet.RecvAllowedFrom(info.Sender, v.Group)) v.Deliver(name, args, info, keepPassedInfo: false);
+			if (CW.Dev.DevHarness.Instance != null) CWBoot.Event("rpc " + name);   // dev switches: "@rpc <name>+<s>" triggers (HOTSPOTS S12: only with the dev harness)
+			var views = Matching(id, false);
+			try
+			{
+				if (views.Count == 0) { CW.Port.Log.Warning($"[net] RPC {name}: no NetworkView {id} (owner {id.Owner})"); return; }
+				foreach (var v in views) if (GameNet.RecvAllowedFrom(info.Sender, v.Group)) v.Deliver(name, args, info, keepPassedInfo: false);
+			}
+			finally { Return(views); }
 		}
 
 		/// state from the view's owner: OnSerializeNetworkView(reading stream, info) on the observed script
 		internal static void ReceiveState(NetViewId id, Func<NetStream> reader, NetMessageInfo info)
 		{
-			if (!s_All.Any(v => v && v.m_ID == id && !v.IsMine)) GameNet.CountState("in-noview", id);
-			foreach (var v in s_All.Where(v => v && v.m_ID == id && !v.IsMine).ToArray())
+			var views = Matching(id, true);
+			try
 			{
-				if (!GameNet.RecvAllowedFrom(info.Sender, v.Group) || v.Observed is not MonoBehaviour mb) continue;
-				v.Serialize(mb, reader(), info);
+				if (views.Count == 0) GameNet.CountState("in-noview", id);
+				foreach (var v in views)
+				{
+					if (!GameNet.RecvAllowedFrom(info.Sender, v.Group) || v.Observed is not MonoBehaviour mb) continue;
+					v.Serialize(mb, reader(), info);
+				}
 			}
+			finally { Return(views); }
 		}
 
 		/// owner side, every 1/sendRate s: OnSerializeNetworkView(writing stream); nothing written = nothing sent
@@ -170,22 +192,47 @@ namespace CW.Net
 			Serialize(mb, st, new NetMessageInfo { time = GameNet.Time, sender = GameNet.Player, view = m_ID });
 			if (st.Size > 0) GameNet.SendState(this, st);
 		}
+		// HOTSPOTS S03: the observed script's OnSerializeNetworkView as a delegate bound once per script (was MethodInfo.Invoke
+		// with a new object[] and a boxed NetMessageInfo per view per send and per received state). The method's own
+		// exceptions are logged as Invoke's were (unwrapped).
+		MonoBehaviour m_SerTarget; Action<NetStream, NetMessageInfo> m_Ser; System.Reflection.MethodInfo m_SerMethod;
 		void Serialize(MonoBehaviour mb, NetStream st, NetMessageInfo info)
 		{
-			var m = UnityRuntime.Method(mb.GetType(), "OnSerializeNetworkView");
-			if (m == null) return;
-			try { m.Invoke(mb, new object[] { st, info }); }
+			if (!ReferenceEquals(mb, m_SerTarget))
+			{
+				m_SerTarget = mb; m_Ser = null;
+				m_SerMethod = UnityRuntime.Method(mb.GetType(), "OnSerializeNetworkView");
+				if (m_SerMethod != null)
+					try { m_Ser = (Action<NetStream, NetMessageInfo>)Delegate.CreateDelegate(typeof(Action<NetStream, NetMessageInfo>), mb, m_SerMethod); }
+					catch (ArgumentException) { }   // another signature: reflection, as before
+			}
+			if (m_SerMethod == null) return;
+			if (m_Ser != null) { try { m_Ser(st, info); } catch (Exception ex) { CW.Port.Log.Exception(ex); } return; }
+			try { m_SerMethod.Invoke(mb, new object[] { st, info }); }
 			catch (System.Reflection.TargetInvocationException ex) { CW.Port.Log.Exception(ex.InnerException ?? ex); }
 		}
-		internal static void SendAllStates() { foreach (var v in s_All.ToArray()) if (v) v.SendState(); }
+		internal static void SendAllStates()
+		{
+			var l = s_ViewPool.Count > 0 ? s_ViewPool.Pop() : new List<NetView>();
+			l.AddRange(s_All);
+			try { foreach (var v in l) if (v) v.SendState(); }
+			finally { Return(l); }
+		}
 
 		void Deliver(string name, object[] args, NetMessageInfo info, bool keepPassedInfo)
 		{
-			foreach (var c in gameObject.m_Components.ToArray())
+			var comps = s_CompPool.Count > 0 ? s_CompPool.Pop() : new List<Component>();
+			comps.AddRange(gameObject.m_Components);
+			try { foreach (var c in comps) DeliverTo(c, name, args, info, keepPassedInfo); }
+			finally { comps.Clear(); s_CompPool.Push(comps); }
+		}
+		static readonly Stack<List<Component>> s_CompPool = new();
+		static void DeliverTo(Component c, string name, object[] args, NetMessageInfo info, bool keepPassedInfo)
+		{
 			{
-				if (c is not MonoBehaviour mb) continue;
-				var m = UnityRuntime.Method(mb.GetType(), name); if (m == null) continue;
-				var ps = m.GetParameters();
+				if (c is not MonoBehaviour mb) return;
+				var m = UnityRuntime.Method(mb.GetType(), name); if (m == null) return;
+				var ps = UnityRuntime.Params(m);   // HOTSPOTS H12: cached (GetParameters() allocates per call)
 				var a = new object[ps.Length];
 				for (int i = 0; i < ps.Length; i++)
 				{
@@ -433,7 +480,7 @@ namespace CW.Net
 
 		static void Handle(int from, byte[] data)
 		{
-			var r = new GD.StreamPeerBuffer { DataArray = data };
+			var r = new WireBuffer(data);   // HOTSPOTS S02
 			byte type = r.GetU8();
 			switch (type)
 			{
@@ -465,15 +512,18 @@ namespace CW.Net
 					var view = ReadViewId(r);
 					double time = r.GetDouble();
 					bool reliable = r.GetU8() != 0;
-					var payload = data[(int)r.GetPosition()..];
+					int payloadAt = r.Position;
 					if (IsServer)
 					{
 						if (from != sender || view.Owner != sender) return;   // only a view's owner sends its state
 						var v = NetView.Find(view);
-						foreach (var c in Connections) if (c != sender && (v == null || v.InScope(c))) Send(c, data, reliable);
+						// HOTSPOTS S04: the packet converted for the engine once, not once per receiving player
+						var wire = Prepared(data);
+						try { foreach (var c in Connections) if (c != sender && (v == null || v.InScope(c))) Send(c, wire, reliable); }
+						finally { wire.Dispose(); }
 					}
 					CountState("in", view);
-					NetView.ReceiveState(view, () => new NetStream(payload), new NetMessageInfo { sender = sender, time = time, view = view });
+					NetView.ReceiveState(view, () => new NetStream(data, payloadAt), new NetMessageInfo { sender = sender, time = time, view = view });
 					break;
 				}
 			}
@@ -484,6 +534,13 @@ namespace CW.Net
 		/// peers ENet has right now (the disconnect event reaches Connections a frame later, see NetNode)
 		internal static readonly HashSet<int> Live = new();
 		static void Send(int peer, byte[] packet, bool reliable)
+		{
+			if (s_Peer == null || !Live.Contains(peer)) return;
+			NetNode.I.Send(peer, packet, reliable);
+		}
+		/// HOTSPOTS S04: a packet sent to several peers is converted to a Godot PackedByteArray once (Dispose after)
+		static GD.Variant Prepared(byte[] packet) => GD.Variant.CreateFrom(packet);
+		static void Send(int peer, GD.Variant packet, bool reliable)
 		{
 			if (s_Peer == null || !Live.Contains(peer)) return;
 			NetNode.I.Send(peer, packet, reliable);
@@ -517,10 +574,16 @@ namespace CW.Net
 		{
 			CountState("out", v.ViewId);
 			if (Raknet) { RakSendState(v, st.bits); return; }
-			var payload = st.buf.DataArray;
 			bool reliable = v.StateSync != NetSync.Unreliable;
-			var packet = Packet(MsgState, w => { w.Put32(Player); WriteViewId(w, v.ViewId); w.PutDouble(Time); w.PutU8(reliable ? (byte)1 : (byte)0); w.PutData(payload); });
-			if (IsServer) { foreach (var c in Connections) if (v.InScope(c) && SendAllowedTo(c, v.Group)) Send(c, packet, reliable); }
+			var w = s_Scratch; w.Clear();
+			w.PutU8(MsgState); w.Put32(Player); WriteViewId(w, v.ViewId); w.PutDouble(Time); w.PutU8(reliable ? (byte)1 : (byte)0); w.PutData(st.buf.Written);
+			var packet = w.ToArray();
+			if (IsServer)
+			{
+				var wire = Prepared(packet);   // HOTSPOTS S04: once per state, not per player
+				try { foreach (var c in Connections) if (v.InScope(c) && SendAllowedTo(c, v.Group)) Send(c, wire, reliable); }
+				finally { wire.Dispose(); }
+			}
 			else Send(ServerId, packet, reliable);
 		}
 
@@ -528,24 +591,85 @@ namespace CW.Net
 		internal static void SendStates()
 		{
 			if (!Active || Connections.Length == 0 || SendRate <= 0) return;
-			if (Clock < s_NextSend) return;
-			s_NextSend = Clock + 1.0 / SendRate;
+			double now = Clock, period = 1.0 / SendRate;
+			if (now < s_NextSend) return;
+			// on schedule, not "now + period": a server frame of 50 ms (20 fps) turned 10 updates/s into ~6.7 (every 3rd frame)
+			s_NextSend = now - s_NextSend > period ? now + period : s_NextSend + period;
 			NetView.SendAllStates();
+			s_Peer?.Host?.Flush();   // out now, not at the next frame's poll (up to a whole server frame later)
+		}
+
+		/// ENet's packet throttle drops unreliable packets (the state updates) on purpose while the round trip rises above
+		/// its average; a server frame spike did that, and the client showed "high packet loss" for packets that never left.
+		/// Unity/RakNet sent every update, so the throttle stays at full (deceleration 0).
+		internal static void ConfigurePeer(int id)
+		{
+			if (Raknet || s_Peer == null) return;
+			try { s_Peer.GetPeer(id)?.ThrottleConfigure(5000, 32, 0); }
+			catch (Exception e) { CW.Port.Log.Warning($"[net] throttle config for {id}: {e.Message}"); }
+		}
+
+		/// --cw-debug client readout every 5 s: `[net-stat]` ENet round trip, the server updates received / missed (sequence
+		/// gaps, what the "high packet loss" icon reacts to), prediction drops (the icon's other trigger), the game's halfPing
+		internal static class Stat
+		{
+			internal static int MoveDrops;
+			static int s_Last = -1, s_Got, s_Missed, s_Late;
+			static double s_Next, s_HalfPingMax;
+			internal static void Update(int seq, float halfPing)
+			{
+				if (s_Last >= 0 && seq > s_Last + 1) s_Missed += seq - s_Last - 1;
+				else if (s_Last >= 0 && seq <= s_Last) s_Late++;
+				s_Last = seq; s_Got++;
+				s_HalfPingMax = Math.Max(s_HalfPingMax, halfPing);
+				if (!CW.CWBoot.DebugMode || Clock < s_Next) return;
+				if (s_Next > 0)
+					CW.Port.Log.Info($"[net-stat] rtt {GetAveragePing(ServerId)} ms, updates {s_Got} missed {s_Missed} out-of-order {s_Late}, prediction drops {MoveDrops}, halfPing max {s_HalfPingMax * 1000:F0} ms");
+				s_Next = Clock + 5; s_Got = s_Missed = s_Late = MoveDrops = 0; s_HalfPingMax = 0;
+			}
+		}
+
+		static double s_NextFrame;
+		/// the last frame's wait in PaceFrame (s): the [cw-fps] "cpu process" readout leaves it out
+		internal static double LastPaceWait;
+		/// Dedicated server (App.NetPaced): waits out the rest of the frame (App.targetFrameRate, 20 fps) itself instead of
+		/// Godot's MaxFps sleep, serving ENet meanwhile, so incoming packets are read and acknowledged within ~1 ms instead
+		/// of waiting up to a whole frame (the original ran RakNet on its own thread: its ping was the network's). Messages
+		/// read here are only queued; the game still gets them at the next frame's Poll, as before.
+		internal static void PaceFrame()
+		{
+			int fps = CW.Port.App.targetFrameRate;
+			if (!CW.Port.App.NetPaced || fps <= 0) return;
+			double period = 1.0 / fps, now = Clock;
+			s_NextFrame += period;
+			if (s_NextFrame < now || s_NextFrame > now + period) s_NextFrame = now;   // late (or first frame): no catch-up burst
+			// HOTSPOTS S16: the multiplayer API and the ENet host fetched once per wait, not once per 1 ms poll (each fetch is an
+			// engine call plus a wrapper lookup); the receive handlers only queue, so neither changes during the wait
+			var peer = s_Peer; var mp = peer != null ? NetNode.I?.Multiplayer : null; var host = peer?.Host;
+			while (true)
+			{
+				if (mp != null && ReferenceEquals(peer, s_Peer)) { mp.Poll(); host?.Flush(); }
+				if (Clock >= s_NextFrame) break;
+				System.Threading.Thread.Sleep(1);
+			}
+			LastPaceWait = Clock - now;
 		}
 
 		// ------------------------------------------------------------------ wire format
-		static byte[] Packet(byte type, Action<GD.StreamPeerBuffer> body)
+		// HOTSPOTS S02: packets are built in one reused C# buffer (main thread) and copied out at their exact size
+		static readonly WireBuffer s_Scratch = new(256);
+		static byte[] Packet(byte type, Action<WireBuffer> body)
 		{
-			var w = new GD.StreamPeerBuffer();
+			var w = s_Scratch; w.Clear();
 			w.PutU8(type); body(w);
-			return w.DataArray;
+			return w.ToArray();
 		}
 
-		internal static void WriteViewId(GD.StreamPeerBuffer w, NetViewId v) { w.Put32(v.id); w.Put32(v.Owner); w.PutU8(v.scene ? (byte)1 : (byte)0); }
-		internal static NetViewId ReadViewId(GD.StreamPeerBuffer r) => new NetViewId { id = r.Get32(), owner = r.Get32(), scene = r.GetU8() != 0 };
+		internal static void WriteViewId(WireBuffer w, NetViewId v) { w.Put32(v.id); w.Put32(v.Owner); w.PutU8(v.scene ? (byte)1 : (byte)0); }
+		internal static NetViewId ReadViewId(WireBuffer r) => new NetViewId { id = r.Get32(), owner = r.Get32(), scene = r.GetU8() != 0 };
 
 		/// the types Unity 4 RPCs accept (+ a few more the game passes)
-		static void WriteArgs(GD.StreamPeerBuffer w, object[] args)
+		static void WriteArgs(WireBuffer w, object[] args)
 		{
 			w.Put32(args.Length);
 			foreach (var a in args)
@@ -572,7 +696,7 @@ namespace CW.Net
 			}
 		}
 
-		static object[] ReadArgs(GD.StreamPeerBuffer r)
+		static object[] ReadArgs(WireBuffer r)
 		{
 			int n = r.Get32();
 			var a = new object[n];
@@ -591,19 +715,13 @@ namespace CW.Net
 			}
 			return a;
 		}
-		static int[] ReadInts(GD.StreamPeerBuffer r)
+		static int[] ReadInts(WireBuffer r)
 		{
 			var v = new int[r.Get32()];
 			for (int i = 0; i < v.Length; i++) v[i] = r.Get32();
 			return v;
 		}
-		static byte[] ReadBytes(GD.StreamPeerBuffer r, int n)
-		{
-			var b = new byte[n];
-			Array.Copy(r.DataArray, (int)r.GetPosition(), b, 0, n);
-			r.Seek((int)r.GetPosition() + n);
-			return b;
-		}
+		static byte[] ReadBytes(WireBuffer r, int n) => r.GetData(n);
 
 		// ------------------------------------------------------------------ CW_NETLOG=1 trace
 		static readonly bool s_Trace = CW.Dev.DevFlags.NetLog;

@@ -93,6 +93,8 @@ namespace CW.UI
 			}
 		}
 
+		static readonly System.Collections.Generic.Dictionary<(string, string, string), (float h, string bb)> s_Cache = new();
+		static G.Font s_CacheFont;
 		float DrawMsg((G.Control root, G.TextureRect bg, G.RichTextLabel text) row, ChatData info, float posY, G.Font tahoma)
 		{
 			string text = info.nick + ":";
@@ -107,7 +109,13 @@ namespace CW.UI
 				case ChatInfo.network_message: text = info.nick; text2 = color = Colors.RadarGrayWeb; break;
 				case ChatInfo.notify_message: text = info.nick; text2 = color = Colors.RadarRedWeb; break;
 			}
-			float num = UiText.CalcHeight(text + info.msg, 185f, tahoma, 10);
+			// perf (HOTSPOTS H22): the height (regex strip + text shaping) and the BBCode (regex) depend only on these strings
+			// and the font, so they are computed once per distinct message instead of per row per frame
+			if (!ReferenceEquals(s_CacheFont, tahoma) || s_Cache.Count > 512) { s_Cache.Clear(); s_CacheFont = tahoma; }
+			var key = (text, color, info.msg ?? "");
+			if (!s_Cache.TryGetValue(key, out var cached))
+				s_Cache[key] = cached = (UiText.CalcHeight(text + info.msg, 185f, tahoma, 10), UiText.ToBBCode(Helpers.ColoredText(text, color) + " " + info.msg));
+			float num = cached.h;
 			var tint = new G.Color(1f, 1f, 1f, info.a.visibility);
 			row.root.Position = new G.Vector2(0f, posY);
 			row.root.Size = new G.Vector2(1024f, num);
@@ -116,7 +124,7 @@ namespace CW.UI
 			row.bg.Size = new G.Vector2(bg.GetWidth() - 17, radio ? 15f : num);
 			row.bg.Modulate = tint;
 			// TextLabel((2,-1,185,num), ColoredText(text, color) + " " + msg, 10, text2 + "_Tahoma"): label padding 0/0/3/3
-			string bb = UiText.ToBBCode(Helpers.ColoredText(text, color) + " " + info.msg);
+			string bb = cached.bb;
 			if (row.text.Text != bb) row.text.Text = bb;
 			var baseColor = UiText.SettingsColor(text2 + "_Tahoma");
 			row.text.AddThemeColorOverride(SN.Of("default_color"), new G.Color(baseColor.R, baseColor.G, baseColor.B, 1f));

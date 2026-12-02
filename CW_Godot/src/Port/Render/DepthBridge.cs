@@ -24,6 +24,9 @@ uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable
 void vertex() { POSITION = vec4(VERTEX.xy * 2.0, 0.0, 1.0); }
 void fragment() {
 	float d = clamp(texture(depth_tex, SCREEN_UV).r, 0.0, 1.0);
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+	d = 1.0 - d;   // Vulkan reverse Z -> GL window depth (same near/far: d_gl = 1 - d_reverse), what _ZBufferParams decodes
+#endif
 	float v = round(d * 16777215.0);
 	vec3 c = vec3(floor(v / 65536.0), mod(floor(v / 256.0), 256.0), mod(v, 256.0)) / 255.0;
 	ALBEDO = OUTPUT_IS_SRGB ? c : mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
@@ -35,7 +38,11 @@ uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable
 uniform float far_plane = 1000.0;
 void vertex() { POSITION = vec4(VERTEX.xy * 2.0, 0.0, 1.0); }
 vec3 view_pos(mat4 inv_proj, vec2 uv, float d) {   // built-ins are only visible in the stage functions: passed in
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	vec4 c = inv_proj * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
+#else
+	vec4 c = inv_proj * vec4(uv * 2.0 - 1.0, d, 1.0);   // Vulkan NDC depth is the depth-buffer value
+#endif
 	return c.xyz / c.w;
 }
 void fragment() {

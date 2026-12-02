@@ -223,11 +223,8 @@ internal class BaseNetPlayer : PoolableBehaviour, cwID, cwEntityType, cwNetworkS
 	{
 		get
 		{
-			Assembly callingAssembly = Assembly.GetCallingAssembly();
-			if (!callingAssembly.Equals(Assembly.GetExecutingAssembly()))
-			{
-				CW.Port.Routine.Start(this, SingletoneComponent<Main>.Instance.TakeAndSendScreenshot("gayCheck1", Main.UserInfo.userID));
-			}
+			// port (REWRITE.md): the original anti-cheat check here ("gayCheck1": screenshot when called from another assembly)
+			// walked the stack on every call. Game and engine are one assembly in the port, so it never fired.
 			return !playerInfo.dead;
 		}
 	}
@@ -265,11 +262,8 @@ internal class BaseNetPlayer : PoolableBehaviour, cwID, cwEntityType, cwNetworkS
 	{
 		get
 		{
-			Assembly callingAssembly = Assembly.GetCallingAssembly();
-			if (!callingAssembly.Equals(Assembly.GetExecutingAssembly()))
-			{
-				CW.Port.Routine.Start(this, SingletoneComponent<Main>.Instance.TakeAndSendScreenshot("gayCheck2", Main.UserInfo.userID));
-			}
+			// port (REWRITE.md): the original anti-cheat check here ("gayCheck2": screenshot when called from another assembly)
+			// walked the stack on every call. Game and engine are one assembly in the port, so it never fired.
 			return (!(playerInfo.Nick == "unknown")) ? playerInfo.Nick.ToString() : string.Empty;
 		}
 	}
@@ -290,11 +284,8 @@ internal class BaseNetPlayer : PoolableBehaviour, cwID, cwEntityType, cwNetworkS
 	{
 		get
 		{
-			Assembly callingAssembly = Assembly.GetCallingAssembly();
-			if (!callingAssembly.Equals(Assembly.GetExecutingAssembly()))
-			{
-				CW.Port.Routine.Start(this, SingletoneComponent<Main>.Instance.TakeAndSendScreenshot("gayCheck3", Main.UserInfo.userID));
-			}
+			// port (REWRITE.md): the original anti-cheat check here ("gayCheck3": screenshot when called from another assembly)
+			// walked the stack on every call. Game and engine are one assembly in the port, so it never fired.
 			return playerInfo.Health;
 		}
 		set

@@ -2,7 +2,9 @@
 /Unity/
 /_reference/
 /CW_Godot/assets/
-/CW_Godot/data/
+/CW_Godot/data/*
+# hand-written translations (Spanish: tables + UI phrases), bundled with the game
+!/CW_Godot/data/lang/
 /CW_Godot/.godot/
 # private: recorded live API traffic, account stores, profiles
 **/archive.jsonl
@@ -25,6 +27,11 @@ obj/
 # launcher assets are redistributed with the port (override the global *.png rule)
 !/CW_Godot/launcherAssets/
 !/CW_Godot/launcherAssets/**
+# the bundled Spanish pictures (help screenshots) are part of the game
+!/CW_Godot/data/lang/**/*.png
 # local profiling / scratch
 perf.data*
 /.disk_check.txt
+# match-server configs (hold the server account password) and the local bot setup (MatchServer/local_bots.sh)
+/MatchServer/*.env
+/MatchServer/local/

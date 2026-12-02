@@ -1,0 +1,510 @@
+{
+ "clan_skills": [
+  {
+   "type": "cl_efd",
+   "name": "EFD de clan",
+   "function": "Granada EFD adicional para los compañeros de clan",
+   "bonus": "+1 granada EFD para los compañeros de clan",
+   "CR": 0,
+   "GP": 0,
+   "class": 4,
+   "requirements": [],
+   "rentPrice": [
+    200,
+    700,
+    3500
+   ],
+   "rentTime": [
+    1,
+    5,
+    30
+   ],
+   "isPremium": true
+  },
+  {
+   "type": "cl_dam",
+   "name": "Daño de clan",
+   "function": "Entrenamiento táctico y técnico adicional para clanes.",
+   "bonus": "+4 al daño del arma principal de todos los compañeros de clan",
+   "CR": 0,
+   "GP": 0,
+   "class": 4,
+   "requirements": [],
+   "rentPrice": [
+    400000,
+    1500000,
+    7800000
+   ],
+   "rentTime": [
+    1,
+    5,
+    30
+   ],
+   "isPremium": false
+  },
+  {
+   "type": "cl_armor",
+   "name": "Blindaje de clan",
+   "function": "Cada compañero de clan recibe placas de blindaje nuevas.",
+   "bonus": "+20 puntos de blindaje para los compañeros de clan",
+   "CR": 0,
+   "GP": 0,
+   "class": 4,
+   "requirements": [],
+   "rentPrice": [
+    700000,
+    2800000,
+    10000000
+   ],
+   "rentTime": [
+    1,
+    5,
+    30
+   ],
+   "isPremium": false
+  },
+  {
+   "type": "cl_lead1",
+   "name": "Líder I",
+   "function": "+20% de EXP cuando el líder de tu clan está en la partida.",
+   "bonus": "Entrenamiento básico del líder del clan.",
+   "CR": 12000000,
+   "GP": 0,
+   "class": 4,
+   "requirements": [],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "type": "cl_lead2",
+   "name": "Líder II",
+   "function": "+20 de salud cuando el líder de tu clan está en la partida.",
+   "bonus": "+20 de salud",
+   "CR": 20000000,
+   "GP": 0,
+   "class": 4,
+   "requirements": [
+    "cl_lead1"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "type": "cl_lead3",
+   "name": "Líder III",
+   "function": "Todos los compañeros de clan regeneran salud (2 de salud/s) si están cerca del líder del clan (< 2 metros)",
+   "bonus": "Regeneración de salud",
+   "CR": 24000000,
+   "GP": 0,
+   "class": 4,
+   "requirements": [
+    "cl_lead2"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "type": "cl_bonus1",
+   "name": "Bonus del cliente I",
+   "function": "El cliente transfiere EXP y créditos de clan adicionales por cada compañero de clan al final de la partida.",
+   "bonus": "+5% de EXP de bonus en la contribución de cada miembro del clan",
+   "CR": 7000000,
+   "GP": 0,
+   "class": 4,
+   "requirements": [],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "type": "cl_bonus2",
+   "name": "Bonus del cliente II",
+   "function": "El cliente transfiere más EXP y créditos de clan por cada compañero de clan al final de la partida.",
+   "bonus": "+10% de EXP de bonus en la contribución de cada miembro del clan",
+   "CR": 20000000,
+   "GP": 0,
+   "class": 4,
+   "requirements": [
+    "cl_bonus1"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "type": "cl_bonus3",
+   "name": "Bonus del cliente III",
+   "function": "La lealtad se agradece. Recibes aún más EXP y créditos de clan",
+   "bonus": "+20% de EXP de bonus en la contribución de cada miembro del clan",
+   "CR": 25000000,
+   "GP": 0,
+   "class": 4,
+   "requirements": [
+    "cl_bonus2"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "type": "cl_scout1",
+   "name": "Especialización de explorador I",
+   "function": "Entrenamiento especial de clan para exploradores",
+   "bonus": "+50% de tiempo activo del sonar, +10 de precisión",
+   "CR": 6000000,
+   "GP": 0,
+   "class": 4,
+   "requirements": [],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "type": "cl_scout2",
+   "name": "Especialización de explorador II",
+   "function": "Todos los exploradores del clan reciben prismáticos con zoom regulable (tecla B)",
+   "bonus": "Los exploradores del clan reciben prismáticos",
+   "CR": 15000000,
+   "GP": 0,
+   "class": 4,
+   "requirements": [
+    "cl_scout1"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "type": "cl_scout3",
+   "name": "Especialización de explorador III",
+   "function": "Función adicional de los prismáticos: identificación de enemigos.",
+   "bonus": "Identificación visual de objetivos",
+   "CR": 0,
+   "GP": 3500,
+   "class": 4,
+   "requirements": [
+    "cl_scout2"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": true
+  },
+  {
+   "type": "cl_storm1",
+   "name": "Especialización de asalto I",
+   "function": "Cargador adicional y munición de mayor penetración para los operadores de asalto del clan.",
+   "bonus": "+7 de penetración, +1 cargador para el arma principal",
+   "CR": 9000000,
+   "GP": 0,
+   "class": 4,
+   "requirements": [],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "type": "cl_storm2",
+   "name": "Especialización de asalto II",
+   "function": "Todos los operadores de la clase asalto reciben gafas de visión térmica (tecla B)",
+   "bonus": "Gafas de visión térmica",
+   "CR": 25000000,
+   "GP": 0,
+   "class": 4,
+   "requirements": [
+    "cl_storm1"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "type": "cl_storm3",
+   "name": "Especialización de asalto III",
+   "function": "Capacidad técnica de identificar a los compañeros con la visión térmica.",
+   "bonus": "Identificación amigo-enemigo",
+   "CR": 0,
+   "GP": 2000,
+   "class": 4,
+   "requirements": [
+    "cl_storm2"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": true
+  },
+  {
+   "type": "cl_sni1",
+   "name": "Especialización de francotirador I",
+   "function": "Entrenamiento especial de francotirador para clanes",
+   "bonus": "+7 de movilidad, +30% de EXP",
+   "CR": 8000000,
+   "GP": 0,
+   "class": 4,
+   "requirements": [],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "type": "cl_sni2",
+   "name": "Especialización de francotirador II",
+   "function": "Todos los francotiradores reciben una rejilla antirreflejos.",
+   "bonus": "Óptica antirreflejos",
+   "CR": 22000000,
+   "GP": 0,
+   "class": 4,
+   "requirements": [
+    "cl_sni1"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "type": "cl_sni3",
+   "name": "Especialización de francotirador III",
+   "function": "Permite cambiar los aumentos de la óptica del fusil de francotirador (tecla B)",
+   "bonus": "Óptica regulable",
+   "CR": 0,
+   "GP": 2500,
+   "class": 4,
+   "requirements": [
+    "cl_sni2"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": true
+  },
+  {
+   "type": "cl_dest1",
+   "name": "Especialización de destructor I",
+   "function": "Entrenamientos avanzados para destructores que aumentan sus capacidades físicas",
+   "bonus": "+20 de blindaje y +15 de salud",
+   "CR": 10000000,
+   "GP": 0,
+   "class": 4,
+   "requirements": [],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "type": "cl_dest2",
+   "name": "Especialización de destructor II",
+   "function": "Preparación física adicional de los destructores del clan.",
+   "bonus": "+20 de blindaje y +15 de salud",
+   "CR": 18000000,
+   "GP": 0,
+   "class": 4,
+   "requirements": [
+    "cl_dest1"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "type": "cl_dest3",
+   "name": "Especialización de destructor III",
+   "function": "Permite reabastecer de munición a tus compañeros de clan.",
+   "bonus": "Reabastecimiento de munición",
+   "CR": 0,
+   "GP": 3400,
+   "class": 4,
+   "requirements": [
+    "cl_dest2"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": true
+  },
+  {
+   "type": "cl_weap1",
+   "name": "Especialización de armero I",
+   "function": "El armero necesita menos bajas para conseguir dispositivos de apoyo, y además +10 al daño del arma principal.",
+   "bonus": "Apoyo más rápido, +10 al daño del arma principal",
+   "CR": 7000000,
+   "GP": 0,
+   "class": 4,
+   "requirements": [],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "type": "cl_weap2",
+   "name": "Especialización de armero II",
+   "function": "Velocidad de colocación/desactivación de la baliza duplicada y captura de puntos tácticos el doble de rápida.",
+   "bonus": "Colocación/desactivación rápida, captura de puntos rápida.",
+   "CR": 9000000,
+   "GP": 0,
+   "class": 4,
+   "requirements": [
+    "cl_weap1"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "type": "cl_weap3",
+   "name": "Especialización de armero III",
+   "function": "El armero del clan puede capturar/neutralizar un punto táctico él solo.",
+   "bonus": "Captura de puntos tácticos en solitario ",
+   "CR": 0,
+   "GP": 2000,
+   "class": 4,
+   "requirements": [
+    "cl_weap2"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": true
+  },
+  {
+   "type": "cl_train1",
+   "name": "Instrucción de clan I",
+   "function": "Entrenamiento básico de clan centrado en ejercicios físicos.",
+   "bonus": "+5 de salud",
+   "CR": 3000000,
+   "GP": 0,
+   "class": 4,
+   "requirements": [],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "type": "cl_train2",
+   "name": "Instrucción de clan II",
+   "function": "Entrenamiento avanzado de clan centrado en neutralizar a otros clanes.",
+   "bonus": "+10% de EXP por bajas contra otros clanes",
+   "CR": 5000000,
+   "GP": 0,
+   "class": 4,
+   "requirements": [
+    "cl_train1"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "type": "cl_train3",
+   "name": "Instrucción de clan III",
+   "function": "Entrenamiento especial de clan centrado en la velocidad de movimiento.",
+   "bonus": "+4 de movilidad",
+   "CR": 9000000,
+   "GP": 0,
+   "class": 4,
+   "requirements": [
+    "cl_train2"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "type": "cl_train4",
+   "name": "Instrucción de clan IV",
+   "function": "Uno para todos y todos para uno: recibes toda la EXP de la baja en las asistencias.",
+   "bonus": "EXP completa por asistencias",
+   "CR": 12000000,
+   "GP": 0,
+   "class": 4,
+   "requirements": [
+    "cl_train3"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "type": "cl_win",
+   "name": "Victoria patrocinada",
+   "function": "Con la victoria de tu equipo, el saldo de tu clan recibe el doble de créditos.",
+   "bonus": "Créditos adicionales.",
+   "CR": 0,
+   "GP": 0,
+   "class": 4,
+   "requirements": [],
+   "rentPrice": [
+    400,
+    1600,
+    7000
+   ],
+   "rentTime": [
+    1,
+    5,
+    30
+   ],
+   "isPremium": true
+  },
+  {
+   "type": "cl_tc",
+   "name": "Captura táctica",
+   "function": "Entrenamiento especial centrado en capturar y neutralizar puntos tácticos en el modo TC.",
+   "bonus": "+10% de EXP por capturar/neutralizar puntos para todos los compañeros de clan.",
+   "CR": 0,
+   "GP": 0,
+   "class": 4,
+   "requirements": [],
+   "rentPrice": [
+    100000,
+    400000,
+    2000000
+   ],
+   "rentTime": [
+    1,
+    5,
+    30
+   ],
+   "isPremium": false
+  },
+  {
+   "type": "cl_squad",
+   "name": "Equipo sólido",
+   "function": "Bonus adicionales para los compañeros de clan del equipo cuando las 5 clases de jugador están en la partida.",
+   "bonus": "Oído mejorado, pasos el doble de silenciosos",
+   "CR": 0,
+   "GP": 0,
+   "class": 4,
+   "requirements": [],
+   "rentPrice": [
+    150,
+    450,
+    2400
+   ],
+   "rentTime": [
+    1,
+    5,
+    30
+   ],
+   "isPremium": true
+  },
+  {
+   "type": "cl_repair",
+   "name": "Influencia del armero",
+   "function": "Cuando hay un armero en el equipo, todos los compañeros de clan desgastan sus armas la mitad",
+   "bonus": "Menor desgaste de las armas",
+   "CR": 0,
+   "GP": 0,
+   "class": 4,
+   "requirements": [],
+   "rentPrice": [
+    400000,
+    3900000,
+    5800000
+   ],
+   "rentTime": [
+    1,
+    10,
+    30
+   ],
+   "isPremium": false
+  }
+ ]
+}

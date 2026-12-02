@@ -11,6 +11,8 @@ internal class Language
 
 	private static BaseLanguage rus = new BaseLanguage();
 
+	private static BaseLanguage esp;
+
 	private static BaseLanguage sL = new BaseLanguage();
 
 	private static string file = "ENGJson.txt";
@@ -35,6 +37,7 @@ internal class Language
 	{
 		ELanguage.RU => sL.RusLanguage, 
 		ELanguage.EN => sL.EngLanguage, 
+		ELanguage.ES => sL.EspLanguage, 
 		_ => sL.EngLanguage, 
 	};
 
@@ -66,10 +69,18 @@ internal class Language
 				}
 				SetLanguage(eng);
 				break;
+			case ELanguage.ES:
+				if (esp == null)
+				{
+					esp = new ESLang();
+				}
+				SetLanguage(esp);
+				break;
 			default:
 				CW.Port.Log.Error("Unknown Language");
 				break;
 			}
+			SpanishText.ApplyLocale(value);
 			if (CVars.IsStandaloneRealm && SingletoneComponent<Main>.Instance != null && Main.UserInfo.weaponsStates != null)
 			{
 				for (int i = 0; i < Main.UserInfo.weaponsStates.Length; i++)
@@ -2377,6 +2388,8 @@ internal class Language
 	public static string RusLanguage => sL.RusLanguage;
 
 	public static string EngLanguage => sL.EngLanguage;
+
+	public static string EspLanguage => sL.EspLanguage;
 
 	public static string SavePassword => sL.SavePassword;
 

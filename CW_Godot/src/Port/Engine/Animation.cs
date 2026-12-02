@@ -12,7 +12,10 @@ namespace CW.Port
 	/// Unity legacy clip. Curves are Unity's Hermite keys (from the .anim asset), evaluated exactly like AnimationCurve.
 	public sealed class AnimationClip : Object
 	{
-		internal sealed class TransformCurve { public string path; public int kind; /*0 pos,1 rot,2 scale*/ public AnimationCurve[] c; }
+		internal sealed class TransformCurve
+		{
+			public string path; public int kind; /*0 pos,1 rot,2 scale*/ public AnimationCurve[] c;
+		}
 		internal readonly List<TransformCurve> m_Curves = new();
 		internal readonly List<(string path, Type type, string prop, AnimationCurve curve)> m_Floats = new();
 		internal readonly List<AnimationEvent> m_Events = new();
@@ -22,180 +25,17 @@ namespace CW.Port
 		public WrapMode wrapMode { get; set; } = WrapMode.Default;
 		public Bounds localBounds { get; set; }
 		public void AddEvent(AnimationEvent evt) => m_Events.Add(evt);
-		internal void AddTransformCurve(string path, int kind, AnimationCurve[] c) { m_Curves.Add(new TransformCurve { path = path, kind = kind, c = c }); m_Length = -1f; m_Godot = null; }
+		internal void AddTransformCurve(string path, int kind, AnimationCurve[] c) { m_Curves.Add(new TransformCurve { path = path, kind = kind, c = c }); m_Length = -1f; m_Bake = null; }
 
-		// ------------------------------------------------------------ native sampling (REWRITE 3.5)
-		/// The clip as a Godot Animation: one bezier track per transform-curve component. A Unity key segment is a
-		/// Hermite cubic; a bezier with handles at +-1/3 of the key interval (value offset = tangent * interval / 3) is
-		/// the same cubic. Sampled with Animation.BezierTrackInterpolate. Curves Godot's bezier cannot hold (stepped
-		/// keys = infinite tangents, or a wrap mode other than clamp) keep AnimationCurve.Evaluate (track -1).
-		/// `--cw-selftest` "animation": every loaded clip's tracks against AnimationCurve.Evaluate.
-		Godot.Animation m_Godot;
-		readonly Dictionary<AnimationCurve, int> m_Track = new();
-		readonly Dictionary<AnimationCurve, BezierKeys> m_Keys = new();
-		internal Godot.Animation GodotAnimation => m_Godot ??= BuildGodotAnimation();
-		Godot.Animation BuildGodotAnimation()
-		{
-			var anim = new Godot.Animation { Length = Math.Max(length, 0.0001f) };
-			double animLength = Math.Max((double)Math.Max(length, 0.0001f), 0.001);   // Animation::set_length: ANIM_MIN_LENGTH 0.001
-			m_Track.Clear(); m_Keys.Clear();
-			foreach (var tc in m_Curves)
-				foreach (var c in tc.c)
-				{
-					if (c == null || m_Track.ContainsKey(c)) continue;
-					m_Track[c] = BezierTrack(anim, c, $"{tc.path}:{tc.kind}:{m_Track.Count}", animLength, out var keys);
-					if (keys != null) m_Keys[c] = keys;
-				}
-			return anim;
-		}
-		static int BezierTrack(Godot.Animation anim, AnimationCurve c, string path, double animLength, out BezierKeys keys)
-		{
-			keys = null;
-			int n = c.length;
-			if (n == 0) return -1;
-			bool clampWrap(WrapMode w) => w is WrapMode.ClampForever or WrapMode.Default or WrapMode.Once;
-			if (!clampWrap(c.preWrapMode) || !clampWrap(c.postWrapMode)) return -1;
-			for (int i = 0; i < n; i++) if (float.IsInfinity(c[i].inTangent) || float.IsInfinity(c[i].outTangent)) return -1;
-			int tr = anim.AddTrack(Godot.Animation.TrackType.Bezier);
-			anim.TrackSetPath(tr, path);
-			keys = new BezierKeys(animLength);
-			for (int i = 0; i < n; i++)
-			{
-				var k = c[i];
-				float dtIn = i > 0 ? (k.time - c[i - 1].time) / 3f : 0f, dtOut = i < n - 1 ? (c[i + 1].time - k.time) / 3f : 0f;
-				var hin = new Godot.Vector2(-dtIn, -k.inTangent * dtIn); var hout = new Godot.Vector2(dtOut, k.outTangent * dtOut);
-				anim.BezierTrackInsertKey(tr, k.time, k.value, hin, hout);
-				keys.Insert(k.time, k.value, hin, hout);
-			}
-			return tr;
-		}
-		/// one curve at time t: Godot's bezier track, or the curve itself when Godot cannot hold it
-		internal float SampleCurve(AnimationCurve c, float t)
-		{
-			if (c == null) return 0f;
-			_ = GodotAnimation;
-			int tr; BezierKeys bk;
-			if (ReferenceEquals(c.m_SampleOwner, m_Godot)) { tr = c.m_SampleTrack; bk = (BezierKeys)c.m_SampleKeys; }
-			else
-			{
-				if (!m_Track.TryGetValue(c, out tr)) tr = -1;
-				m_Keys.TryGetValue(c, out bk);
-				c.m_SampleOwner = m_Godot; c.m_SampleTrack = tr; c.m_SampleKeys = bk;
-			}
-			if (tr < 0) return c.Evaluate(t);
-			if (c.length == 1) return c[0].value;
-			// perf: Godot's Animation::bezier_track_interpolate evaluated C#-side (same keys, same float/double steps), no
-			// engine call per curve per frame. CW_BEZIER_CHECK=1 compares every sample with the engine (bit-exact).
-			float v = bk.Interpolate(t);
-			if (CW.Dev.DevFlags.BezierCheck) BezierKeys.Check(v, m_Godot.BezierTrackInterpolate(tr, t));
-			return v;
-		}
-		/// a Godot bezier track's keys and its evaluation, as Godot 4.7.2 scene/resources/animation.cpp
-		/// (bezier_track_insert_key, _insert, _find, bezier_track_interpolate; real_t = float)
-		sealed class BezierKeys
-		{
-			readonly double m_Length;
-			readonly List<double> m_Time = new();
-			readonly List<float> m_Value = new();
-			readonly List<Godot.Vector2> m_In = new(), m_Out = new();
-			// frozen copies for evaluation (built on the first Interpolate; keys are only inserted while the clip is built)
-			double[] t_; float[] v_, ix_, iy_, ox_, oy_; int m_Len;
-			public BezierKeys(double animLength) { m_Length = animLength; }
-			void Freeze()
-			{
-				t_ = m_Time.ToArray(); v_ = m_Value.ToArray();
-				ix_ = m_In.Select(h => h.X).ToArray(); iy_ = m_In.Select(h => h.Y).ToArray();
-				ox_ = m_Out.Select(h => h.X).ToArray(); oy_ = m_Out.Select(h => h.Y).ToArray();
-				m_Len = Find(m_Length) + 1;   // constant: the track's keys and the animation length never change after the build
-			}
-			static bool ApproxEq(double l, double r)
-			{
-				if (l == r) return true;
-				double tol = 0.00001 * Math.Abs(l);
-				if (tol < 0.00001) tol = 0.00001;
-				return Math.Abs(l - r) < tol;
-			}
-			public void Insert(double time, float value, Godot.Vector2 hin, Godot.Vector2 hout)
-			{
-				if (hin.X > 0) hin.X = 0;
-				if (hout.X < 0) hout.X = 0;
-				int idx = m_Time.Count;
-				while (true)
-				{
-					if (idx > 0 && ApproxEq(m_Time[idx - 1], time)) { m_Time[idx - 1] = time; m_Value[idx - 1] = value; m_In[idx - 1] = hin; m_Out[idx - 1] = hout; return; }
-					if (idx == 0 || m_Time[idx - 1] < time) { m_Time.Insert(idx, time); m_Value.Insert(idx, value); m_In.Insert(idx, hin); m_Out.Insert(idx, hout); return; }
-					idx--;
-				}
-			}
-			int Find(double time)
-			{
-				var keys = t_ ?? m_Time.ToArray();
-				int len = keys.Length;
-				if (len == 0) return -2;
-				int low = 0, high = len - 1, middle = 0;
-				while (low <= high)
-				{
-					middle = (low + high) / 2;
-					double k = keys[middle];
-					if (ApproxEq(time, k)) return middle;
-					else if (time < k) high = middle - 1;
-					else low = middle + 1;
-				}
-				if (keys[middle] > time) middle--;
-				return middle;
-			}
-			static float Bez(float start, float c1, float c2, float end, float t)
-			{
-				float omt = 1.0f - t, omt2 = omt * omt, omt3 = omt2 * omt, t2 = t * t, t3 = t2 * t;
-				return start * omt3 + c1 * omt2 * t * 3.0f + c2 * omt * t2 * 3.0f + end * t3;
-			}
-			// perf: the last sample is kept (held poses, clamped clips and shared clips sample the same time again); the
-			// evaluation is a pure function of the time, so the cached value is the same bits
-			double m_LastT = double.NaN; float m_LastV;
-			public float Interpolate(double time)
-			{
-				if (time == m_LastT) return m_LastV;
-				float v = Eval(time); m_LastT = time; m_LastV = v; return v;
-			}
-			float Eval(double time)
-			{
-				if (t_ == null) Freeze();
-				int len = m_Len;
-				var tk = t_; var vk = v_;
-				if (len <= 0) return 0f;
-				if (len == 1) return vk[0];
-				int idx = Find(time);
-				if (idx == -2) return 0f;
-				if (idx < 0) return vk[0];
-				if (idx >= tk.Length - 1) return vk[tk.Length - 1];
-				double t = time - tk[idx];
-				float duration = (float)(tk[idx + 1] - tk[idx]);
-				float low = 0f, high = 1f;
-				float sx = 0f, sy = vk[idx];
-				float sox = sx + ox_[idx], soy = sy + oy_[idx];
-				float ex = duration, ey = vk[idx + 1];
-				float eix = ex + ix_[idx + 1], eiy = ey + iy_[idx + 1];
-				for (int i = 0; i < 10; i++)
-				{
-					float middle = (low + high) / 2;
-					float ix = Bez(sx, sox, eix, ex, middle);
-					if (ix < t) low = middle; else high = middle;
-				}
-				float lx = Bez(sx, sox, eix, ex, low), ly = Bez(sy, soy, eiy, ey, low);
-				float hx = Bez(sx, sox, eix, ex, high), hy = Bez(sy, soy, eiy, ey, high);
-				float c = (float)((t - lx) / (double)(hx - lx));
-				return ly + (hy - ly) * c;
-			}
-			static long s_Checks, s_Mismatch; static double s_MaxDiff;
-			internal static void Check(float mine, float godot)
-			{
-				s_Checks++;
-				if (BitConverter.SingleToInt32Bits(mine) != BitConverter.SingleToInt32Bits(godot)) { s_Mismatch++; s_MaxDiff = Math.Max(s_MaxDiff, Math.Abs((double)mine - godot)); }
-				if ((s_Checks & 0xFFFF) == 0) Godot.GD.Print($"[bezier-check] {s_Checks} samples, {s_Mismatch} not bit-identical, max |d| {s_MaxDiff:G3}");
-			}
-		}
-		internal bool SampleCurveIsNative(AnimationCurve c) { _ = GodotAnimation; return c != null && m_Track.TryGetValue(c, out int tr) && tr >= 0; }
-		internal Vector4 Sample(TransformCurve tc, float t) => new Vector4(SampleCurve(tc.c[0], t), SampleCurve(tc.c[1], t), SampleCurve(tc.c[2], t), tc.c.Length > 3 ? SampleCurve(tc.c[3], t) : 0f);
+		// ------------------------------------------------------------ sampling (REWRITE.md "Baked clips")
+		/// the exact Unity value of a transform curve at t (AnimationCurve.Evaluate per component); the reference path
+		internal Vector4 Sample(TransformCurve tc, float t)
+			=> new Vector4(Comp(tc, 0, t), Comp(tc, 1, t), Comp(tc, 2, t), tc.c.Length > 3 ? Comp(tc, 3, t) : 0f);
+		static float Comp(TransformCurve tc, int i, float t) { var c = tc.c[i]; return c == null ? 0f : c.Evaluate(t); }
+		/// the clip baked for the pose pipeline (built on the main thread, read by job threads)
+		ClipBake m_Bake;
+		internal ClipBake Bake => m_Bake ??= ClipBake.Build(this);
+		internal bool IsBaked => m_Bake != null;
 	}
 
 	public sealed class AnimationEvent
@@ -216,6 +56,20 @@ namespace CW.Port
 		internal float m_Time; internal bool m_Enabled; internal float m_Weight;
 		internal float m_FadeTarget = -1f, m_FadeSpeed; internal bool m_StopAfterFade;
 		internal readonly HashSet<Transform> m_Mixing = new(); internal bool m_MixingRecursive;
+		internal AnimationRig.Bind m_Bind; internal int m_MixVer;   // REWRITE.md "Animation rig": the clip's curves bound to the rig
+		// REWRITE.md "Baked clips": the clip sampled at the state's time (and at 0, the additive base), reused while unchanged
+		float[] m_Buf, m_Buf0; ClipBake m_BufBake, m_Buf0Bake; float m_BufT = float.NaN;
+		internal float[] SampleBuffer(ClipBake b, float t)
+		{
+			if (!ReferenceEquals(m_BufBake, b)) { m_Buf = b.NewBuffer(); m_BufBake = b; m_BufT = float.NaN; }
+			if (!(t == m_BufT)) { b.Sample(t, m_Buf); m_BufT = t; }
+			return m_Buf;
+		}
+		internal float[] SampleBuffer0(ClipBake b)
+		{
+			if (!ReferenceEquals(m_Buf0Bake, b)) { m_Buf0 = b.NewBuffer(); b.Sample(0f, m_Buf0); m_Buf0Bake = b; }
+			return m_Buf0;
+		}
 		public bool enabled { get => m_Enabled; set => m_Enabled = value; }
 		public float weight { get => m_Weight; set => m_Weight = value; }
 		public WrapMode wrapMode { get; set; } = WrapMode.Default;
@@ -228,7 +82,37 @@ namespace CW.Port
 		public string name { get => m_Name; set => m_Name = value; }
 		public AnimationBlendMode blendMode { get; set; } = AnimationBlendMode.Blend;
 		public void AddMixingTransform(Transform mix) => AddMixingTransform(mix, true);
-		public void AddMixingTransform(Transform mix, bool recursive) { m_Mixing.Add(mix); m_MixingRecursive = recursive; }
+		public void AddMixingTransform(Transform mix, bool recursive) { m_Mixing.Add(mix); m_MixingRecursive = recursive; m_MixVer++; }
+		// REWRITE.md: the state's sampled curve values at its current time (and at time 0, the additive base), reused while
+		// the clip and the time are unchanged (held / clamped poses). Sampling is a pure function of (curve, time), so a hit
+		// is the same bits. Owned by this state, i.e. by the one thread evaluating its Animation.
+		Vector4[] m_SmpV, m_Smp0V; int[] m_SmpOk, m_Smp0Ok; int m_SmpGen = 1, m_Smp0Gen = 1; float m_SmpT = float.NaN; AnimationClip m_SmpClip, m_Smp0Clip;
+		/// CW_JOBS_VERIFY: the serial re-evaluation samples everything afresh (main thread, between jobs)
+		internal static bool s_BypassCache;
+		internal Vector4 SampleAt(int ci, AnimationClip.TransformCurve tc, float t)
+		{
+			var clip = m_Clip; int n = clip.m_Curves.Count;
+			if (s_BypassCache) return clip.Sample(tc, t);
+			if (!ReferenceEquals(m_SmpClip, clip) || m_SmpV == null || m_SmpV.Length != n || !(t == m_SmpT))
+			{
+				if (m_SmpV == null || m_SmpV.Length != n) { m_SmpV = new Vector4[n]; m_SmpOk = new int[n]; }
+				m_SmpClip = clip; m_SmpT = t; m_SmpGen++;
+			}
+			if (m_SmpOk[ci] == m_SmpGen) return m_SmpV[ci];
+			var v = clip.Sample(tc, t); m_SmpV[ci] = v; m_SmpOk[ci] = m_SmpGen; return v;
+		}
+		internal Vector4 SampleAt0(int ci, AnimationClip.TransformCurve tc)
+		{
+			var clip = m_Clip; int n = clip.m_Curves.Count;
+			if (s_BypassCache) return clip.Sample(tc, 0f);
+			if (!ReferenceEquals(m_Smp0Clip, clip) || m_Smp0V == null || m_Smp0V.Length != n)
+			{
+				if (m_Smp0V == null || m_Smp0V.Length != n) { m_Smp0V = new Vector4[n]; m_Smp0Ok = new int[n]; }
+				m_Smp0Clip = clip; m_Smp0Gen++;
+			}
+			if (m_Smp0Ok[ci] == m_Smp0Gen) return m_Smp0V[ci];
+			var v = clip.Sample(tc, 0f); m_Smp0V[ci] = v; m_Smp0Ok[ci] = m_Smp0Gen; return v;
+		}
 		internal WrapMode EffectiveWrap => wrapMode != WrapMode.Default ? wrapMode : m_Clip != null && m_Clip.wrapMode != WrapMode.Default ? m_Clip.wrapMode : m_Owner.wrapMode;
 	}
 	public class TrackedReference { public static implicit operator bool(TrackedReference o) => o != null; }
@@ -239,6 +123,8 @@ namespace CW.Port
 		internal readonly List<AnimationState> m_States = new();
 		internal AnimationClip m_DefaultClip;
 		internal Godot.Node m_Host;   // REWRITE 3.5b: its clock node (CW.Port.AnimationHost)
+		// REWRITE.md "Animation rig"; owner-checked: ObjectCloner copies this field into a clone, which then builds its own
+		AnimationRig m_Rig; internal AnimationRig Rig => m_Rig != null && m_Rig.Owner == this ? m_Rig : (m_Rig = new AnimationRig(this));
 		public Animation() { s_All.Add(this); }
 		internal override void DestroyNow() { s_All.Remove(this); CW.Port.AnimationHost.Detach(this); base.DestroyNow(); }
 		public AnimationClip clip { get => m_DefaultClip; set => m_DefaultClip = value; }
@@ -304,13 +190,23 @@ namespace CW.Port
 		static void StopState(AnimationState s) { s.m_Enabled = false; s.m_Weight = 0f; s.m_Time = 0f; s.m_FadeTarget = -1f; }
 		public void Rewind() { foreach (var s in m_States) s.m_Time = 0f; }
 		public void Rewind(string name) { var s = this[name]; if (s != null) s.m_Time = 0f; }
-		public void Sample() => Apply();
+		public void Sample() { AnimationBatch.Flush(); Apply(); }
 
 		// ------------------------------------------------------------ evaluation
 		static readonly HashSet<Animation> s_AutoPlayed = new();
 		/// Animations whose host node Godot did not process this frame (added during this frame's process pass): Unity
 		/// updated every live Animation after Update, including ones created earlier in the same frame
-		internal static void CatchUp() { foreach (var a in s_All.ToArray()) if (a) a.HostTick(CW.Port.GameTime.deltaTime); }
+		// perf (HOTSPOTS H09): the snapshots below (Animations created or states added while iterating are not visited, as with
+		// the ToArray copies they replace) live in reused lists; Tick may nest through events, so its lists come from a pool
+		static readonly List<Animation> s_CatchUpSnap = new();
+		static readonly Stack<List<AnimationState>> s_StatePool = new();
+		internal static void CatchUp()
+		{
+			s_CatchUpSnap.Clear(); s_CatchUpSnap.AddRange(s_All);
+			try { for (int i = 0; i < s_CatchUpSnap.Count; i++) { var a = s_CatchUpSnap[i]; if (a) a.HostTick(CW.Port.GameTime.deltaTime); } }
+			finally { s_CatchUpSnap.Clear(); }
+			AnimationBatch.Flush();
+		}
 		/// one Unity Animation update, called by this component's AnimationHost node (REWRITE 3.5b)
 		int m_TickedFrame = -1;
 		internal void HostTick(float dt)
@@ -324,7 +220,14 @@ namespace CW.Port
 		}
 		void Tick(float dt)
 		{
-			foreach (var s in m_States.ToArray())
+			var snap = s_StatePool.Count > 0 ? s_StatePool.Pop() : new List<AnimationState>();
+			snap.AddRange(m_States);
+			try { TickStates(snap, dt); }
+			finally { snap.Clear(); s_StatePool.Push(snap); }
+		}
+		void TickStates(List<AnimationState> snap, float dt)
+		{
+			foreach (var s in snap)
 			{
 				if (!s.m_Enabled) continue;
 				if (s.m_FadeTarget >= 0f)
@@ -338,53 +241,80 @@ namespace CW.Port
 				var w = s.EffectiveWrap; float len = s.length;
 				if ((w == WrapMode.Once || w == WrapMode.Default) && len > 0f && (s.speed >= 0 ? s.m_Time >= len : s.m_Time <= 0f))
 				{
-					// Once: sample last frame then stop
-					s.m_Time = s.speed >= 0 ? len : 0f; Apply(); StopState(s);
+					// Once: sample last frame then stop (REWRITE.md: earlier deferred poses first, as Unity applied them before)
+					s.m_Time = s.speed >= 0 ? len : 0f; AnimationBatch.Flush(); Apply(); StopState(s);
 				}
 			}
-			if (!Culled()) Apply();
+			// REWRITE.md: the pose is evaluated with the other Animations of this frame on the job threads and written back
+			// in this same order (AnimationBatch); Unity's per-Animation order is kept for everything with side effects
+			bool culled = Culled();
+			if (CW.CWBoot.DebugMode) AnimationBatch.Census(this, culled);
+			if (!culled) AnimationBatch.Defer(this);
 		}
 
 		// ---- Unity's legacy Animation.cullingType: BasedOnRenderers skips the pose when none of the object's renderers is
-		// in any camera's view (state times and events still advance). Only while a camera renders (never on a dedicated
-		// server), and objects without renderers keep animating (server-side hitboxes).
+		// in any camera's view (state times and events still advance; the last pose stays, so nothing snaps to a bind pose).
+		// Only while a camera renders (never on a dedicated server), and objects without renderers keep animating
+		// (server-side hitboxes). The view test uses the game's Camera (pose as CameraBridge gives it, field of view,
+		// aspect, clip planes, culling mask): the Unity Camera's own Godot node is not the one that renders, so the earlier
+		// test against it found no camera and culled nothing. Margin (user request: no stale pose popping into view): the
+		// view is widened by CullMarginDeg on every side and the bounds by a metre, so a character is posed before it
+		// enters the screen, also on a fast turn (the camera moves after the animation step).
+		const float CullMarginDeg = 20f;
+		struct CullView { public Godot.Transform3D inv; public float tanX, tanY, near, far; public int mask; }
 		List<Renderer> m_CullRenderers; int m_CullScan = -1000;
-		static int s_FrustumFrame = -1; static readonly List<Godot.Collections.Array<Godot.Plane>> s_Frustums = new();
+		static int s_FrustumFrame = -1; static readonly List<CullView> s_Views = new();
+		static void BuildViews()
+		{
+			s_Views.Clear();
+			foreach (var c in Camera.AllList)
+			{
+				if (!Camera.IsActiveCamera(c) || c.cullingMask == 0) continue;
+				if (c.orthographic) { s_Views.Clear(); s_Views.Add(new CullView { mask = -1, far = -1f }); return; }   // not handled: animate everything
+				var t = c.transform;
+				var xf = new Godot.Transform3D(new Godot.Basis(t.GodotRotation.Normalized()) * CW.Port.UnitySpace.LookFlip, t.GodotPosition);
+				float halfY = Mathf.Clamp(c.fieldOfView * 0.5f + CullMarginDeg, 1f, 89f) * Mathf.Deg2Rad;
+				float tanY = Mathf.Tan(halfY), aspect = c.aspect > 0f ? c.aspect : 1f;
+				float halfX = Mathf.Clamp(Mathf.Atan(Mathf.Tan(c.fieldOfView * 0.5f * Mathf.Deg2Rad) * aspect) * Mathf.Rad2Deg + CullMarginDeg, 1f, 89f) * Mathf.Deg2Rad;
+				s_Views.Add(new CullView { inv = xf.AffineInverse(), tanX = Mathf.Tan(halfX), tanY = tanY, near = c.nearClipPlane, far = c.farClipPlane, mask = c.cullingMask });
+			}
+		}
+		/// Godot space, camera looking along -Z: the sphere around the box against the widened view
+		static bool InView(in CullView v, Godot.Aabb box)
+		{
+			if (v.far < 0f) return true;
+			var p = v.inv * box.GetCenter();
+			float r = box.Size.Length() * 0.5f, z = -p.Z;
+			if (z + r < 0f || z - r > v.far) return false;   // behind the camera / beyond the far plane
+			if (z <= r) return true;   // around the camera
+			return Math.Abs(p.X) - r <= z * v.tanX && Math.Abs(p.Y) - r <= z * v.tanY;
+		}
 		bool Culled()
 		{
 			if (cullingType != AnimationCullingType.BasedOnRenderers) return false;
+			// HOTSPOTS S01: a dedicated server renders nothing, but its players' hit boxes are posed by these Animations; it
+			// animates everything, as it did before culling worked (a camera object on the server culled a model)
+			if (CW.CWBoot.Dedicated) return false;
 			int f = CW.Port.GameTime.frameCount;
-			if (s_FrustumFrame != f)
-			{
-				s_FrustumFrame = f; s_Frustums.Clear();
-				foreach (var c in Camera.allCameras) if (c.m_Godot != null && Godot.GodotObject.IsInstanceValid(c.m_Godot) && c.m_Godot.IsInsideTree()) s_Frustums.Add(c.m_Godot.GetFrustum());
-			}
-			if (s_Frustums.Count == 0) return false;
+			if (s_FrustumFrame != f) { s_FrustumFrame = f; BuildViews(); }
+			if (s_Views.Count == 0) return false;
 			if (m_CullRenderers == null || f - m_CullScan > 60) { m_CullRenderers ??= new(); m_CullRenderers.Clear(); m_CullRenderers.AddRange(GetComponentsInChildren<Renderer>(true)); m_CullScan = f; }
+			AnimationBatch.FlushIfMoves(m_CullRenderers);   // REWRITE.md: a deferred pose that moves these renderers is written first
 			bool any = false;
 			foreach (var r in m_CullRenderers)
 			{
 				if (!r || !r.isVisible || r.m_Godot is not Godot.VisualInstance3D vi || !Godot.GodotObject.IsInstanceValid(vi) || !vi.IsInsideTree()) continue;
 				any = true;
 				var box = (vi.GlobalTransform * vi.GetAabb()).Grow(1f);   // margin: skinned bounds follow the bind pose
-				foreach (var planes in s_Frustums) if (InFrustum(box, planes)) return false;
+				int bit = 1 << (r.gameObject.layer & 31);
+				foreach (var v in s_Views) if ((v.mask & bit) != 0 && InView(v, box)) return false;
 			}
 			return any;
-		}
-		static bool InFrustum(Godot.Aabb b, Godot.Collections.Array<Godot.Plane> planes)
-		{
-			var c = b.GetCenter(); var e = b.Size * 0.5f;
-			foreach (var p in planes)
-			{
-				float r = Math.Abs(p.Normal.X) * e.X + Math.Abs(p.Normal.Y) * e.Y + Math.Abs(p.Normal.Z) * e.Z;
-				if (p.DistanceTo(c) > r) return false;   // Godot frustum planes face outwards
-			}
-			return true;
 		}
 		void FireEvents(AnimationState s, float from, float to)
 		{
 			if (s.m_Clip == null || s.m_Clip.m_Events.Count == 0) return;
-			foreach (var e in s.m_Clip.m_Events) if (e.time > from && e.time <= to) { e.animationState = s; UnityRuntime.SendMessage(gameObject, e.functionName, e.stringParameter != "" ? e.stringParameter : e.objectReferenceParameter != null ? e.objectReferenceParameter : e.floatParameter != 0 ? (object)e.floatParameter : e.intParameter, false); }
+			foreach (var e in s.m_Clip.m_Events) if (e.time > from && e.time <= to) { AnimationBatch.Flush(); e.animationState = s; UnityRuntime.SendMessage(gameObject, e.functionName, e.stringParameter != "" ? e.stringParameter : e.objectReferenceParameter != null ? e.objectReferenceParameter : e.floatParameter != 0 ? (object)e.floatParameter : e.intParameter, false); }
 		}
 		static float WrapTime(float t, float len, WrapMode w)
 		{

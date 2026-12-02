@@ -7,6 +7,33 @@ using CW.UI;
 [AddComponentMenu("Scripts/GUI/BannerGUI")]
 internal class BannerGUI : Form, CW.UI.INativeDraw
 {
+	private static readonly Dictionary<string, Dictionary<ModType, int>> _modsCache = new Dictionary<string, Dictionary<ModType, int>>();
+
+	/// the former per-frame parse: Split(' '), each non-empty id through ModsStorage, keyed by mod type (Add throws on a
+	/// repeated type, as before; a failed parse is not cached). Callers only read the result.
+	private static Dictionary<ModType, int> ParseMods(string mods)
+	{
+		if (_modsCache.TryGetValue(mods, out var cached))
+		{
+			return cached;
+		}
+		Dictionary<ModType, int> dictionary = new Dictionary<ModType, int>();
+		foreach (string text in mods.Split(' '))
+		{
+			if (!string.IsNullOrEmpty(text))
+			{
+				MasteringMod modById = ModsStorage.Instance().GetModById(int.Parse(text));
+				dictionary.Add(modById.Type, modById.Id);
+			}
+		}
+		if (_modsCache.Count > 256)
+		{
+			_modsCache.Clear();
+		}
+		_modsCache[mods] = dictionary;
+		return dictionary;
+	}
+
 	/// the native draw target (CW.UI.UiDraw.Current) for helpers drawing outside Draw
 	private static CW.UI.UiDraw ui => CW.UI.UiDraw.Current;
 
@@ -1220,17 +1247,9 @@ internal class BannerGUI : Form, CW.UI.INativeDraw
 			ui.TextField(new Rect((!(watched.playerInfo.clanTag == string.Empty)) ? (300f + num) : 300f, 42f, 200f, 25f), watched.playerInfo.Nick, 22, watched.playerInfo.NickColor, TextAnchor.MiddleLeft);
 			if (watched.Ammo.CurrentWeapon != null && watched.Ammo.CurrentWeapon.IsModable)
 			{
-				string[] array = ((!watched.Ammo.CurrentWeapon.IsPrimary) ? watched.Ammo.state.secondaryState.Mods.Split(' ') : watched.Ammo.state.primaryState.Mods.Split(' '));
-				Dictionary<ModType, int> dictionary = new Dictionary<ModType, int>();
-				string[] array2 = array;
-				foreach (string text in array2)
-				{
-					if (!string.IsNullOrEmpty(text))
-					{
-						MasteringMod modById = ModsStorage.Instance().GetModById(int.Parse(text));
-						dictionary.Add(modById.Type, modById.Id);
-					}
-				}
+				// perf (HOTSPOTS H19): the parsed mod list is cached per mods string (it was split, parsed and put in a new
+				// dictionary every frame); same entries in the same order
+				Dictionary<ModType, int> dictionary = ParseMods((!watched.Ammo.CurrentWeapon.IsPrimary) ? watched.Ammo.state.secondaryState.Mods : watched.Ammo.state.primaryState.Mods);
 				int num2 = 0;
 				foreach (KeyValuePair<ModType, int> item in dictionary)
 				{
@@ -1551,17 +1570,9 @@ internal class BannerGUI : Form, CW.UI.INativeDraw
 						}
 						if (KillerEntity != null && KillerEntity.Ammo != null && KillerEntity.Ammo.CurrentWeapon != null && KillerEntity.Ammo.CurrentWeapon.IsModable)
 						{
-							string[] array = ((!KillerEntity.Ammo.CurrentWeapon.IsPrimary) ? KillerEntity.Ammo.state.secondaryState.Mods.Split(' ') : KillerEntity.Ammo.state.primaryState.Mods.Split(' '));
-							Dictionary<ModType, int> dictionary = new Dictionary<ModType, int>();
-							string[] array2 = array;
-							foreach (string text in array2)
-							{
-								if (!string.IsNullOrEmpty(text))
-								{
-									MasteringMod modById = ModsStorage.Instance().GetModById(int.Parse(text));
-									dictionary.Add(modById.Type, modById.Id);
-								}
-							}
+							// perf (HOTSPOTS H19): the parsed mod list is cached per mods string (it was split, parsed and put in a new
+							// dictionary every frame); same entries in the same order
+							Dictionary<ModType, int> dictionary = ParseMods((!KillerEntity.Ammo.CurrentWeapon.IsPrimary) ? KillerEntity.Ammo.state.secondaryState.Mods : KillerEntity.Ammo.state.primaryState.Mods);
 							int num3 = 0;
 							foreach (KeyValuePair<ModType, int> item in dictionary)
 							{

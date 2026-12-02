@@ -21,6 +21,20 @@ internal class Invoker : Convertible, ReusableClass<Invoker>
 		this.mono = mono;
 	}
 
+	private static readonly Dictionary<(Type, string), MethodInfo> _methods = new Dictionary<(Type, string), MethodInfo>();
+
+	/// Type.GetMethod(name, Instance | Public | NonPublic), remembered per (type, name); a lookup that throws (ambiguous
+	/// overloads) is not cached and throws again, as before
+	private static MethodInfo FindMethod(Type type, string name)
+	{
+		if (!_methods.TryGetValue((type, name), out var m))
+		{
+			m = type.GetMethod(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+			_methods[(type, name)] = m;
+		}
+		return m;
+	}
+
 	public void Tick(float dt)
 	{
 		for (int i = 0; i < state.keys.Length; i++)
@@ -34,7 +48,7 @@ internal class Invoker : Convertible, ReusableClass<Invoker>
 				if ((bool)mono)
 				{
 					string name = state.keys[j].name;
-					MethodInfo method = mono.GetType().GetMethod(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+					MethodInfo method = FindMethod(mono.GetType(), name);   // perf (HOTSPOTS H25): cached lookup
 					method.Invoke(mono, null);
 				}
 				state.keys.RemoveAt(j);

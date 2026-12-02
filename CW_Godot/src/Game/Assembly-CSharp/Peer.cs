@@ -310,18 +310,13 @@ internal class Peer : SingletoneForm<Peer>
 		eNetwork.DisableAllGroups(GameNet.Connections[0]);
 		CW.Port.Invokes.CancelInvoke(this, "OnDelayedDisconnect");
 		PeerType = NetPeerType.Client;
-		if (Info == null)
-		{
-			Console.print("GetHostData", Color.grey);
-			eNetworkPlayer eNetworkPlayer2 = new eNetworkPlayer();
-			eNetworkPlayer2.owner = GameNet.Connections[0];
-			eNetwork.RPC("GetHostDataFromClient", eNetworkPlayer2);
-			return;
-		}
-		Console.print("Join", Color.grey);
-		eNetworkPlayer eNetworkPlayer3 = new eNetworkPlayer();
-		eNetworkPlayer3.owner = GameNet.Connections[0];
-		eNetwork.RPC("OpenConnectionSecure", eNetworkPlayer3, (int)Main.UserInfo.Permission, Globals.I.version, eNetwork.password, (int)Main.UserInfo.userID, Main.UserInfo.HashID, GameNet.AllocateViewId());
+		// port: always ask the server for its own host data (map, mode, ...) instead of trusting the server list: a list
+		// entry can be stale (a server restarted on the same address with another map), and loading the listed map then
+		// broke every spawn. GetHostDataFromServer keeps the list entry's address.
+		Console.print("GetHostData", Color.grey);
+		eNetworkPlayer eNetworkPlayer2 = new eNetworkPlayer();
+		eNetworkPlayer2.owner = GameNet.Connections[0];
+		eNetwork.RPC("GetHostDataFromClient", eNetworkPlayer2);
 	}
 
 	private void OnFailedToConnect(NetError error)
@@ -406,8 +401,19 @@ internal class Peer : SingletoneForm<Peer>
 	[Obfuscation(Exclude = true)]
 	public void GetHostDataFromServer(string info)
 	{
+		HostInfo listed = Info;
 		Info = new HostInfo();
 		Info.FromJSON(info);
+		if (listed != null)
+		{
+			// port: the address we reached it on (the server's own ip can be another interface); a stale list entry is reported
+			Info.ip = listed.ip;
+			Info.port = listed.port;
+			if (listed.MapIndex != Info.MapIndex || listed.GameMode != Info.GameMode)
+			{
+				CW.Port.Log.Warning("[join] the server list said " + listed.MapName + " / " + listed.GameMode + ", the server runs " + Info.MapName + " / " + Info.GameMode + ": loading the server's");
+			}
+		}
 		Console.print("Join", Color.grey);
 		eNetworkPlayer eNetworkPlayer2 = new eNetworkPlayer();
 		eNetworkPlayer2.owner = GameNet.Connections[0];
@@ -540,7 +546,7 @@ internal class Peer : SingletoneForm<Peer>
 		{
 			reason = Language.ClientNotMatchTheServerVersion;
 		}
-		else if (!ServerGame.HaveSlot && userID != IDUtil.AdminID && privilege < 1)
+		else if (!ServerGame.HaveSlot && userID != IDUtil.AdminID && privilege < 1 && !(userID != IDUtil.BotID && CW.Bots.BotManager.MakeRoomForHuman() && ServerGame.HaveSlot))
 		{
 			reason = ServerGame.HaveSlotText;
 		}

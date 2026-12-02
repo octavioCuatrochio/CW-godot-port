@@ -8,12 +8,20 @@ internal class HOFDataToStr
 		"Ноябрь", "Декабрь"
 	};
 
+	private static readonly string[] monthEs = new string[12]
+	{
+		"Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre",
+		"Noviembre", "Diciembre"
+	};
+
+	private static string[] Months => SpanishText.Active ? monthEs : month;
+
 	public static string GetData(int m)
 	{
 		m--;
 		if (m < month.Length && m > 0)
 		{
-			return month[m];
+			return Months[m];
 		}
 		return string.Empty;
 	}
@@ -31,6 +39,6 @@ internal class HOFDataToStr
 			m %= 12;
 			y += m / 12;
 		}
-		return month[m] + " " + y;
+		return Months[m] + " " + y;
 	}
 }

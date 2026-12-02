@@ -422,8 +422,11 @@ namespace CW.UI
 		UiStyleBox StyleBox(URect r, string text, CW.UI.UiStyle style, bool interactive)
 		{
 			var b = Next<UiStyleBox>();
-			b.Style = style == null ? null : new CW.UI.UiStyle(style);   // as drawn now (callers swap skin textures around calls)
-			b.Text = text ?? ""; b.Interactive = interactive && CW.UI.UiState.enabled;
+			// as drawn now (callers swap skin textures around calls): a copy, refreshed in place in the node's own style object
+			// (HOTSPOTS H10: the copy constructor allocated 13 objects per widget per frame)
+			if (style == null) b.Style = null;
+			else { b.m_OwnStyle ??= new CW.UI.UiStyle(); b.m_OwnStyle.CopyFrom(style); b.Style = b.m_OwnStyle; }
+			b.Text = SpanishText.Ui(text) ?? ""; b.Interactive = interactive && CW.UI.UiState.enabled;
 			b.Position = new G.Vector2(r.x, r.y); b.Size = new G.Vector2(r.width, r.height);
 			b.Tint = C(GuiColor * CW.UI.UiState.contentColor);
 			b.BgTint = C(GuiColor * CW.UI.UiState.backgroundColor);
@@ -476,7 +479,7 @@ namespace CW.UI
 			SetMouseFilter(b, G.Control.MouseFilterEnum.Stop);
 			b.AutoToggle = false;
 			b.Idle = idle?.GodotTexture; b.Over = over?.GodotTexture; b.SelectedTex = selected?.GodotTexture;
-			b.Text = text ?? ""; b.TextSize = textSize; b.TextColor = textColor; b.Anchor = anchor;
+			b.Text = SpanishText.Ui(text) ?? ""; b.TextSize = textSize; b.TextColor = textColor; b.Anchor = anchor;
 			b.Scale = scale is { } s ? new G.Vector2(s.x, s.y) : null;
 			b.Disabled = Disabled || !CW.UI.UiState.enabled;
 			b.HoverSound = hoverSound; b.ClickSound = clickSound;

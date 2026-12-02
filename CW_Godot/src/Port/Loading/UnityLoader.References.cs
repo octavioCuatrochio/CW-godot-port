@@ -113,7 +113,7 @@ namespace CW.Port
 					t0 = LoadTiming.Start();
 					if (e.TryGetProperty("import", out var imp0) && Str(imp0, "textureType") == "5")   // TextureImporter type 5 = Cubemap
 					{
-						var strip = res.StartsWith(ConvertedScheme) ? G.Image.LoadFromFile(ConvertedAbs(res)) : G.GD.Load<G.Texture2D>(res)?.GetImage();
+						var strip = res.StartsWith(ConvertedScheme) ? G.Image.LoadFromFile(ConvertedAbs(res)) : RenderThread.Snap(G.GD.Load<G.Texture2D>(res)?.GetImage());
 						if (strip != null && strip.GetHeight() == strip.GetWidth() * 6) { o = Cubemap.FromStrip(strip, System.IO.Path.GetFileNameWithoutExtension(path)); LoadTiming.Stop("texture load (res:// + mips)", t0); break; }
 					}
 					var tex = new Texture2D(res.StartsWith(ConvertedScheme) ? ConvertedTexture(res, e) : UnityMipChain(res) ?? G.GD.Load<G.Texture2D>(res), System.IO.Path.GetFileNameWithoutExtension(path));
@@ -348,7 +348,7 @@ namespace CW.Port
 				}
 			}
 			var img = G.Image.CreateFromData(w, h, false, G.Image.Format.Rgba8, px);
-			tex = new Texture2D(G.ImageTexture.CreateFromImage(img), rawName) { m_Image = img };
+			tex = new Texture2D(G.ImageTexture.CreateFromImage(RenderThread.Snap(img)), rawName) { m_Image = img };
 			return true;
 		}
 		/// the same name compaction bake_terrain_textures.py's safe(): every run of other characters -> '_'

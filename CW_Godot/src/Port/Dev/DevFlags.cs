@@ -9,12 +9,12 @@ namespace CW.Dev
 		static string Env(string n) => Environment.GetEnvironmentVariable(n);
 		/// CW_NETLOG=1: network trace lines ([net]), a 5 s heartbeat with the server's view of every player (adds the dev harness)
 		internal static readonly bool NetLog = Env("CW_NETLOG") == "1";
+		/// CW_SHOW_REALM=1: draw the login dialog's unused "Actual"/"Vanilla" backend switch (PopupGUI.RealmSwitcher, never called by the game) to check its label
+		internal static readonly bool ShowRealm = Env("CW_SHOW_REALM") == "1";
 		/// CW_UIDEBUG=1|2[:Form]|3: native UI traces (form views; 2 = node dump of one form; 3 = button input)
 		internal static readonly string UiDebug = Env("CW_UIDEBUG") ?? "";
 		/// CW_NOSHADOW=1: no directional realtime shadows
 		internal static readonly bool NoShadow = Env("CW_NOSHADOW") != null;
-		/// CW_BEZIER_CHECK=1: every animation curve sample is also taken from Godot's bezier track and compared bit for bit
-		internal static readonly bool BezierCheck = Env("CW_BEZIER_CHECK") == "1";
 		/// CW_AUDIO_REC=<file.wav>: record the Master bus (the final mix) from boot and save it at quit (audio A/B checks)
 		internal static readonly string AudioRec = Env("CW_AUDIO_REC");
 		/// CW_PICK=x,y[;x,y]: with --cw-dump, list the renderers whose world AABB the main camera's ray through each pixel crosses

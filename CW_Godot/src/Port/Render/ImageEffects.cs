@@ -44,7 +44,7 @@ namespace CW.Port
 		{
 			var tex = Screen?.GetTexture();
 			if (tex == null) return null;
-			var img = tex.GetImage();
+			var img = RenderThread.Snap(tex.GetImage());
 			if (img == null || img.IsCompressed()) return null;
 			img.Convert(G.Image.Format.Rgba8);
 			return img;
@@ -90,6 +90,9 @@ namespace CW.Port
 			}
 			s_Chain.Clear(); s_Chain.AddRange(nodes);
 			Screen = new G.SubViewport { Name = "UnityScreen", World3D = host.GetViewport().World3D, RenderTargetUpdateMode = G.SubViewport.UpdateMode.Always };
+			// dev (REWRITE.md perf measurements): CW_RENDER_SCALE=0.25 renders the 3D scene at a quarter of the size, so a
+			// GPU-bound machine shows the CPU-side frame cost
+			if (float.TryParse(System.Environment.GetEnvironmentVariable("CW_RENDER_SCALE"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var rs)) Screen.Scaling3DScale = rs;
 			parent.AddChild(Screen);
 			ScreenRT = new RenderTexture(4, 4, 24) { name = "CameraTarget", m_Godot = Screen.GetTexture() };
 			FrameBuffer = new RenderTexture(4, 4, 0) { name = "FrameBuffer" };

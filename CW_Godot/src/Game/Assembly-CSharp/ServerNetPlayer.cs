@@ -97,6 +97,11 @@ internal class ServerNetPlayer : BaseRpcNetPlayer
 
 	public int CheatButtons;
 
+	/// a server-side bot (CW.Bots): no client, no profile; driven by BotBrain pushing PlayerCmds into UC
+	public bool IsBot;
+
+	public CW.Bots.BotBrain Bot;
+
 	public override bool AimSynchFromServer => ammo.state.isAim;
 
 	public float ObtainedExp => Stats.obtainedXP;
@@ -203,6 +208,8 @@ internal class ServerNetPlayer : BaseRpcNetPlayer
 		UserInfo = new UserInfo();
 		Stats = new Stats();
 		CheatButtons = 0;
+		IsBot = false;
+		Bot = null;
 	}
 
 	public override void OnPoolSpawn()
@@ -222,6 +229,11 @@ internal class ServerNetPlayer : BaseRpcNetPlayer
 
 	public void PlayerDisconnected(string reason)
 	{
+		if (IsBot)
+		{
+			BotRemove(reason);
+			return;
+		}
 		_disconnecting = true;
 		try
 		{
@@ -378,6 +390,11 @@ internal class ServerNetPlayer : BaseRpcNetPlayer
 
 	public void Disconnect()
 	{
+		if (IsBot)
+		{
+			BotRemove(string.Empty);
+			return;
+		}
 		_disconnecting = true;
 		CW.Port.Log.Info("ServerNetPlayer.Disconnect");
 		DespawnPlayerObject();
@@ -415,6 +432,10 @@ internal class ServerNetPlayer : BaseRpcNetPlayer
 
 	public void InformPlayer(string reason, string title = "")
 	{
+		if (IsBot)
+		{
+			return;
+		}
 		try
 		{
 			eNetwork.CloseConnection(networkPlayer, title, reason);
@@ -427,6 +448,11 @@ internal class ServerNetPlayer : BaseRpcNetPlayer
 
 	public void DisconnectPlayer(string reason, string title = "")
 	{
+		if (IsBot)
+		{
+			BotRemove(reason);
+			return;
+		}
 		_disconnecting = true;
 		try
 		{
@@ -469,6 +495,11 @@ internal class ServerNetPlayer : BaseRpcNetPlayer
 
 	public void SaveAndDisconnect(string reason)
 	{
+		if (IsBot)
+		{
+			BotRemove(reason);
+			return;
+		}
 		if (ShouldDisconnect)
 		{
 			return;
@@ -953,6 +984,7 @@ internal class ServerNetPlayer : BaseRpcNetPlayer
 		{
 			serverNetPlayer.ToClient("PlayHit", (int)player.ID, (int)ID, Health, Armor, num);
 		}
+		CW.Bots.BotManager.OnDamaged(this, player, damage);
 		return Health < 1f;
 	}
 
@@ -961,6 +993,7 @@ internal class ServerNetPlayer : BaseRpcNetPlayer
 		int num = 0;
 		num = killer.ID;
 		killer.BestWeaponStatistic.GatherStatistic(method);
+		CW.Bots.BotManager.OnKilled(this, killer, headShot);
 		if (Main.IsTargetDesignation && Peer.ServerGame.MatchState == MatchState.round_going)
 		{
 			Peer.ServerGame.Placement.StopBeacon(this, !IsTeam(Main.GameModeInfo.isBearPlacement));
@@ -1346,6 +1379,91 @@ internal class ServerNetPlayer : BaseRpcNetPlayer
 		}
 	}
 
+	/// Makes this freshly spawned server player a bot: a profile-less player the server owns (the virtual network
+	/// player: no connection, ToClient is a no-op while remoteClientLoaded is false). Replaces LoadProfile/OnJsonLoaded/
+	/// OnCustomizationLoaded for a human; never saves (UserInfo.ProfileLoaded stays false).
+	public void InitBot(string nick, int level, int weaponKit)
+	{
+		IsBot = true;
+		UserInfo.userID = IDUtil.BotID;
+		UserInfo.nick = nick;
+		try
+		{
+			UserInfo.Mastering.Initialize("{}");
+			playerInfo.Camouflages = ArrayUtility.ToJSON(UserInfo.Mastering.Camouflages);
+		}
+		catch (Exception e)
+		{
+			CW.Port.Log.Warning("[bots] mastering init: " + e.Message);
+			playerInfo.Camouflages = "{}";
+		}
+		playerInfo.userID = IDUtil.BotID;
+		playerInfo.level = level;
+		playerInfo.Nick = nick;
+		playerInfo.NickColor = UserInfo.nickColor;
+		playerInfo.IsSuspected = false;
+		playerInfo.clanTag = string.Empty;
+		playerInfo.skillsInfos = UserInfo.skillArray;
+		playerInfo.playerClass = UserInfo.playerClass;
+		playerInfo.clanSkillsInfos = new bool[0];
+		playerInfo.isModerator = false;
+		playerInfo.loading = 100;
+		playerInfo.buffs &= ~Buffs.db_load;
+		WeaponKit = weaponKit;
+		Stats = new Stats(forceInit: true);
+		// the lifetime stats a profile load fills (the kill path reads userStats.weaponKills[weapon])
+		UserInfo.userStats = new Stats(forceInit: true);
+		_keepaliveTimer = float.MaxValue;
+		Peer.ServerGame.AddPlayer(this);
+		CW.Port.Invokes.CancelInvoke(GetComponent<PoolItem>(), "Despawn");
+		Peer.ServerGame.EventMessage(playerInfo.Nick, ChatInfo.network_message, Language.PlayerConnected);
+		CanSpawn = true;
+		FreeToActions = true;
+	}
+
+	/// the bot's loadout (what ChooseAmmunitionFromClient sets for a human, without the unlock checks: bots own no items)
+	public void SetBotLoadout(int primaryIndex, int secondaryIndex, int weaponKit)
+	{
+		PrimaryIndex = primaryIndex;
+		SecondaryIndex = secondaryIndex;
+		PrimaryMod = false;
+		SecondaryMod = false;
+		PrimaryMods = string.Empty;
+		SecondaryMods = string.Empty;
+		WeaponKit = weaponKit;
+	}
+
+	/// every kick / disconnect path of a bot ends here. The human paths would close the "virtual" connection, which is
+	/// the listen host's own connection: eNetwork.CloseConnection(virtual) shuts the whole server down.
+	public void BotRemove(string reason)
+	{
+		if (!IsBot || _disconnecting)
+		{
+			return;
+		}
+		_disconnecting = true;
+		CW.Bots.BotManager.OnBotRemoved(this);
+		try
+		{
+			DespawnPlayerObject();
+			KillPlayer();
+		}
+		catch (Exception e)
+		{
+			CW.Port.Log.Info(e);
+		}
+		Peer.ServerGame.RemovePlayer(this);
+		DisableViews();
+		DestroyViews();
+		if (!string.IsNullOrEmpty(playerInfo?.Nick))
+		{
+			Peer.ServerGame.EventMessage(playerInfo.Nick, ChatInfo.network_message, Language.PlayerDisconnected);
+		}
+		PoolManager.Despawn(gameObject);
+		FreeToActions = true;
+		actions.Clear();
+	}
+
 	public override void CallFixedUpdate()
 	{
 		if (!Main.IsRoundedGame && Peer.ServerGame.MatchState == MatchState.round_going && spectator_timer.Elapsed > 300f)
@@ -1582,7 +1700,7 @@ internal class ServerNetPlayer : BaseRpcNetPlayer
 			}
 		}
 		_keepaliveTimer -= CW.Port.GameTime.deltaTime;
-		if (_keepaliveTimer < 0f && _acEmu == 0 && !_disconnecting && CW.Dev.DevFlags.AntiCheatServer != "0")
+		if (_keepaliveTimer < 0f && _acEmu == 0 && !_disconnecting && !IsBot && CW.Dev.DevFlags.AntiCheatServer != "0")
 		{
 			// the 5 s player timer, with the value the live servers check: 0 = flagged client or no anti-cheat at all
 			// (the port without the counter was dropped 5.1 s after OpenConnectionFinished, reproduced 2026-11-30).

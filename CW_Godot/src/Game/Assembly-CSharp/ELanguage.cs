@@ -1,5 +1,6 @@
 internal enum ELanguage
 {
 	EN,
-	RU
+	RU,
+	ES   // Spanish (port addition): ESLang + the tables in res://data/lang/es
 }

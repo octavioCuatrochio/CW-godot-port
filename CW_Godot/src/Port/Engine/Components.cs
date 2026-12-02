@@ -13,6 +13,7 @@ namespace CW.Port
 		internal Material[] m_Materials = Array.Empty<Material>();
 		internal bool m_Enabled = true;
 		internal Godot.GeometryInstance3D m_Godot;
+		internal int m_GodotVersion;   // bumped when its Godot materials or mesh are rebuilt (ShadowCache)
 		internal event Action MaterialsChanged;
 		public bool enabled { get => m_Enabled; set { m_Enabled = value; ApplyVisible(); } }
 		internal bool m_LodCulled;   // set by an owning LODGroup (disabled group / level not selected)
@@ -116,7 +117,9 @@ namespace CW.Port
 		internal override void DestroyNow() { s_All.Remove(this); base.DestroyNow(); }
 		public bool enabled { get => m_EnabledFlag; set { m_EnabledFlag = value; Update(); } }
 		public void ForceLOD(int index) { m_Forced = index; Update(); }
-		internal static void UpdateAll() { foreach (var g in s_All.ToArray()) if (g) g.Update(); }
+		// perf (HOTSPOTS H02): index loop (Update only changes renderer visibility, never s_All) and one reused set
+		internal static void UpdateAll() { for (int i = 0; i < s_All.Count; i++) { var g = s_All[i]; if (g) g.Update(); } }
+		static readonly HashSet<Renderer> s_On = new();
 		void Update()
 		{
 			if (m_Lods.Count == 0 || !gameObject) return;
@@ -136,7 +139,8 @@ namespace CW.Port
 					for (int i = first; i < m_Lods.Count; i++) if (rel >= m_Lods[i].height) { pick = i; break; }
 				}
 			}
-			var on = new HashSet<Renderer>(pick >= 0 ? m_Lods[pick].renderers.Where(r => r) : Enumerable.Empty<Renderer>());
+			var on = s_On; on.Clear();
+			if (pick >= 0) foreach (var r in m_Lods[pick].renderers) if (r) on.Add(r);
 			foreach (var lv in m_Lods) foreach (var r in lv.renderers) if (r) { bool cull = !on.Contains(r); if (r.m_LodCulled != cull) { r.m_LodCulled = cull; r.ApplyVisible(); } }
 		}
 	}
@@ -201,7 +205,27 @@ namespace CW.Port
 		internal override void OnEnabledChanged() { if (m_Enabled) m_EnableSeq = ++s_Seq; }
 		internal override void OnActiveChanged(bool active) { if (active && m_Enabled) m_EnableSeq = ++s_Seq; }
 		internal override void DestroyNow() { s_All.Remove(this); base.DestroyNow(); }
-		public static Camera main => s_All.Where(c => c && c.isActiveAndEnabled && c.tag == "MainCamera").OrderBy(c => c.depth).FirstOrDefault() ?? s_All.FirstOrDefault(c => c && c.isActiveAndEnabled);
+		/// the active camera tagged MainCamera with the lowest depth (the first of equals, as the stable OrderBy it replaces
+		/// picked; float.CompareTo orders NaN as Comparer<float>.Default did), else the first active camera.
+		/// perf (HOTSPOTS H01): one pass, no LINQ allocations; called per billboard/sprite/LOD per frame
+		public static Camera main
+		{
+			get
+			{
+				Camera best = null;
+				for (int i = 0; i < s_All.Count; i++)
+				{
+					var c = s_All[i];
+					if (c && c.isActiveAndEnabled && c.tag == "MainCamera" && (best == null || c.depth.CompareTo(best.depth) < 0)) best = c;
+				}
+				if (best != null) return best;
+				for (int i = 0; i < s_All.Count; i++) { var c = s_All[i]; if (c && c.isActiveAndEnabled) return c; }
+				return null;
+			}
+		}
+		/// allCameras without the array (port callers that only iterate): the live list, filter with IsActiveCamera
+		internal static List<Camera> AllList => s_All;
+		internal static bool IsActiveCamera(Camera c) => c && c.isActiveAndEnabled;
 		/// Unity: the camera being rendered while render callbacks run, null otherwise (Camera.main is the tagged camera).
 		internal static Camera s_Current;
 		public static Camera current => s_Current;

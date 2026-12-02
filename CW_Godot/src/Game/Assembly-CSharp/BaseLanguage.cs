@@ -2577,6 +2577,8 @@ internal class BaseLanguage
 
 	public string EngLanguage = "Английский";
 
+	public string EspLanguage = "Испанский";
+
 	public string SavePassword = "Сохранить пароль";
 
 	public string AreYouSure = "ВЫ УВЕРЕНЫ?";

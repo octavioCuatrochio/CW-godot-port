@@ -16,6 +16,7 @@ namespace CW.Port
 	{
 		internal List<(Godot.Mesh.PrimitiveType, Godot.Collections.Array)> m_AllSubMeshes;   // every submesh of a multi-submesh glb (static batching)
 		internal Godot.Mesh m_Godot;
+		internal int m_Version;   // bumped on every upload of new contents (ShadowCache)
 		internal Vector3[] m_Vertices = Array.Empty<Vector3>();
 		internal Vector3[] m_Normals = Array.Empty<Vector3>();
 		internal Vector4[] m_Tangents = Array.Empty<Vector4>();
@@ -69,7 +70,17 @@ namespace CW.Port
 		public Vector2[] uv1 { get => uv2; set => uv2 = value; }
 		public Vector2[] uv2 { get { LoadGlbAttributes(); return (Vector2[])m_UV2.Clone(); } set { m_UV2 = value ?? Array.Empty<Vector2>(); Touch(); } }
 		public Color[] colors { get { LoadGlbAttributes(); return (Color[])m_Colors.Clone(); } set { m_Colors = value ?? Array.Empty<Color>(); Touch(); } }
-		public Color32[] colors32 { get => colors.Select(c => (Color32)c).ToArray(); set { m_Colors = value?.Select(c => (Color)c).ToArray() ?? Array.Empty<Color>(); Touch(); } }
+		// perf (HOTSPOTS H05): plain loops instead of LINQ (same conversions); tracers set this every frame they change
+		public Color32[] colors32
+		{
+			get { LoadGlbAttributes(); var r = new Color32[m_Colors.Length]; for (int i = 0; i < r.Length; i++) r[i] = m_Colors[i]; return r; }
+			set
+			{
+				if (value == null) m_Colors = Array.Empty<Color>();
+				else { var c = new Color[value.Length]; for (int i = 0; i < c.Length; i++) c[i] = value[i]; m_Colors = c; }
+				Touch();
+			}
+		}
 		public int[] triangles { get => m_SubMeshes.SelectMany(x => x).ToArray(); set { m_SubMeshes = new List<int[]> { value ?? Array.Empty<int>() }; Touch(); } }
 		public BoneWeight[] boneWeights { get => (BoneWeight[])m_BoneWeights.Clone(); set { m_BoneWeights = value ?? Array.Empty<BoneWeight>(); Touch(); } }
 		public Matrix4x4[] bindposes { get => (Matrix4x4[])m_BindPoses.Clone(); set { m_BindPoses = value ?? Array.Empty<Matrix4x4>(); Touch(); } }
@@ -121,10 +132,13 @@ namespace CW.Port
 		internal Godot.Mesh UploadGodot()
 		{
 			if (m_FromGlb && m_Godot != null) return m_Godot;
+			// perf (HOTSPOTS H05): unchanged since the last upload -> the same surfaces (Graphics.DrawMesh calls this every
+			// draw, runtime meshes on every bind). Every CPU-side edit goes through Touch (m_Dirty).
+			if (!m_Dirty && m_Godot is Godot.ArrayMesh cached) return cached.GetSurfaceCount() > 0 ? cached : null;
 			if (m_Vertices.Length == 0 || m_SubMeshes.All(s => s.Length == 0)) return null;
 			var am = m_Godot as Godot.ArrayMesh;
 			if (am == null) { am = new Godot.ArrayMesh { ResourceName = name }; m_Godot = am; }
-			am.ClearSurfaces();
+			am.ClearSurfaces(); m_Version++;
 			var pv = new Godot.Vector3[m_Vertices.Length];
 			for (int i = 0; i < pv.Length; i++) pv[i] = Transform.ToGodot(m_Vertices[i]);
 			Godot.Vector3[] nv = null;

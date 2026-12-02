@@ -38,12 +38,12 @@ internal class PrizesFrame : AbstractFrame
 			prizesAmount.Add(seasonPrize.Amount);
 			prizesCurrency.Add(seasonPrize.IsGp);
 		}
-		prizesPlace.Add("1 " + Language.LeaguePlace);
-		prizesPlace.Add("2 " + Language.LeaguePlace);
-		prizesPlace.Add("3 " + Language.LeaguePlace);
-		prizesPlace.Add("4-10 " + Language.LeaguePlace);
-		prizesPlace.Add("11-100 " + Language.LeaguePlace);
-		prizesPlace.Add("101-300 " + Language.LeaguePlace);
+		prizesPlace.Add(SpanishText.Active ? char.ToUpper(Language.LeaguePlace[0]) + Language.LeaguePlace.Substring(1) + " " + "1" : "1 " + Language.LeaguePlace);
+		prizesPlace.Add(SpanishText.Active ? char.ToUpper(Language.LeaguePlace[0]) + Language.LeaguePlace.Substring(1) + " " + "2" : "2 " + Language.LeaguePlace);
+		prizesPlace.Add(SpanishText.Active ? char.ToUpper(Language.LeaguePlace[0]) + Language.LeaguePlace.Substring(1) + " " + "3" : "3 " + Language.LeaguePlace);
+		prizesPlace.Add(SpanishText.Active ? char.ToUpper(Language.LeaguePlace[0]) + Language.LeaguePlace.Substring(1) + " " + "4-10" : "4-10 " + Language.LeaguePlace);
+		prizesPlace.Add(SpanishText.Active ? char.ToUpper(Language.LeaguePlace[0]) + Language.LeaguePlace.Substring(1) + " " + "11-100" : "11-100 " + Language.LeaguePlace);
+		prizesPlace.Add(SpanishText.Active ? char.ToUpper(Language.LeaguePlace[0]) + Language.LeaguePlace.Substring(1) + " 101-300" : "101-300 " + Language.LeaguePlace);
 	}
 
 	public override void Draw(CW.UI.UiDraw ui)

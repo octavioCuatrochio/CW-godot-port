@@ -129,11 +129,8 @@ internal class EntityNetPlayer : BaseNetPlayer
 
 	public static bool IsClientPlayer(int playerId)
 	{
-		Assembly callingAssembly = Assembly.GetCallingAssembly();
-		if (!callingAssembly.Equals(Assembly.GetExecutingAssembly()))
-		{
-			CW.Port.Routine.Start(Peer.ClientGame, SingletoneComponent<Main>.Instance.TakeAndSendScreenshot("rcl", Main.UserInfo.userID));
-		}
+		// port (REWRITE.md): the original anti-cheat check here ("rcl": screenshot when called from another assembly)
+		// walked the stack on every call. Game and engine are one assembly in the port, so it never fired.
 		return playerId <= (int)CVars.ClientPlayerId;
 	}
 

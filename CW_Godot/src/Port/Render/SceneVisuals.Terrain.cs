@@ -143,7 +143,7 @@ namespace CW.Port
 				var um = new Material(Shader.Find("Nature/Terrain/Diffuse")) { name = "TerrainFirstPass" };
 				var alpha = td.m_Alphamaps[0]; Texture2D control;
 				if (alpha.m_PreFlipped) { alpha.wrapMode = TextureWrapMode.Clamp; control = alpha; }   // baked PNG (1.5): already top-down
-				else { var ci = alpha.GodotTexture.GetImage(); ci.FlipY(); control = new Texture2D(ci.GetWidth(), ci.GetHeight()) { m_Godot = G.ImageTexture.CreateFromImage(ci), wrapMode = TextureWrapMode.Clamp, name = "alphamap0" }; }
+				else { var ci = RenderThread.Snap(alpha.GodotTexture.GetImage()); ci.FlipY(); control = new Texture2D(ci.GetWidth(), ci.GetHeight()) { m_Godot = G.ImageTexture.CreateFromImage(ci), wrapMode = TextureWrapMode.Clamp, name = "alphamap0" }; }
 				um.SetTexture("_Control", control);
 				for (int i = 0; i < td.splatPrototypes.Length; i++)
 				{

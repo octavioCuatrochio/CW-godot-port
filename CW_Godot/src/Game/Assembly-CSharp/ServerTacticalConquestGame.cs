@@ -34,6 +34,8 @@ internal class ServerTacticalConquestGame : BaseServerGame
 
 	private TacticalPoint[] tacticalPoints;
 
+	public TacticalPoint[] TacticalPoints => tacticalPoints;
+
 	private System.Random randomSpawn = new System.Random();
 
 	protected bool hasBears => BearCount() != 0;

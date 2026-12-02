@@ -205,6 +205,7 @@ internal class MasteringMod
 		JSON.ReadWrite(dict, "muzzle_type", ref _barrelDeviceTypeAsInt, isWrite);
 		JSON.ReadWrite(dict, "tactical_type", ref _tacticalDeviceTypeAsInt, isWrite);
 		JSON.ReadWrite(dict, "ammo_type", ref _ammoTypeAsInt, isWrite);
+		if (!isWrite) SpanishTables.Mod(Id, ref FullName, ref ShortName, ref Description);
 	}
 
 	public override string ToString()

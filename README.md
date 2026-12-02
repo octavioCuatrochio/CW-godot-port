@@ -29,7 +29,10 @@ playable in Godot and looking the same as the original.
 ## Docs
 
 - [`AGENTS.md`](AGENTS.md): instructions for agents working here
+- [`BOTS.md`](BOTS.md): the server-side bots (design, code, settings, open items)
 - [`REMASTERED.md`](REMASTERED.md): the remaster's architecture (servers, accounts, profile import) in one place
+- [`HOTSPOTS.md`](HOTSPOTS.md): static analysis of the remaining per-frame, GC, network, UI, GPU and backend
+  hotspots, with file:line evidence
 - [`HISTORY.md`](HISTORY.md): everything recorded so far: working guide (layout, paths, tools, build and test),
   progress logs, plans, and the converter, PhysX, RakNet, anti-cheat and executable records
 

@@ -9,6 +9,10 @@ using CW.UI;
 [AddComponentMenu("Scripts/GUI/MatchResultGUI")]
 internal class MatchResultGUI : Form, CW.UI.INativeDraw
 {
+	private readonly List<MatchResultPlayerData> _bearList = new List<MatchResultPlayerData>();
+
+	private readonly List<MatchResultPlayerData> _usecList = new List<MatchResultPlayerData>();
+
 	/// the native draw target (CW.UI.UiDraw.Current) for helpers drawing outside Draw
 	private static CW.UI.UiDraw ui => CW.UI.UiDraw.Current;
 
@@ -662,8 +666,11 @@ internal class MatchResultGUI : Form, CW.UI.INativeDraw
 			}
 			else
 			{
-				List<MatchResultPlayerData> list = new List<MatchResultPlayerData>();
-				List<MatchResultPlayerData> list2 = new List<MatchResultPlayerData>();
+				// perf (HOTSPOTS H20): two reused lists instead of two new ones per frame (same contents, same sort)
+				List<MatchResultPlayerData> list = _bearList;
+				List<MatchResultPlayerData> list2 = _usecList;
+				list.Clear();
+				list2.Clear();
 				for (int j = 0; j < results.players.Length; j++)
 				{
 					if (!results.players[j].spectactor)

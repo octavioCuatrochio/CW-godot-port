@@ -41,7 +41,20 @@ using CW.UI;
 		public static void ResetInputAxes() { s_MouseDeltaFrame = Vector2.zero; }   // not used by the game
 
 		// InputManager axes (ProjectSettings/InputManager.asset)
-		static Dictionary<string, string> Axis(string name) => ProjectSettingsData.InputAxes.FirstOrDefault(a => a.TryGetValue("m_Name", out var n) && n == name);
+		// perf: by name (the first axis of that name, as the linear search found), rebuilt if the list grows
+		static readonly Dictionary<string, Dictionary<string, string>> s_AxisByName = new();
+		static int s_AxisByNameCount = -1;
+		static Dictionary<string, string> Axis(string name)
+		{
+			var axes = ProjectSettingsData.InputAxes;
+			if (s_AxisByNameCount != axes.Count)
+			{
+				s_AxisByName.Clear();
+				foreach (var a in axes) if (a.TryGetValue("m_Name", out var n) && n != null) s_AxisByName.TryAdd(n, a);
+				s_AxisByNameCount = axes.Count;
+			}
+			return name != null && s_AxisByName.TryGetValue(name, out var r) ? r : null;
+		}
 		/// key axes: Unity's smoothed value (sensitivity/gravity/snap, NativeInput); mouse axes as GetAxisRaw
 		public static float GetAxis(string axisName)
 		{
@@ -53,9 +66,9 @@ using CW.UI;
 		public static float GetAxisRaw(string axisName)
 		{
 			var a = Axis(axisName); if (a == null) throw new ArgumentException($"Input Axis {axisName} is not setup.");
-			float sens = float.Parse(a.GetValueOrDefault("sensitivity", "1"), System.Globalization.CultureInfo.InvariantCulture);
+			float sens = NativeInput.ParseF(a.GetValueOrDefault("sensitivity", "1"));   // HOTSPOTS H29: memoised parses
 			bool inv = a.GetValueOrDefault("invert", "0") == "1";
-			int type = int.Parse(a.GetValueOrDefault("type", "0")); int axis = int.Parse(a.GetValueOrDefault("axis", "0"));
+			int type = NativeInput.ParseI(a.GetValueOrDefault("type", "0")); int axis = NativeInput.ParseI(a.GetValueOrDefault("axis", "0"));
 			float v = 0f;
 			if (type == 1) v = axis == 0 ? s_MouseDeltaFrame.x : axis == 1 ? s_MouseDeltaFrame.y : s_ScrollFrame.y; // mouse movement: pixels * sensitivity
 			else if (type == 0)

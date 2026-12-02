@@ -1,0 +1,190 @@
+760|Experiencia doble
+761|Duplica los puntos de experiencia que obtienes
+762|Duplica la experiencia que obtienes en la partida. Se acumula con otros potenciadores de experiencia.\n\n
+763|Experiencia triple
+764|Triplica los puntos de experiencia que obtienes
+765|Triplica la experiencia que obtienes en la partida. Se acumula con otros potenciadores de experiencia, pero sustituye a la habilidad Experiencia doble\n\n
+766|Especialista en W-tasks
+767|W-tasks completadas el doble de rápido
+768|Especialista en logros
+769|Logros completados el doble de rápido
+770|!Cazador de USEC
+771|Daño por impacto contra USEC aumentado un 10%
+772|Conocer los puntos débiles de los USEC permite causarles más daño
+773|!Cazador de BEAR
+774|Daño por impacto contra BEAR aumentado un 10%
+775|Conocer los puntos débiles de los BEAR permite causarles más daño
+776|!Especialista en habilidades
+777|Un punto de habilidad (SP) adicional en los niveles 5, 10, 15, 20, etc.
+778|Experiencia cercana a la muerte
+779|De 1,1x a 2,2x de experiencia obtenida
+780|Cuanta menos salud (<20), más experiencia obtienes
+781|Guerrero nocturno
+782|Créditos ganados en la partida aumentados un 30%
+783|Al jugar de noche (de 2.00 a 8.00) recibes un bonus de créditos
+784|!Comerciante
+785|Coste de las armas de créditos reducido un 20%
+786|Las dotes de un comerciante experimentado consiguen descuento en las armas de créditos
+787|!Intocable
+788|5 segundos de invulnerabilidad tras reaparecer
+789|Reaparición rápida
+790|Menos tiempo entre reapariciones (en partidas sin rondas)
+791|Acceso instantáneo a esta arma
+792|Armas intermedias exclusivas para el explorador en el equipamiento SPEC. El arma más silenciosa del juego
+793|!+5 LP
+794|yt
+795|jhut
+796|!Conservar 5 LP
+797|yrr
+798|d
+799|EFD de clan
+800|+1 granada EFD para los compañeros de clan
+801|Granada EFD adicional para los compañeros de clan
+802|Daño de clan
+803|+4 al daño del arma principal de todos los compañeros de clan
+804|Entrenamiento táctico y técnico adicional para clanes.
+805|Blindaje de clan
+806|+20 puntos de blindaje para los compañeros de clan
+807|Cada compañero de clan recibe placas de blindaje nuevas.
+808|Líder I
+809|Entrenamiento básico del líder del clan.
+810|+20% de EXP cuando el líder de tu clan está en la partida.
+811|Líder II
+812|+20 de salud
+813|+20 de salud cuando el líder de tu clan está en la partida.
+814|Líder III
+815|Regeneración de salud
+816|Todos los compañeros de clan regeneran salud (2 de salud/s) si están cerca del líder del clan (< 2 metros)
+817|Bonus del cliente I
+818|+5% de EXP de bonus en la contribución de cada miembro del clan
+819|El cliente transfiere EXP y créditos de clan adicionales por cada compañero de clan al final de la partida.
+820|Bonus del cliente II
+821|+10% de EXP de bonus en la contribución de cada miembro del clan
+822|El cliente transfiere más EXP y créditos de clan por cada compañero de clan al final de la partida.
+823|Bonus del cliente III
+824|+20% de EXP de bonus en la contribución de cada miembro del clan
+825|La lealtad se agradece. Recibes aún más EXP y créditos de clan
+826|Especialización de explorador I
+827|+50% de tiempo activo del sonar, +10 de precisión
+828|Entrenamiento especial de clan para exploradores
+829|Especialización de explorador II
+830|Los exploradores del clan reciben prismáticos
+831|Todos los exploradores del clan reciben prismáticos con zoom regulable (tecla B)
+832|Especialización de explorador III
+833|Identificación visual de objetivos
+834|Función adicional de los prismáticos: identificación de enemigos.
+835|Especialización de asalto I
+836|+7 de penetración, +1 cargador para el arma principal
+837|Cargador adicional y munición de mayor penetración para los operadores de asalto del clan.
+838|Especialización de asalto II
+839|Gafas de visión térmica
+840|Todos los operadores de la clase asalto reciben gafas de visión térmica (tecla B)
+841|Especialización de asalto III
+842|Identificación amigo-enemigo
+843|Capacidad técnica de identificar a los compañeros con la visión térmica.
+844|Especialización de francotirador I
+845|+7 de movilidad, +30% de EXP
+846|Entrenamiento especial de francotirador para clanes
+847|Especialización de francotirador II
+848|Óptica antirreflejos
+849|Todos los francotiradores reciben una rejilla antirreflejos.
+850|Especialización de francotirador III
+851|Óptica regulable
+852|Permite cambiar los aumentos de la óptica del fusil de francotirador (tecla B)
+853|Especialización de destructor I
+854|+20 de blindaje y +15 de salud
+855|Entrenamientos avanzados para destructores que aumentan sus capacidades físicas
+856|Especialización de destructor II
+857|Preparación física adicional de los destructores del clan.
+858|Especialización de destructor III
+859|Reabastecimiento de munición
+860|Permite reabastecer de munición a tus compañeros de clan.
+861|Especialización de armero I
+862|Apoyo más rápido, +10 al daño del arma principal
+863|El armero necesita menos bajas para conseguir dispositivos de apoyo, y además +10 al daño del arma principal.
+864|Especialización de armero II
+865|Colocación/desactivación rápida, captura de puntos rápida.
+866|Velocidad de colocación/desactivación de la baliza duplicada y captura de puntos tácticos el doble de rápida.
+867|Especialización de armero III
+868|Captura de puntos tácticos en solitario
+869|El armero del clan puede capturar/neutralizar un punto táctico él solo.
+870|Instrucción de clan I
+871|+5 de salud
+872|Entrenamiento básico de clan centrado en ejercicios físicos.
+873|Instrucción de clan II
+874|+10% de EXP por bajas contra otros clanes
+875|Entrenamiento avanzado de clan centrado en neutralizar a otros clanes.
+876|Instrucción de clan III
+877|+4 de movilidad
+878|Entrenamiento especial de clan centrado en la velocidad de movimiento.
+879|Instrucción de clan IV
+880|EXP completa por asistencias
+881|Uno para todos y todos para uno: recibes toda la EXP de la baja en las asistencias.
+882|Victoria patrocinada
+883|Créditos adicionales.
+884|Con la victoria de tu equipo, el saldo de tu clan recibe el doble de créditos.
+885|Captura táctica
+886|+10% de EXP por capturar/neutralizar puntos para todos los compañeros de clan.
+887|Entrenamiento especial centrado en capturar y neutralizar puntos tácticos en el modo TC.
+888|Equipo sólido
+889|Oído mejorado, pasos el doble de silenciosos
+890|Bonus adicionales para los compañeros de clan del equipo cuando las 5 clases de jugador están en la partida.
+891|Influencia del armero
+892|Menor desgaste de las armas
+893|Cuando hay un armero en el equipo, todos los compañeros de clan desgastan sus armas la mitad
+894|paquete premium de potenciadores (¡precio especial!)
+895|¡Acelera tu progreso con experiencia triple, exp cercana a la muerte, exp nocturna y exp adicional por rachas de bajas! ¡Mira qué precio!
+896|caja de asalto básica
+897|caja de créditos básica
+898|caja de potenciadores
+899|caja de créditos avanzada
+900|caja de asalto silencioso
+901|caja de créditos nocturna
+902|caja de potenciación de experiencia
+903|caja de potenciación de tareas
+904|caja del dominador
+905|caja del ejecutor
+906|caja derringer
+907|paquete de potenciadores prolongado
+908|Paquete de créditos superrentable
+909|Caja de guerra de clanes
+910|caja de francotirador avanzada
+911|caja de protección especial
+912|VIEJA ESCUELA
+913|Haz 600 bajas con pistolas
+914|PISTOLERO
+915|Haz 900 bajas con fusiles de asalto
+916|CAZADOR
+917|Haz 600 bajas con escopetas
+918|JÄGER
+919|Haz 50 bajas dobles con la Izh-43
+920|ÁNGEL DE LA MUERTE
+921|Haz 700 disparos lejanos con fusiles de francotirador
+922|FILO CORTANTE
+923|Haz 300 bajas con cuchillo
+924|DESTRUCTOR
+925|Haz 150 bajas con granada
+926|OPERADOR
+927|Gana 75 partidas de Target Designation
+928|CORREDOR DE SOMBRAS
+929|Haz 200 disparos a la cabeza con armas silenciadas
+930|CONTRATISTA
+931|Consigue 100 victorias de equipo
+932|SPETSNAZ
+933|Haz 100 bajas dobles al borde de la muerte
+934|ARMERO DE 1.ª CLASE
+935|Completa 20 w-tasks
+936|ARMERO DE 2.ª CLASE
+937|Completa 10 w-tasks
+938|ARMERO DE 3.ª CLASE
+939|Completa 3 w-tasks
+940|ASESINO TRIPLE
+941|Haz 50 bajas triples
+942|FRANCOTIRADOR
+943|Haz 100 bajas dobles con fusiles de francotirador
+944|NÉMESIS
+945|Haz 75 dobles disparos a la cabeza
+946|VETERANO
+947|Haz 100 PROKills
+948|SUPRESOR
+949|Haz 1000 bajas con ametralladoras

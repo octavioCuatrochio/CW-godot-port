@@ -20,10 +20,15 @@ namespace CW.Port
 		}
 		internal static void Apply(Renderer r)
 		{
-			if (r.m_Godot != null && G.GodotObject.IsInstanceValid(r.m_Godot)) r.m_Godot.Layers = (1u << Bit(r.gameObject.layer)) | (r.castShadows ? CasterBits | SpotCasterBit | PointCasterBit : 0u);
+			if (r.m_Godot != null && G.GodotObject.IsInstanceValid(r.m_Godot))
+			{
+				uint mask = (1u << Bit(r.gameObject.layer)) | (r.castShadows ? CasterBits | SpotCasterBit | PointCasterBit : 0u);
+				if (r.m_Godot.Layers != mask) { r.m_Godot.Layers = mask; ShadowCache.GlobalSet("render layers"); }   // which cameras see it changed
+			}
 			int layer = r.gameObject.layer;
 			if (!s_ByLayer.TryGetValue(layer, out var list)) s_ByLayer[layer] = list = new HashSet<Renderer>();
 			list.Add(r);
+			ShadowCache.Register(r);   // spot/point caster bits: shadow maps re-render when it changes
 			if (s_Cull[layer] > 0f) SetRange(r, s_Cull[layer]);   // camera layerCullDistances already in force
 		}
 
@@ -35,7 +40,7 @@ namespace CW.Port
 		static Camera s_CullCam;
 		static void SetRange(Renderer r, float d)
 		{
-			if (r.m_Godot is G.GeometryInstance3D gi && G.GodotObject.IsInstanceValid(gi) && !Mathf.Approximately(gi.VisibilityRangeEnd, d)) gi.VisibilityRangeEnd = d;
+			if (r.m_Godot is G.GeometryInstance3D gi && G.GodotObject.IsInstanceValid(gi) && !Mathf.Approximately(gi.VisibilityRangeEnd, d)) { ShadowCache.GlobalSet("cull range"); gi.VisibilityRangeEnd = d; }
 		}
 		internal static void SyncCullDistances(Camera cam)
 		{

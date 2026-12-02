@@ -11,11 +11,20 @@
     <Optimize>true</Optimize>
     <!-- decompiled game code: keep warnings from drowning real errors -->
     <EnableUnsafeBinaryFormatterSerialization>true</EnableUnsafeBinaryFormatterSerialization>
+    <!-- REWRITE.md (4 cores): server GC, 4 heaps, concurrent. Workstation GC paused the game ~14 ms per collection,
+         ~1.6 collections/s in a bay7 match (a 1.3 GB heap scanned on one thread); this collects in parallel with larger
+         budgets (no collection at all in 10 s of the same match). Applies where the game's runtimeconfig is used
+         (exported builds); runs with the editor binary get it from play.sh (DOTNET_gcServer). -->
+    <ServerGarbageCollection>true</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
     <NoWarn>$(NoWarn);SYSLIB0011;CS0108;CS0114;CS0162;CS0168;CS0169;CS0219;CS0414;CS0649;CS0618;CS0672;CS8981</NoWarn>
   </PropertyGroup>
   <!-- dev: `dotnet build -p:CwSkip=path/File.cs` leaves a work-in-progress file out of the build -->
   <ItemGroup Condition="'$(CwSkip)' != ''">
     <Compile Remove="$(CwSkip)" />
+  </ItemGroup>
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.HeapCount" Value="4" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="System.CodeDom" Version="9.0.0" />

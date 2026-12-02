@@ -66,6 +66,14 @@ internal class GlobalData<T> : IDataDownloader
 		_isDone = true;
 	}
 
+	/// port: a table bundled with the game (res://data/lang/..), parsed as if downloaded
+	public void LoadLocal(string json, string source)
+	{
+		_isSuccess = false;
+		_isDone = false;
+		Success(json, source);
+	}
+
 	private void Failed(Exception e, string url)
 	{
 		CW.Port.Log.Info("Download failed " + url + "\n" + e);

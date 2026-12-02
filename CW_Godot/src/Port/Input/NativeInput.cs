@@ -15,20 +15,22 @@ namespace CW.Port
 	///    digital smoothing (sensitivity, gravity, snap, per frame) with the axis' own values.
 	internal static class NativeInput
 	{
-		static readonly Dictionary<KeyCode, string> s_Actions = new();
+		// perf (REWRITE.md): actions are held as StringNames. Godot's Input calls take a StringName; a C# string converted
+		// on every call allocated one (and registered it with Godot's disposables tracker) per key per frame.
+		static readonly Dictionary<KeyCode, G.StringName> s_Actions = new();
 		static readonly HashSet<KeyCode> s_TapDown = new(), s_TapUp = new(), s_PressedThisFrame = new();
 		static readonly Dictionary<string, float> s_Smoothed = new();
 
-		internal static string ActionFor(KeyCode kc)
+		internal static G.StringName ActionFor(KeyCode kc)
 		{
-			if (s_Actions.TryGetValue(kc, out var name)) return name;
-			name = "unity_key_" + kc;
+			if (s_Actions.TryGetValue(kc, out var sn)) return sn;
+			string name = "unity_key_" + kc;
 			if (!G.InputMap.HasAction(name))
 			{
 				G.InputMap.AddAction(name, 0f);
 				foreach (var ev in Events(kc)) G.InputMap.ActionAddEvent(name, ev);
 			}
-			return s_Actions[kc] = name;
+			return s_Actions[kc] = new G.StringName(name);
 		}
 
 		static IEnumerable<G.InputEvent> Events(KeyCode kc)
@@ -83,8 +85,12 @@ namespace CW.Port
 		internal static void EndFrame() { s_TapDown.Clear(); s_TapUp.Clear(); s_PressedThisFrame.Clear(); }
 
 		// ------------------------------------------------------------ InputManager key axes
-		static string AxisAction(Dictionary<string, string> axis, bool positive)
+		static readonly Dictionary<Dictionary<string, string>, G.StringName[]> s_AxisActions = new();   // per axis: [-, +]
+		static G.StringName AxisAction(Dictionary<string, string> axis, bool positive)
 		{
+			if (!s_AxisActions.TryGetValue(axis, out var names)) s_AxisActions[axis] = names = new G.StringName[2];
+			int i = positive ? 1 : 0;
+			if (names[i] != null) return names[i];
 			string name = "unity_axis_" + axis["m_Name"] + (positive ? "+" : "-");
 			if (!G.InputMap.HasAction(name))
 			{
@@ -95,7 +101,7 @@ namespace CW.Port
 					if (kc != KeyCode.None) foreach (var ev in Events(kc)) G.InputMap.ActionAddEvent(name, ev);
 				}
 			}
-			return name;
+			return names[i] = new G.StringName(name);
 		}
 
 		/// key axis, raw: -1, 0 or 1 (Godot.Input.GetAxis of the axis' negative and positive actions)
@@ -109,14 +115,27 @@ namespace CW.Port
 			return s_Smoothed.TryGetValue(n, out var v) ? v : 0f;
 		}
 
+		// perf (HOTSPOTS H29): the axis table's numbers were parsed for every axis every frame; the parse of each distinct
+		// string is remembered (same values; a string that fails to parse is not cached and throws as before)
+		static readonly Dictionary<string, float> s_ParsedF = new();
+		static readonly Dictionary<string, int> s_ParsedI = new();
+		internal static float ParseF(string s)
+		{
+			if (!s_ParsedF.TryGetValue(s, out var v)) s_ParsedF[s] = v = float.Parse(s, System.Globalization.CultureInfo.InvariantCulture);
+			return v;
+		}
+		internal static int ParseI(string s)
+		{
+			if (!s_ParsedI.TryGetValue(s, out var v)) s_ParsedI[s] = v = int.Parse(s);
+			return v;
+		}
 		internal static void UpdateAxes(IEnumerable<Dictionary<string, string>> axes, float dt)
 		{
-			var inv = System.Globalization.CultureInfo.InvariantCulture;
 			foreach (var a in axes)
 			{
 				if (a.GetValueOrDefault("type", "0") != "0" || !a.TryGetValue("m_Name", out var n)) continue;
 				float target = KeyAxisRaw(a);
-				float sens = float.Parse(a.GetValueOrDefault("sensitivity", "1"), inv), grav = float.Parse(a.GetValueOrDefault("gravity", "0"), inv);
+				float sens = ParseF(a.GetValueOrDefault("sensitivity", "1")), grav = ParseF(a.GetValueOrDefault("gravity", "0"));
 				bool snap = a.GetValueOrDefault("snap", "0") == "1";
 				float v = s_Smoothed.TryGetValue(n, out var cur) ? cur : 0f;
 				if (target != 0f)

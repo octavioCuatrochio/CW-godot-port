@@ -1,0 +1,170 @@
+410|Optimización del peso de los conjuntos y piezas del arma mediante aleaciones ligeras
+411|Cargadores de pistola adicionales
+412|+2 cargadores de pistola
+413|Proporciona al operador cargadores de pistola adicionales
+414|Cargadores de subfusil adicionales
+415|+2 cargadores de subfusil
+416|Equipa al combatiente con cargadores de subfusil adicionales
+417|Munición especial de pistola
+418|+10 puntos al daño de las pistolas
+419|Balas expansivas que causan más daño
+420|Entrenamiento con cuchillo
+421|Golpe de cuchillo 1,5 veces más rápido
+422|Entrenamiento con armas blancas de veteranos spetsnaz
+423|Optimización del peso del grupo de disparo
+424|+8 puntos a la movilidad del arma principal
+425|Procedimientos avanzados para reducir el peso del grupo de disparo del arma
+426|Curso experto de Magpul
+427|-15 puntos al retroceso de las pistolas
+428|Entrenamiento personal con pistola de los mejores expertos de Magpul
+429|Cañón largo I
+430|+10 metros al alcance del arma principal
+431|Modificación básica centrada en alargar el cañón
+432|Maestro de la pistola
+433|Puntos de experiencia por bajas con pistola x1.5
+434|Dominio de las técnicas de manejo de pistola
+435|Cadencia aumentada
+436|+5 puntos a la cadencia del arma principal
+437|Acortamiento del tubo de gases y mayor rigidez del muelle recuperador
+438|Maestro explorador
+439|Puntos de experiencia por bajas con cuchillo x3
+440|Dominio de las habilidades del explorador de reconocimiento más duro
+441|Pistola única
+442|Confirmación de tus habilidades con acceso a una pistola única
+443|Entrenamiento en la sombra
+444|Movimiento silencioso
+445|Habilidad de moverse en silencio gracias a un calzado especial y al entrenamiento
+446|Subfusil único
+447|No disponible por ahora
+448|Confirmación de tus habilidades con acceso a un subfusil único
+449|Resistencia de explorador
+450|+5 puntos de salud
+451|Curso de forma física general para exploradores
+452|Placas de blindaje para extremidades
+453|Daño en las extremidades reducido un 20%
+454|Blindaje ligero de kevlar para proteger brazos y piernas
+455|Entrenamiento físico
+456|Reduce el daño por caída 1,5 veces
+457|Ejercicios físicos y entrenamiento de las fuerzas especiales de las tropas del interior rusas
+458|Preparados biológicos
+459|Regeneración de salud cuando la salud < 20
+460|Conjunto de procedimientos médicos y fármacos para acelerar la curación de heridas
+461|Biopreparados intensivos
+462|Regeneración de salud cuando la salud < 35
+463|Amplía el alcance de las propiedades regenerativas de los medicamentos
+464|Funda de blindaje blando SVS
+465|20 puntos de blindaje
+466|Chaleco ligero de kevlar con poca protección.
+467|LBT 6094
+468|40 puntos de blindaje
+469|Chaleco ligero y cómodo con blindaje de clase 4. Lo usan activamente los Navy SEAL de EE. UU.
+470|Defender-2
+471|60 puntos de blindaje
+472|Modificación del chaleco FORT Defender. Su diseño ligero incluye placas de blindaje de clase 3.
+473|FORT Redut T5
+474|100 puntos de blindaje
+475|Chaleco antibalas de la serie Redut con placas de protección de clase 5
+476|FORT Rosich + casco
+477|150 puntos de blindaje + protección contra 1 disparo a la cabeza
+478|Chaleco antibalas cerametálico de clase 6 + casco de protección reforzada.
+479|Entrenamiento táctico del grupo Alfa
+480|+5 puntos a la velocidad de recarga del arma principal
+481|Curso táctico con el arma principal del grupo antiterrorista Alfa
+482|Cañón largo II
+483|+15 metros al alcance del arma principal
+484|Culata amortiguada
+485|-5 puntos al retroceso del arma principal
+486|La culata lleva un amortiguador de muelle para reducir el retroceso
+487|Resistencia de asalto
+488|Curso de forma física general para operadores de la clase asalto
+489|Más munición para escopetas
+490|+20 cartuchos de escopeta
+491|Proporciona al combatiente cartuchos de escopeta adicionales. Habilidad de alquiler
+492|Cargadores de fusil de asalto adicionales
+493|+2 cargadores de fusil de asalto
+494|Equipa con cargadores adicionales para el fusil de asalto. Habilidad de alquiler
+495|Forma de bala especial
+496|+5 puntos a la penetración del arma principal
+497|Pequeños cambios en la forma de las balas para penetrar más
+498|Chaleco MOLLE
+499|+7 puntos a la velocidad de recarga del arma principal
+500|Proporciona un chaleco con sistema MOLLE que acelera mucho la recarga del arma
+501|Operador táctico de asalto
+502|Zoom adicional al apuntar con las miras mecánicas
+503|Dominio de la puntería precisa con miras mecánicas
+504|Munición FMJ
+505|+5 puntos al daño del arma principal
+506|La munición de camisa metálica completa aumenta el daño de los impactos
+507|Munición de punta blanda
+508|+10 puntos al daño del arma principal
+509|Munición especial con bala de plomo blando que se deforma al impactar
+510|Aligeramiento de escopetas
+511|+15 puntos a la movilidad de las escopetas
+512|Reducción del peso de la escopeta usando materiales más ligeros
+513|Materiales compuestos para fusiles de asalto
+514|Sustitución de las piezas del guardamanos y la empuñadura del fusil de asalto por materiales compuestos ligeros
+515|Estabilización del fuego de fusiles de asalto
+516|Menos dispersión en ráfagas largas
+517|Técnica de tiro con absorción dinámica del retroceso
+518|Maestro de asalto
+519|Puntos de experiencia por bajas con la clase asalto x1.5
+520|El verdadero profesional del asalto intenso
+521|Escopeta única
+522|Confirmación de tus habilidades con acceso a una escopeta única
+523|Fusil de asalto único
+524|Confirmación de tus habilidades con acceso a un fusil de asalto único
+525|!Acceso anticipado a HARDCORE
+526|Permite unirse a partidas HARDCORE sin restricciones de nivel
+527|Canana táctica
+528|+15 puntos a la velocidad de recarga de las escopetas
+529|Una canana adicional en el chaleco táctico facilita cargar la escopeta
+530|Atención I
+531|Muestra en pantalla el sector del que vino el impacto
+532|La habilidad básica de atención y evaluación de la situación de combate permite saber de dónde vino el proyectil que te alcanzó
+533|Atención II
+534|Identificación del arma con la que te dispararon
+535|Comparando el daño de las balas, el operador puede saber con qué arma le dispararon
+536|Atención III
+537|Muestra a los francotiradores enemigos con un destello cuando te apuntan
+538|Entrenamiento especial que permite al operador localizar a los francotiradores enemigos
+539|Detección de blindaje
+540|Muestra el icono de blindaje sobre el enemigo cuando le das en el chaleco
+541|Permite al operador saber si el enemigo lleva chaleco antibalas
+542|Detección garantizada
+543|Marca en pantalla a los operadores enemigos detectados
+544|Habilidad profesional de detección y seguimiento del contacto enemigo
+545|Oído I
+546|Mayor radio de audición para reconocer disparos
+547|Una serie de entrenamientos especiales para reconocer e identificar mejor los disparos
+548|Oído II
+549|Un sonido de impacto claro cuando alcanzas al enemigo
+550|Mejora adicional del oído para controlar los impactos en el blanco
+551|Oído avanzado
+552|Detección de disparos silenciados
+553|Uso de equipo electrónico y acústico especial para captar el sonido al máximo
+554|Concentración al apuntar
+555|Mantén el botón derecho para ganar precisión y zoom
+556|Al apuntar con el arma principal, el operador se concentra en la puntería y mejora la precisión de los disparos
+557|swalk_sniper
+558|Entrenamiento de tiro preciso de Magpul
+559|+3 a la precisión del arma principal
+560|El curso básico de la empresa Magpul se centra en el tiro de precisión
+561|Agarre firme
+562|Retroceso reducido un 20% al apuntar con la mira con armas principales
+563|Técnica de fuego apuntado con menos retroceso gracias a una forma concreta de sujetar el arma
+564|Tiro dinámico
+565|Precisión 1,3 veces mayor al caminar
+566|Entrenamiento de tiro especial con armas principales de los instructores del grupo Alfa. Se centra en ejercicios específicos en movimiento.
+567|rel_sni2
+568|Operador francotirador
+569|Velocidad de apuntado con la mira aumentada un 30%
+570|Conocimientos teóricos de francotirador respaldados por la práctica en operaciones especiales. Solo funciona con armas principales
+571|Curso de tiro de precisión del grupo Alfa
+572|+7 puntos a la precisión de las armas principales
+573|Curso de tiro avanzado del grupo Alfa centrado en el tiro preciso. Solo se aplica a las armas principales
+574|Marcas fluorescentes
+575|Marcas luminosas en las miras mecánicas
+576|Marcas de fósforo para apuntar con más facilidad en la oscuridad
+577|Curso de francotirador K-43
+578|+15 puntos a la precisión de las armas principales
+579|Curso avanzado de francotirador y tiro de precisión impartido por francotiradores spetsnaz

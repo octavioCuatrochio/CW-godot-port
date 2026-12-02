@@ -95,6 +95,7 @@ internal class CamouflageInfo
 
 	public CamouflageInfo()
 	{
+		FullName = SpanishTables.DefaultCamo(FullName);
 	}
 
 	public CamouflageInfo(Dictionary<string, object> dict)
@@ -118,5 +119,6 @@ internal class CamouflageInfo
 		{
 			_scale = 8f;
 		}
+		if (!isWrite) { string desc = null; SpanishTables.Mod(_id, ref FullName, ref ShortName, ref desc); }
 	}
 }

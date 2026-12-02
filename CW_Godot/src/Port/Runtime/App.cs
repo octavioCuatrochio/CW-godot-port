@@ -9,7 +9,10 @@ namespace CW.Port
 	{
 		static int s_TargetFrameRate = -1;   // Unity default: -1 (platform default rate, i.e. unlimited on standalone)
 		/// Unity stores the value as set (reads return it, incl. -1); a value <= 0 means no cap (Godot MaxFps 0).
-		public static int targetFrameRate { get => s_TargetFrameRate; set { s_TargetFrameRate = value; Godot.Engine.MaxFps = System.Math.Max(0, value); } }
+		public static int targetFrameRate { get => s_TargetFrameRate; set { s_TargetFrameRate = value; Godot.Engine.MaxFps = NetPaced ? 0 : System.Math.Max(0, value); } }
+		/// dedicated server: the frame cap is kept by GameNet.PaceFrame (serves the network while it waits), not Godot's MaxFps
+		static bool s_NetPaced;
+		internal static bool NetPaced { get => s_NetPaced; set { s_NetPaced = value; targetFrameRate = s_TargetFrameRate; } }
 		/// Unity quits after the current frame (CWBoot).
 		public static void Quit() => UnityRuntime.QuitRequested = true;
 		/// Standalone player: <exe>_Data next to the executable; the port keeps it under Godot's user dir.

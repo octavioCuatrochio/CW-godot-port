@@ -209,6 +209,7 @@ internal class Globals : SingletoneComponent<Globals>, Convertible
 			{
 				ELanguage.RU => dataWeapons.Data, 
 				ELanguage.EN => dataWeapons2ndLang.Data, 
+				ELanguage.ES => SpanishTables.Weapons ?? dataWeapons2ndLang.Data, 
 				_ => dataWeapons2ndLang.Data, 
 			};
 		}
@@ -226,6 +227,7 @@ internal class Globals : SingletoneComponent<Globals>, Convertible
 			{
 				ELanguage.RU => dataAchievements.Data, 
 				ELanguage.EN => dataAchievements2ndLang.Data, 
+				ELanguage.ES => SpanishTables.Achievements ?? dataAchievements2ndLang.Data, 
 				_ => dataAchievements2ndLang.Data, 
 			};
 		}
@@ -243,6 +245,7 @@ internal class Globals : SingletoneComponent<Globals>, Convertible
 			{
 				ELanguage.RU => dataSkills.Data, 
 				ELanguage.EN => dataSkills2ndLang.Data, 
+				ELanguage.ES => SpanishTables.Skills ?? dataSkills2ndLang.Data, 
 				_ => dataSkills2ndLang.Data, 
 			};
 		}
@@ -260,6 +263,7 @@ internal class Globals : SingletoneComponent<Globals>, Convertible
 			{
 				ELanguage.RU => dataClanskills.Data, 
 				ELanguage.EN => dataClanskills2ndLang.Data, 
+				ELanguage.ES => SpanishTables.Clanskills ?? dataClanskills2ndLang.Data, 
 				_ => dataClanskills2ndLang.Data, 
 			};
 		}
@@ -277,6 +281,7 @@ internal class Globals : SingletoneComponent<Globals>, Convertible
 			{
 				ELanguage.RU => dataHints.Data, 
 				ELanguage.EN => dataHints2ndLang.Data, 
+				ELanguage.ES => SpanishTables.Hints ?? dataHints2ndLang.Data, 
 				_ => dataHints2ndLang.Data, 
 			};
 		}
@@ -294,6 +299,7 @@ internal class Globals : SingletoneComponent<Globals>, Convertible
 			{
 				ELanguage.RU => dataTasks.Data, 
 				ELanguage.EN => dataTasks2ndLang.Data, 
+				ELanguage.ES => SpanishTables.Tasks ?? dataTasks2ndLang.Data, 
 				_ => dataTasks2ndLang.Data, 
 			};
 		}
@@ -311,6 +317,7 @@ internal class Globals : SingletoneComponent<Globals>, Convertible
 			{
 				ELanguage.RU => dataBoxes.Data, 
 				ELanguage.EN => dataBoxes2ndLang.Data, 
+				ELanguage.ES => SpanishTables.Boxes ?? dataBoxes2ndLang.Data, 
 				_ => dataBoxes2ndLang.Data, 
 			};
 		}

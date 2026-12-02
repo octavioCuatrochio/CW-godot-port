@@ -25,11 +25,11 @@ namespace CW.Port
 		public static void EnableKeyword(string keyword) { if (keyword != null) s_Keywords.Add(keyword); }
 		public static void DisableKeyword(string keyword) { if (keyword != null) s_Keywords.Remove(keyword); }
 		public static bool IsKeywordEnabled(string keyword) => keyword != null && s_Keywords.Contains(keyword);
-		public static void SetGlobalColor(string propertyName, Color color) { Material.s_Globals[propertyName] = color; GeneratedShaders.OnGlobalChanged(propertyName, color); }
-		public static void SetGlobalFloat(string propertyName, float value) { Material.s_Globals[propertyName] = value; GeneratedShaders.OnGlobalChanged(propertyName, value); }
-		public static void SetGlobalTexture(string propertyName, Texture tex) { Material.s_Globals[propertyName] = tex; GeneratedShaders.OnGlobalChanged(propertyName, tex); }
-		public static void SetGlobalVector(string propertyName, Vector4 vec) { vec = CW.Port.UnitySpace.ShaderVector(propertyName, vec); Material.s_Globals[propertyName] = vec; GeneratedShaders.OnGlobalChanged(propertyName, vec); }
-		public static void SetGlobalMatrix(string propertyName, Matrix4x4 mat) => Material.s_Globals[propertyName] = CW.Port.UnitySpace.ShaderMatrix(propertyName, mat);
+		public static void SetGlobalColor(string propertyName, Color color) { CW.Port.ShadowCache.GlobalSet(propertyName); Material.s_Globals[propertyName] = color; GeneratedShaders.OnGlobalChanged(propertyName, color); }
+		public static void SetGlobalFloat(string propertyName, float value) { CW.Port.ShadowCache.GlobalSet(propertyName); Material.s_Globals[propertyName] = value; GeneratedShaders.OnGlobalChanged(propertyName, value); }
+		public static void SetGlobalTexture(string propertyName, Texture tex) { CW.Port.ShadowCache.GlobalSet(propertyName); Material.s_Globals[propertyName] = tex; GeneratedShaders.OnGlobalChanged(propertyName, tex); }
+		public static void SetGlobalVector(string propertyName, Vector4 vec) { CW.Port.ShadowCache.GlobalSet(propertyName); vec = CW.Port.UnitySpace.ShaderVector(propertyName, vec); Material.s_Globals[propertyName] = vec; GeneratedShaders.OnGlobalChanged(propertyName, vec); }
+		public static void SetGlobalMatrix(string propertyName, Matrix4x4 mat) { CW.Port.ShadowCache.GlobalSet(propertyName); Material.s_Globals[propertyName] = CW.Port.UnitySpace.ShaderMatrix(propertyName, mat); }
 	}
 
 	/// Unity Material: named properties (as in the .mat asset) + optional Godot material it drives.
@@ -44,6 +44,7 @@ namespace CW.Port
 		internal event Action Changed;
 		Shader m_Shader;
 		public Material(Shader shader) { m_Shader = shader; }
+		internal int m_Version;   // bumped by every property/shader change (ShadowCache: a caster's look changed)
 		public Material(Material source) { if (source == null) return; m_Shader = source.m_Shader; foreach (var kv in source.m_Props) m_Props[kv.Key] = kv.Value; foreach (var kv in source.m_TexST) m_TexST[kv.Key] = kv.Value; foreach (var k in source.m_Keywords) m_Keywords.Add(k); m_Godot = source.m_Godot?.Duplicate() as Godot.Material; name = source.name; renderQueue = source.renderQueue; m_CustomRenderQueue = source.m_CustomRenderQueue; }
 		/// Unity compiles ShaderLab source at run time. The game's runtime sources (SunOnGlass, Thermal, GUIMaskTex) are generated
 		/// ahead of time from their strings (_tools/runtime_shaders, arb2gd): the shader is found by the name in the source. A
@@ -65,7 +66,7 @@ namespace CW.Port
 				if (ok) m_Props["_CWConstant"] = new Color(v[0], v[1], v[2], v[3]);
 			}
 		}
-		public Shader shader { get => m_Shader; set { m_Shader = value; Changed?.Invoke(); } }
+		public Shader shader { get => m_Shader; set { m_Shader = value; m_Version++; Changed?.Invoke(); } }
 		public Color color { get => GetColor("_Color"); set => SetColor("_Color", value); }
 		public Texture mainTexture { get => GetTexture("_MainTex"); set => SetTexture("_MainTex", value); }
 		public Vector2 mainTextureOffset { get => GetTextureOffset("_MainTex"); set => SetTextureOffset("_MainTex", value); }
@@ -77,24 +78,24 @@ namespace CW.Port
 		public bool SetPass(int pass) { s_CurrentPass = this; s_CurrentPassIndex = pass; return true; }
 		readonly HashSet<string> m_Keywords = new();
 		public string[] shaderKeywords { get => m_Keywords.ToArray(); set { m_Keywords.Clear(); if (value != null) foreach (var k in value) m_Keywords.Add(k); } }
-		public void EnableKeyword(string k) { if (k != null && m_Keywords.Add(k)) Changed?.Invoke(); }
-		public void DisableKeyword(string k) { if (k != null && m_Keywords.Remove(k)) Changed?.Invoke(); }
+		public void EnableKeyword(string k) { if (k != null && m_Keywords.Add(k)) m_Version++; Changed?.Invoke(); }
+		public void DisableKeyword(string k) { if (k != null && m_Keywords.Remove(k)) m_Version++; Changed?.Invoke(); }
 		public bool HasProperty(string n) => m_Props.ContainsKey(n);
-		public void SetColor(string n, Color c) { m_Props[n] = c; Changed?.Invoke(); }
+		public void SetColor(string n, Color c) { m_Props[n] = c; m_Version++; Changed?.Invoke(); }
 		public Color GetColor(string n) => m_Props.TryGetValue(n, out var v) && v is Color c ? c : (n == "_Color" ? Color.white : Color.clear);
-		public void SetVector(string n, Vector4 v) { m_Props[n] = CW.Port.UnitySpace.ShaderVector(n, v); Changed?.Invoke(); }
+		public void SetVector(string n, Vector4 v) { m_Props[n] = CW.Port.UnitySpace.ShaderVector(n, v); m_Version++; Changed?.Invoke(); }
 		public Vector4 GetVector(string n) => m_Props.TryGetValue(n, out var v) ? v switch { Vector4 x => x, Color c => (Vector4)c, _ => Vector4.zero } : Vector4.zero;
-		public void SetFloat(string n, float f) { m_Props[n] = f; Changed?.Invoke(); }
+		public void SetFloat(string n, float f) { m_Props[n] = f; m_Version++; Changed?.Invoke(); }
 		public float GetFloat(string n) => m_Props.TryGetValue(n, out var v) && v is float f ? f : 0f;
 		public void SetInt(string n, int i) => SetFloat(n, i);
 		public int GetInt(string n) => (int)GetFloat(n);
-		public void SetTexture(string n, Texture t) { m_Props[n] = t; Changed?.Invoke(); }
+		public void SetTexture(string n, Texture t) { m_Props[n] = t; m_Version++; Changed?.Invoke(); }
 		public Texture GetTexture(string n) => m_Props.TryGetValue(n, out var v) ? v as Texture : null;
-		public void SetMatrix(string n, Matrix4x4 m) { m_Props[n] = CW.Port.UnitySpace.ShaderMatrix(n, m); Changed?.Invoke(); }
+		public void SetMatrix(string n, Matrix4x4 m) { m_Props[n] = CW.Port.UnitySpace.ShaderMatrix(n, m); m_Version++; Changed?.Invoke(); }
 		public Matrix4x4 GetMatrix(string n) => m_Props.TryGetValue(n, out var v) && v is Matrix4x4 m ? m : Matrix4x4.identity;
-		public void SetTextureOffset(string n, Vector2 o) { (Vector2 scale, Vector2 offset) st = m_TexST.TryGetValue(n, out var x) ? x : (Vector2.one, Vector2.zero); m_TexST[n] = (st.scale, o); Changed?.Invoke(); }
+		public void SetTextureOffset(string n, Vector2 o) { (Vector2 scale, Vector2 offset) st = m_TexST.TryGetValue(n, out var x) ? x : (Vector2.one, Vector2.zero); m_TexST[n] = (st.scale, o); m_Version++; Changed?.Invoke(); }
 		public Vector2 GetTextureOffset(string n) => m_TexST.TryGetValue(n, out var x) ? x.offset : Vector2.zero;
-		public void SetTextureScale(string n, Vector2 s) { (Vector2 scale, Vector2 offset) st = m_TexST.TryGetValue(n, out var x) ? x : (Vector2.one, Vector2.zero); m_TexST[n] = (s, st.offset); Changed?.Invoke(); }
+		public void SetTextureScale(string n, Vector2 s) { (Vector2 scale, Vector2 offset) st = m_TexST.TryGetValue(n, out var x) ? x : (Vector2.one, Vector2.zero); m_TexST[n] = (s, st.offset); m_Version++; Changed?.Invoke(); }
 		public Vector2 GetTextureScale(string n) => m_TexST.TryGetValue(n, out var x) ? x.scale : Vector2.one;
 		public string GetTag(string tag, bool searchFallbacks, string defaultValue = "") => defaultValue;
 		public void Lerp(Material start, Material end, float t) { }

@@ -18,6 +18,8 @@ internal class BaseServerGame : BaseGame
 
 	protected List<ServerEntity> serverEntities = new List<ServerEntity>();
 
+	public List<ServerEntity> ServerEntities => serverEntities;
+
 	public int iBearCount;
 
 	public int iUsecCount;
@@ -64,7 +66,7 @@ internal class BaseServerGame : BaseGame
 	{
 		get
 		{
-			if (PlayerCount >= Main.GameModeInfo.playersRequiredForExp)
+			if (HumanPlayerCount >= Main.GameModeInfo.playersRequiredForExp)
 			{
 				return true;
 			}
@@ -72,7 +74,46 @@ internal class BaseServerGame : BaseGame
 		}
 	}
 
-	public bool tasksEnabled => PlayerCount >= Main.GameModeInfo.playersRequiredForTasks;
+	public bool tasksEnabled => HumanPlayerCount >= Main.GameModeInfo.playersRequiredForTasks;
+
+	/// players in a team, bots not counted: experience and tasks need enough humans (bots must not be farmable)
+	public int HumanPlayerCount
+	{
+		get
+		{
+			int num = 0;
+			for (int i = 0; i < serverNetPlayers.Count; i++)
+			{
+				if (!(serverNetPlayers[i] == null) && !serverNetPlayers[i].IsSpectactor && !serverNetPlayers[i].IsBot)
+				{
+					num++;
+				}
+			}
+			return num;
+		}
+	}
+
+	/// a server player for a bot (CW.Bots.BotManager): AddPlayer without the profile load; the caller runs InitBot
+	public ServerNetPlayer SpawnBotPlayer()
+	{
+		if (!slot.HaveSlot)
+		{
+			return null;
+		}
+		ServerNetPlayer component = SingletoneForm<PoolManager>.Instance["server_user"].Spawn().GetComponent<ServerNetPlayer>();
+		component.transform.parent = transform;
+		component.GetComponent<PoolItem>().AutoDespawn(60f);
+		component.InitializeNetwork(new ServerCmdCollector(), GameNet.AllocateViewId(), GameNet.AllocateViewId(), slot.Spawn());
+		component.guid = "bot";
+		component.IsBot = true;
+		component.CreateViews();
+		component.DisableViews();
+		component.UserInfo.userID = IDUtil.BotID;
+		component.playerInfo.playerID = Peer.ServerGame.NextEntityID;
+		component.playerInfo.userID = IDUtil.BotID;
+		loadNetPlayers.Add(component);
+		return component;
+	}
 
 	public bool IsFull => PlayerCount >= Main.HostInfo.MaxPlayers;
 
@@ -1418,6 +1459,7 @@ internal class BaseServerGame : BaseGame
 		{
 			UpdateMatch();
 		}
+		CW.Bots.BotManager.Tick(this);
 		foreach (ServerNetPlayer serverNetPlayer in serverNetPlayers)
 		{
 			serverNetPlayer.CallFixedUpdate();
@@ -1564,6 +1606,18 @@ internal class BaseServerGame : BaseGame
 			{
 				continue;
 			}
+			if (serverNetPlayers[k].IsBot)
+			{
+				if (serverNetPlayers[k].IsBear)
+				{
+					serverNetPlayers[k].playerInfo.buffs |= (Buffs)bearClanBuff;
+				}
+				else
+				{
+					serverNetPlayers[k].playerInfo.buffs |= (Buffs)usecClanBuff;
+				}
+				continue;
+			}
 			if (serverNetPlayers[k].IsBear)
 			{
 				serverNetPlayers[k].playerInfo.buffs |= (Buffs)bearClanBuff;
@@ -1658,6 +1712,10 @@ internal class BaseServerGame : BaseGame
 		Dictionary<string, object> dictionary = new Dictionary<string, object>();
 		foreach (ServerNetPlayer player in players)
 		{
+			if (player.IsBot)
+			{
+				continue;
+			}
 			string key = player.UserInfo.userID.ToString();
 			if (!dictionary.ContainsKey(key))
 			{

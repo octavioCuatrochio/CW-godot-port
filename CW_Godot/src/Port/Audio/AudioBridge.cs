@@ -60,10 +60,12 @@ namespace CW.Port
 			return b;
 		}
 		static string ReverbBusOrMaster(AudioSource s) => !s.bypassEffects && s_Zones.Count > 0 && EnsureBus() ? ReverbBus : "Master";
+		static readonly Dictionary<AudioSource, float> s_PerSource = new();
+		static readonly List<KeyValuePair<AudioSource, (string bus, G.AudioEffectLowPassFilter fx)>> s_LPSnap = new();
 		internal static void SyncFilters()
 		{
 			float cutoff = 0f; bool any = false;
-			var perSource = new Dictionary<AudioSource, float>();
+			var perSource = s_PerSource; perSource.Clear();   // HOTSPOTS H24: reused (same insertion order after Clear)
 			for (int i = s_Filters.Count - 1; i >= 0; i--)
 			{
 				var f = s_Filters[i];
@@ -78,7 +80,8 @@ namespace CW.Port
 				cutoff = any ? Mathf.Min(cutoff, f.cutoffFrequency) : f.cutoffFrequency; any = true;   // in series
 			}
 			// per-source buses: cutoff follows the filter; the source's player is moved onto it (also after a late add)
-			foreach (var kv in s_SourceLP.ToArray())
+			var lp = s_LPSnap; lp.Clear(); lp.AddRange(s_SourceLP);   // HOTSPOTS H24: snapshot in a reused list
+			foreach (var kv in lp)
 			{
 				var src = kv.Key;
 				if (src == null || src.m_Destroyed) { s_SourceLP.Remove(src); continue; }
@@ -243,6 +246,7 @@ namespace CW.Port
 		internal static void Play(AudioSource s, AudioClip clip, float delay)
 		{
 			Plays++;
+			if (CW.CWBoot.Dedicated) return;   // HOTSPOTS S07: a dedicated server plays nothing (a node and a stream copy per sound)
 			if (clip?.m_Stream == null) { NullClips++; NullNames.Add(clip == null ? "<no clip> on " + s.gameObject.name : clip.name); return; }
 			var p = Ensure(s);
 			var stream = clip.m_Stream;
@@ -254,6 +258,7 @@ namespace CW.Port
 		internal static void OneShot(AudioSource s, AudioClip clip, float scale)
 		{
 			Plays++;
+			if (CW.CWBoot.Dedicated) return;   // HOTSPOTS S07
 			if (clip?.m_Stream == null) { NullClips++; NullNames.Add(clip == null ? "<no clip> on " + s.gameObject.name : clip.name); return; }
 			var host = SceneBridge.EnsureNode(s.transform);
 			G.Node p;

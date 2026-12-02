@@ -99,6 +99,11 @@ One match per process: the game headless (`--cw-dedicated`), same code as the cl
 dedicated server logs in by itself. `BACKEND` points at MasterServer (with the server's account in `matchServerAccounts`)
 or at LegacyBackend for offline tests. See `MatchServer/README.md`.
 
+### Bots
+A match server can keep server-side bots in the game (`BOTS=` in `match.env`): they fill empty slots and leave as humans
+join, play every mode's objective, and perceive only what a player could (line of sight, hearing, being hit, team
+callouts). Bots never count towards the players needed for experience, and never save. How they work: [`BOTS.md`](BOTS.md); running them: `MatchServer/README.md` (Bots).
+
 ## What you host for the remaster
 
 1. **MasterServer** — accounts/login, profiles, the server list.

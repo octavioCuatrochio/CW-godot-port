@@ -15,15 +15,23 @@ namespace CW
 		{
 			Instance = this;
 			ProjectSettingsData.Load();
+			CW.Port.Texture2D.PixelsSelfTest();   // CW_PIXELS_CHECK=1 only (HOTSPOTS H32)
+			CW.Port.Jobs.Init(G.OS.GetCmdlineUserArgs());   // REWRITE.md: job threads for the frame's parallel stages
 			UnityRuntime.GodotRoot = this;
 			var world = new G.Node3D { Name = "UnityWorld" };
 			AddChild(world);
 			UnityRuntime.WorldRoot = world;
+			// REWRITE.md: the behaviour/animation host phases (HostScheduler). The Update driver is the first priority-0 node in
+			// tree order (before the world, as the world's hosts were); the other two are alone at their priorities.
+			var upd = new CW.Port.FramePhase { Name = "FrameUpdate", ProcessPriority = CW.Port.BehaviourNode.UpdatePriority, Step = () => CW.Port.HostScheduler.Run(CW.Port.HostScheduler.Update) };
+			AddChild(upd); MoveChild(upd, 0);
+			AddChild(new CW.Port.FramePhase { Name = "FrameAnimation", ProcessPriority = CW.Port.AnimationHost.Priority, Step = () => CW.Port.HostScheduler.Run(CW.Port.HostScheduler.Anim) });
+			AddChild(new CW.Port.FramePhase { Name = "FrameLateUpdate", ProcessPriority = CW.Port.BehaviourNode.LatePriority, Step = () => CW.Port.HostScheduler.Run(CW.Port.HostScheduler.Late) });
 			AddChild(new CW.Net.NetNode { Name = "Net" });   // the network endpoint (REWRITE 3.6e): same path on every peer
-			AddChild(new CW.Port.FramePhase { Name = "FrameMid", ProcessPriority = 500, Step = UnityRuntime.FrameMid });
-			AddChild(new CW.Port.FramePhase { Name = "FrameAnimCatchUp", ProcessPriority = 551, Step = CW.Port.Animation.CatchUp });
-			AddChild(new CW.Port.FramePhase { Name = "FrameParticles", ProcessPriority = 600, Step = UnityRuntime.FrameParticles });   // after the AnimationHosts (550)
-			AddChild(new CW.Port.FramePhase { Name = "FrameEnd", ProcessPriority = 2000, Step = AfterFrame });
+			AddChild(new CW.Port.FramePhase { Name = "FrameMid", ProcessPriority = 500, Step = () => { PhaseClock.Mark(2); UnityRuntime.FrameMid(); PhaseClock.Mark(3); } });
+			AddChild(new CW.Port.FramePhase { Name = "FrameAnimCatchUp", ProcessPriority = 551, Step = () => { CW.Port.Animation.CatchUp(); PhaseClock.Mark(4); } });
+			AddChild(new CW.Port.FramePhase { Name = "FrameParticles", ProcessPriority = 600, Step = () => { UnityRuntime.FrameParticles(); PhaseClock.Mark(5); } });   // after the AnimationHosts (550)
+			AddChild(new CW.Port.FramePhase { Name = "FrameEnd", ProcessPriority = 2000, Step = () => { PhaseClock.Mark(6); AfterFrame(); PhaseClock.Mark(7); CW.Net.GameNet.PaceFrame(); } });   // dedicated: the rest of the frame, serving the network (outside the phase clock)
 			var layer = new G.CanvasLayer { Name = "UnityGUI", Layer = 100 };
 			AddChild(layer);
 			CW.UI.UiRoot.Install(layer);   // the native UI (HISTORY.md (REWRITE) 3.7)
@@ -92,6 +100,9 @@ namespace CW
 		internal static bool AnyConsole;
 		public static void Event(string text) => ConsoleSeen.TryAdd(text, CW.Port.GameTime.realtimeSinceStartup);
 		static bool s_Dedicated, s_DedicatedSet;
+		/// HOTSPOTS S01-S08: `--cw-dedicated` (known from the command line at boot; Peer.Dedicated is only set after the
+		/// login). A dedicated server renders and plays nothing: visual-only work is skipped where this is checked.
+		internal static bool Dedicated => s_Dedicated;
 		static readonly System.Reflection.FieldInfo s_FormsField = typeof(Forms).GetField("forms", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
 		static string s_GameArgs;
 		static readonly string s_LoginEmail = System.Environment.GetEnvironmentVariable("CW_LOGIN_EMAIL") is { Length: > 0 } le ? le : null;
@@ -117,6 +128,8 @@ namespace CW
 						}
 				}
 				catch (System.NullReferenceException) { }   // console form not created yet
+			// HOTSPOTS S13: the console keeps its last 128 entries; the seen set kept every entry of the whole uptime
+			if (m_SeenLog.Count > 1024) try { m_SeenLog.IntersectWith(Console.Entries); } catch (System.NullReferenceException) { }
 			dh?.TickB();
 			// CW_LOGIN_PASS (env only, never stored): a fresh password login when the saved session token expired. Fills the
 			// login dialog's password field like typing (PopupGUI._pass, PassHashed=false) until the login has been sent;
@@ -136,22 +149,24 @@ namespace CW
 				G.GD.Print($"[cw] dedicated: login sent as {Main.StandaloneMail}");
 			// set after the login (Main.Init must still build the GUI for the login popup) and before Login.OnInitUserSuccess,
 			// which then runs LoadProfile.ServerInit instead of the player's menu
-			if (s_Dedicated && !s_DedicatedSet && ConsoleSeen.ContainsKey("Login Finished") && CW.Port.Object.FindObjectOfType<Peer>() != null) { Peer.Dedicated = true; s_DedicatedSet = true; G.GD.Print("[cw] dedicated server mode"); }
+			if (s_Dedicated && !s_DedicatedSet && ConsoleSeen.ContainsKey("Login Finished") && CW.Port.Object.FindObjectOfType<Peer>() != null) { Peer.Dedicated = true; s_DedicatedSet = true; Main.AddDatabaseRequest<LoadModInfo>(); Main.AddDatabaseRequest<LoadWeaponModsInfo>(); CW.Port.App.NetPaced = !CW.Net.GameNet.Raknet; CW.Port.App.targetFrameRate = CVars.s_tfr; System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency; G.GD.Print($"[cw] dedicated server mode, {CVars.s_tfr} fps, GC {System.Runtime.GCSettings.LatencyMode}"); }   // mod tables: the client fills them from main_load, which the game skips on a dedicated server; without them the server treated no weapon as modable (no mod effects on spread/recoil, unlike the client) and aiming a modded gun threw in Utility.StringToMods (NRE aborts the rest of the tick's player loop)   // REWRITE.md: GC SustainedLowLatency: no blocking full collections while memory allows (one took 680 ms on a 1.8 GB heap, a server stall every player feels); the original dedicated build had Peer._dedicated set from the start, so Globals' init capped it at s_tfr (20 fps; game ticks stay at g_tickrate); the port sets the flag after login, when that init has already taken the client branch (uncapped)
 			// dedicated: no player GUI (MainGUI reads Peer.ClientGame.LocalPlayer, which a dedicated server never has)
 			if (s_DedicatedSet && CW.Port.Object.FindObjectOfType<Forms>() is { } fs && s_FormsField.GetValue(fs) is MonoEvented[] all)
 				foreach (var f in all)
 					if (f != null && f.GetType().Name.Contains("GUI") && f.isUpdating) { f.isUpdating = false; if (f is Form ff) ff.isRendering = false; }
 			if (s_GameArgs != null)
 			{
-				foreach (var host in new CW.Port.MonoBehaviour[] { CW.Port.Object.FindObjectOfType<Main>(), CW.Port.Object.FindObjectOfType<SplashController>() })
-				{
-					var cla = host switch { Main m => m.commandLineArgs, SplashController sc => sc.commandLineArgs, _ => null };
-					if (cla == null || cla.CmdLine.Contains(s_GameArgs)) continue;
-					var merged = new CommandLineArgs(cla.CmdLine + " " + s_GameArgs);
-					if (host is Main mm) mm.commandLineArgs = merged; else if (host is SplashController ss) ss.commandLineArgs = merged;
-				}
+				MergeGameArgs(CW.Port.Object.FindObjectOfType<Main>());   // HOTSPOTS S13: no array per frame
+				MergeGameArgs(CW.Port.Object.FindObjectOfType<SplashController>());
 			}
 			dh?.TickC();
+		}
+		static void MergeGameArgs(CW.Port.MonoBehaviour host)
+		{
+			var cla = host switch { Main m => m.commandLineArgs, SplashController sc => sc.commandLineArgs, _ => null };
+			if (cla == null || cla.CmdLine.Contains(s_GameArgs)) return;
+			var merged = new CommandLineArgs(cla.CmdLine + " " + s_GameArgs);
+			if (host is Main mm) mm.commandLineArgs = merged; else if (host is SplashController ss) ss.commandLineArgs = merged;
 		}
 		public override void _Input(G.InputEvent e)
 		{
@@ -162,22 +177,58 @@ namespace CW
 		bool m_Focused = true;
 		public override void _Process(double delta)
 		{
+			CW.Port.HostScheduler.BeginPass(GetTree());   // Godot's process-pass snapshot point (CWBoot runs first)
 			// Application.runInBackground == false: Unity stops updating/rendering while the window is not focused
 			if (!CW.Port.App.runInBackground && !m_Focused) return;
 			if (DebugMode) FpsTick(delta);
+			PhaseClock.Mark(0);
 			CW.Port.GameInput.BeginFrame();
 			UnityRuntime.FrameRunning = true;
-			UnityRuntime.FrameBegin(delta);   // Update / Mid / LateUpdate / End follow in Godot's process order (REWRITE 3.6c)
+			UnityRuntime.FrameBegin(delta);
+			PhaseClock.Mark(1);   // Update / Mid / LateUpdate / End follow in Godot's process order (REWRITE 3.6c)
 		}
 		// --cw-debug: frame-time summary every 5 s (perf work: "[cw-fps] n frames, avg/max ms")
 		readonly System.Collections.Generic.HashSet<G.Rid> m_Measured = new();
-		int m_FpsN; double m_FpsSum, m_FpsMax, m_FpsT; ulong m_FpsLast;
+		int m_FpsN; double m_FpsSum, m_FpsMax, m_FpsT, m_FpsT5 = 5; ulong m_FpsLast; long m_LastAlloc;
 		void FpsTick(double _)
 		{
 			ulong now = G.Time.GetTicksUsec(); double dt = m_FpsLast == 0 ? 0 : (now - m_FpsLast) / 1e6; m_FpsLast = now;   // wall clock (Godot caps delta)
 			m_FpsN++; m_FpsSum += dt; m_FpsMax = System.Math.Max(m_FpsMax, dt); m_FpsT += dt;
 			if (m_FpsT < 5.0) return;
-			G.GD.Print($"[cw-fps] {m_FpsN} frames, avg {m_FpsSum / m_FpsN * 1000:F1} ms, max {m_FpsMax * 1000:F0} ms, cpu process {G.Performance.GetMonitor(G.Performance.Monitor.TimeProcess) * 1000:F1} ms, draws {G.Performance.GetMonitor(G.Performance.Monitor.RenderTotalDrawCallsInFrame)}, objects {G.Performance.GetMonitor(G.Performance.Monitor.RenderTotalObjectsInFrame)}, prims {G.Performance.GetMonitor(G.Performance.Monitor.RenderTotalPrimitivesInFrame)}, nodes {G.Performance.GetMonitor(G.Performance.Monitor.ObjectNodeCount)}, lights {CW.Port.LightBridge.LastCount}, mats built {CW.Port.GeneratedShaders.SharedBuilt} reused {CW.Port.GeneratedShaders.SharedReused} unshared {CW.Port.GeneratedShaders.Unshared}");
+			m_FpsT5 = m_FpsT;
+			G.GD.Print($"[cw-fps] {m_FpsN} frames, avg {m_FpsSum / m_FpsN * 1000:F1} ms, max {m_FpsMax * 1000:F0} ms, cpu process {(G.Performance.GetMonitor(G.Performance.Monitor.TimeProcess) - CW.Net.GameNet.LastPaceWait) * 1000:F1} ms, draws {G.Performance.GetMonitor(G.Performance.Monitor.RenderTotalDrawCallsInFrame)}, objects {G.Performance.GetMonitor(G.Performance.Monitor.RenderTotalObjectsInFrame)}, prims {G.Performance.GetMonitor(G.Performance.Monitor.RenderTotalPrimitivesInFrame)}, nodes {G.Performance.GetMonitor(G.Performance.Monitor.ObjectNodeCount)}, lights {CW.Port.LightBridge.LastCount}, mats built {CW.Port.GeneratedShaders.SharedBuilt} reused {CW.Port.GeneratedShaders.SharedReused} unshared {CW.Port.GeneratedShaders.Unshared}");
+			G.GD.Print("[cw-phase] animation ms/frame: " + CW.Port.AnimationBatch.TimeReport(m_FpsN));
+			if (CW.Port.ClipBake.Report() is { } bake) G.GD.Print(bake);
+			if (!CW.Port.Display.Headless) G.GD.Print(CW.Port.ShadowCache.Report());
+			G.GD.Print("[cw-phase] main-thread ms/frame: " + PhaseClock.Report());
+			if (System.Environment.GetEnvironmentVariable("CW_PROC_PROBE") == "1")
+			{
+				// REWRITE.md probe: every processing node in the tree, by class / priority / process+internal, in tree order runs
+				var counts = new System.Collections.Generic.Dictionary<string, int>(); var runs = new System.Text.StringBuilder(); string last = null; int run = 0;
+				void P(G.Node n)
+				{
+					bool proc = n.IsProcessing(), intern = n.IsProcessingInternal();
+					if (proc || intern)
+					{
+						string k = $"{n.GetClass()}/{(n.GetScript().Obj is G.Script s ? System.IO.Path.GetFileNameWithoutExtension(s.ResourcePath) : "-")} prio {n.ProcessPriority}{(proc ? " process" : "")}{(intern ? " internal" : "")}{(n.IsInsideTree() && UnityRuntime.WorldRoot.IsAncestorOf(n) ? " world" : "")}";
+						counts[k] = (counts.TryGetValue(k, out var cv) ? cv : 0) + 1;
+						if (k != last) { if (last != null) runs.Append($"{last} x{run}\n"); last = k; run = 0; }
+						run++;
+					}
+					foreach (var c in n.GetChildren(true)) P(c);
+				}
+				P(GetTree().Root);
+				runs.Append($"{last} x{run}");
+				foreach (var kv in counts) G.GD.Print($"[proc-probe] {kv.Value,5} {kv.Key}");
+				System.IO.File.WriteAllText(System.Environment.GetEnvironmentVariable("CW_PROC_PROBE_OUT") ?? "/dev/null", runs.ToString());
+			}
+			{
+				long alloc = System.GC.GetTotalAllocatedBytes(); var gi = System.GC.GetGCMemoryInfo();
+				G.GD.Print($"[cw-gc] allocated {(alloc - m_LastAlloc) / 1048576.0 / m_FpsT5:F1} MB/s, gen0 {System.GC.CollectionCount(0)} gen1 {System.GC.CollectionCount(1)} gen2 {System.GC.CollectionCount(2)}, heap {gi.HeapSizeBytes / 1048576} MB, pause total {System.GC.GetTotalPauseDuration().TotalMilliseconds:F0} ms, server {System.Runtime.GCSettings.IsServerGC} latency {System.Runtime.GCSettings.LatencyMode}");
+				m_LastAlloc = alloc;
+			}
+			G.GD.Print($"[cw-churn] behaviour hosts created {CW.Port.BehaviourNode.Created}, host order refetches {CW.Port.HostScheduler.Refetches} (checked {CW.Port.HostScheduler.Checked}, mismatched {CW.Port.HostScheduler.CheckMismatch}), game objects {CW.Port.UnityRuntime.s_CompStamp}, find-check {CW.Port.UnityRuntime.s_FindChecked} mismatched {CW.Port.UnityRuntime.s_FindMismatch}");
+			G.GD.Print($"[cw-jobs] threads {CW.Port.Jobs.Workers}, animation batches {CW.Port.AnimationBatch.Batches} poses {CW.Port.AnimationBatch.Poses} parallel {CW.Port.AnimationBatch.Parallel}, verified {CW.Port.AnimationBatch.VerifiedChannels} mismatched {CW.Port.AnimationBatch.VerifyMismatch} (vs exact curves: max {CW.Port.AnimationBatch.VerifyMaxDeg:F4} deg, {CW.Port.AnimationBatch.VerifyMaxPos * 1000:F3} mm); particle vertices verified {CW.Port.ParticleSystem.VerifiedVerts} mismatched {CW.Port.ParticleSystem.VerifyMismatch}; unchanged pose writes skipped {CW.Port.Transform.SkippedWrites}");
 			m_FpsN = 0; m_FpsSum = m_FpsMax = m_FpsT = 0;
 			var vps = new System.Text.StringBuilder();
 			void Walk(G.Node n) { foreach (var c in n.GetChildren()) { if (c is G.SubViewport sv && sv.RenderTargetUpdateMode != G.SubViewport.UpdateMode.Disabled) vps.Append($" {sv.Name}:{sv.Size.X}x{sv.Size.Y}{(sv.Disable3D ? "/2d" : "")}{(sv.RenderTargetUpdateMode == G.SubViewport.UpdateMode.Always ? "" : "/" + sv.RenderTargetUpdateMode)}{VpTime(sv)}"); Walk(c); } }
@@ -202,11 +253,13 @@ namespace CW
 			AudioBridge.SyncRolloff();
 			AudioBridge.SyncFilters();
 			UnityRuntime.EndOfFrame();
-			CameraBridge.Sync(this);
+			SceneVisuals.FlushChangedMeshes();   // HOTSPOTS H05: script mesh edits of this frame, one upload each
+			if (!CW.Port.Display.Headless) CameraBridge.Sync(this);   // REWRITE.md: nothing renders headless
 			AudioBridge.SyncListener();   // after the camera stack exists (REWRITE 2.2)
 			SceneVisuals.FitPending();
 			CW.Port.LocalDataServer.Tick();
 			FrameDriver();
+			CW.Port.ShadowCache.Commit();   // last: which spot/point shadow faces render this frame (all changes are in)
 			if (UnityRuntime.QuitRequested) { CW.Port.LoadTiming.Print("quit"); SaveAudioRec(); UnityRuntime.ApplicationQuit(); GetTree().Quit(); }
 		}
 		static G.AudioEffectRecord s_Rec;
@@ -231,6 +284,33 @@ namespace CW
 			if (what == NotificationWMCloseRequest) UnityRuntime.ApplicationQuit();
 			else if (what == G.Node.NotificationApplicationFocusIn) m_Focused = true;
 			else if (what == G.Node.NotificationApplicationFocusOut) m_Focused = false;
+		}
+	}
+}
+
+namespace CW
+{
+	/// REWRITE.md: main-thread wall time of the Unity frame's phases (--cw-debug, "[cw-phase]"), averaged per frame
+	internal static class PhaseClock
+	{
+		static readonly string[] Names = { "begin+fixed", "update", "mid", "animation", "particles", "late", "end" };
+		static readonly long[] s_Stamp = new long[8];
+		static readonly double[] s_Sum = new double[7];
+		static int s_Frames;
+		internal static void Mark(int i)
+		{
+			if (!CWBoot.DebugMode) return;
+			s_Stamp[i] = System.Diagnostics.Stopwatch.GetTimestamp();
+			if (i == 0 || s_Stamp[i - 1] == 0) return;
+			s_Sum[i - 1] += (s_Stamp[i] - s_Stamp[i - 1]) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+			if (i == 7) { s_Frames++; System.Array.Clear(s_Stamp); }
+		}
+		internal static string Report()
+		{
+			if (s_Frames == 0) return "-";
+			var sb = new System.Text.StringBuilder(); double tot = 0;
+			for (int i = 0; i < 7; i++) { double v = s_Sum[i] / s_Frames; tot += v; sb.Append($"{Names[i]} {v:F2}, "); s_Sum[i] = 0; }
+			sb.Append($"total {tot:F2}"); s_Frames = 0; return sb.ToString();
 		}
 	}
 }

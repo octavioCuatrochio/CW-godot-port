@@ -290,6 +290,12 @@ internal class LoadProfile : DatabaseEvent
 		{
 			Main.HostInfo.GameMode = (GameMode)(int)Enum.Parse(typeof(GameMode), SingletoneComponent<Main>.Instance.commandLineArgs.TryGetValue("--mode"));
 		}
+		// port: refuse a map/mode the game data does not have (an unknown --map silently hosted map 0; a mode the map lacks
+		// threw in every LateUpdate until the match ended, while clients could still join)
+		if (!CW.Port.ServerArgsCheck.MapAndModeValid(text, Main.HostInfo))
+		{
+			return;
+		}
 		if (SingletoneComponent<Main>.Instance.commandLineArgs.HasValue("--hidden"))
 		{
 			Main.HostInfo.IsHidden = Convert.ToBoolean(SingletoneComponent<Main>.Instance.commandLineArgs.TryGetValue("--hidden"));

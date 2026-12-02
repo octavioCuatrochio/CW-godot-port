@@ -16,7 +16,7 @@ namespace CW.Net
 			I = this;
 			var mp = (GD.SceneMultiplayer)Multiplayer;
 			mp.ServerRelay = false;   // clients talk only to the server, which relays (GameNet.Handle)
-			mp.PeerConnected += id => { GameNet.Live.Add((int)id); GameNet.Enqueue('c', (int)id, null); };
+			mp.PeerConnected += id => { GameNet.Live.Add((int)id); GameNet.ConfigurePeer((int)id); GameNet.Enqueue('c', (int)id, null); };
 			// ENet reports a disconnect before the packets of the same poll are dispatched: queue it after them
 			mp.PeerDisconnected += id => { GameNet.Live.Remove((int)id); int s = GameNet.Session; GD.Callable.From(() => GameNet.Enqueue('d', (int)id, null, s)).CallDeferred(); };
 			mp.ConnectionFailed += () => GameNet.Enqueue('f', 0, null);
@@ -29,5 +29,7 @@ namespace CW.Net
 		void NetUnreliable(byte[] msg) => GameNet.Enqueue('m', Multiplayer.GetRemoteSenderId(), msg);
 
 		internal void Send(int peer, byte[] msg, bool reliable) => RpcId(peer, reliable ? MethodName.NetReliable : MethodName.NetUnreliable, msg);
+		/// HOTSPOTS S04: an already converted packet (one PackedByteArray for every receiving peer)
+		internal void Send(int peer, GD.Variant msg, bool reliable) => RpcId(peer, reliable ? MethodName.NetReliable : MethodName.NetUnreliable, msg);
 	}
 }

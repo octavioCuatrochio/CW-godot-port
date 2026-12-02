@@ -72,12 +72,16 @@ namespace CW.UI
 			};
 		}
 
+		readonly System.Collections.Generic.List<CW.Port.Object> m_Found = new();
 		protected override void GuiFrame()
 		{
 			if (m_Type == null) return;
 			if (Pass == 4)
 			{
-				var all = CW.Port.Object.FindObjectsOfType(m_Type);
+				// HOTSPOTS H11b: same instances and order as FindObjectsOfType, into a reused list (no array per frame)
+				var all = m_Found; all.Clear();
+				if (typeof(CW.Port.Component).IsAssignableFrom(m_Type) && !m_Type.IsInterface) CW.Port.UnityRuntime.FindComponentsOfType(m_Type, false, all);
+				else all.AddRange(CW.Port.Object.FindObjectsOfType(m_Type));
 				bool any = false;
 				m_Ui.Begin();
 				foreach (var o in all)
@@ -92,7 +96,7 @@ namespace CW.UI
 				if (s_Debug && G.Time.GetTicksMsec() >= m_NextDebug)
 				{
 					m_NextDebug = G.Time.GetTicksMsec() + 1000;
-					G.GD.Print($"[ui] {FormType} (OnGUI): instances={all.Length} drawn={any} nodes={GetChildCount()} visibleInTree={IsVisibleInTree()}" + (all.Length > 0 && all[0] is CW.Port.MonoBehaviour m0 ? $" active={m0.gameObject.activeInHierarchy} enabled={m0.enabled}" : ""));
+					G.GD.Print($"[ui] {FormType} (OnGUI): instances={all.Count} drawn={any} nodes={GetChildCount()} visibleInTree={IsVisibleInTree()}" + (all.Count > 0 && all[0] is CW.Port.MonoBehaviour m0 ? $" active={m0.gameObject.activeInHierarchy} enabled={m0.enabled}" : ""));
 					if (any && s_DebugLevel == "2" + FormType)
 					{
 						G.GD.Print($"[ui]   view {Name} size={Size} clip={ClipContents} z={ZIndex} parent={GetParent()?.Name} parentSize={(GetParent() as G.Control)?.Size} mod={Modulate} idx={GetIndex()}");

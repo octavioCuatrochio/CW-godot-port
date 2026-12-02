@@ -74,7 +74,7 @@ namespace CW.Port
 			// invoked from the game's Terrain.lightmapIndex setter: a rendering problem here must never abort game code
 			te.LightmapChanged += () => { try { if (G.GodotObject.IsInstanceValid(inst.root)) { BuildMaterials(inst); foreach (var (mi, _) in inst.meshes.Values) ApplyMaterials(inst, mi); } } catch (Exception e) { CW.Port.Log.Exception(e); } };
 			s_Active.Add(inst);
-			if (!s_Hooked) { s_Hooked = true; UnityRuntime.AfterLateUpdate += UpdateAll; }
+			if (!s_Hooked && !CW.Port.Display.Headless) { s_Hooked = true; UnityRuntime.AfterLateUpdate += UpdateAll; }   // grass is drawn only
 			CW.Port.Log.Info($"[terrain] details {td.name}: {nonEmpty}/{db.patches.Length} patches, {td.detailPrototypes.Length} prototypes, distance {te.detailObjectDistance}, density {te.detailObjectDensity}, draw {te.drawTreesAndFoliage}");
 		}
 
@@ -129,6 +129,7 @@ namespace CW.Port
 			}
 		}
 
+		static readonly HashSet<int> s_Now = new();
 		static void HideAll(Inst inst)
 		{
 			foreach (int p in inst.shown) if (inst.meshes.TryGetValue(p, out var m) && m.mi != null) m.mi.Visible = false;
@@ -160,7 +161,7 @@ namespace CW.Port
 			int rx = Mathf.CeilToInt(dist * pc / size.x), rz = Mathf.CeilToInt(dist * pc / size.z);
 			int x0 = Math.Clamp(cx - rx, 0, pc - 1), x1 = Math.Clamp(cx + rx, 0, pc - 1), z0 = Math.Clamp(cz - rz, 0, pc - 1), z1 = Math.Clamp(cz + rz, 0, pc - 1);
 			float d2 = dist * dist;
-			var now = new HashSet<int>();
+			var now = s_Now; now.Clear();   // perf (HOTSPOTS H17): one reused set (Update is not re-entered)
 			for (int pz = z0; pz <= z1; pz++)
 				for (int px = x0; px <= x1; px++)
 				{
@@ -177,7 +178,9 @@ namespace CW.Port
 					}
 				}
 			foreach (int p in inst.shown) if (!now.Contains(p) && inst.meshes.TryGetValue(p, out var m) && m.mi != null) m.mi.Visible = false;
-			foreach (int p in now) inst.meshes[p].mi.Visible = true;
+			// perf (HOTSPOTS H17): only patches that were not shown last frame are switched on (nothing else changes their
+			// visibility: this loop and HideAll are the only writers)
+			foreach (int p in now) if (!inst.shown.Contains(p)) inst.meshes[p].mi.Visible = true;
 			inst.shown.Clear(); inst.shown.UnionWith(now);
 			// globals set per DetailRenderer::Render: _WaveAndDistance = (waveTime, wavingGrassSpeed*0.4, wavingGrassAmount*6
 			// (0 for VertexLit), distance²), _CameraPosition = (camera - terrain position, 1/distance²), _WavingTint

@@ -49,6 +49,7 @@ namespace CW.UI
 		public Texture2D background { get; set; }
 		public Color textColor { get; set; } = Color.black;
 		internal UiStyleState Clone() => new UiStyleState { background = background, textColor = textColor };
+		internal void CopyFrom(UiStyleState o) { background = o.background; textColor = o.textColor; }
 	}
 	public enum ImagePosition { ImageLeft = 0, ImageAbove = 1, ImageOnly = 2, TextOnly = 3 }
 	public enum TextClipping { Overflow = 0, Clip = 1 }
@@ -91,6 +92,17 @@ namespace CW.UI
 			onNormal = o.onNormal.Clone(); onHover = o.onHover.Clone(); onActive = o.onActive.Clone(); onFocused = o.onFocused.Clone();
 			border = new RectOffset(o.border.left, o.border.right, o.border.top, o.border.bottom); margin = new RectOffset(o.margin.left, o.margin.right, o.margin.top, o.margin.bottom);
 			padding = new RectOffset(o.padding.left, o.padding.right, o.padding.top, o.padding.bottom); overflow = new RectOffset(o.overflow.left, o.overflow.right, o.overflow.top, o.overflow.bottom);
+			font = o.font; fontSize = o.fontSize; fontStyle = o.fontStyle; alignment = o.alignment; wordWrap = o.wordWrap; richText = o.richText; clipping = o.clipping; imagePosition = o.imagePosition;
+			contentOffset = o.contentOffset; fixedWidth = o.fixedWidth; fixedHeight = o.fixedHeight; stretchWidth = o.stretchWidth; stretchHeight = o.stretchHeight;
+		}
+		/// perf (HOTSPOTS H10): the copy constructor's values written into this style's own states and offsets (no new
+		/// objects). Only for a style no one else holds: UiStyleBox's private copy.
+		internal void CopyFrom(UiStyle o)
+		{
+			name = o.name; normal.CopyFrom(o.normal); hover.CopyFrom(o.hover); active.CopyFrom(o.active); focused.CopyFrom(o.focused);
+			onNormal.CopyFrom(o.onNormal); onHover.CopyFrom(o.onHover); onActive.CopyFrom(o.onActive); onFocused.CopyFrom(o.onFocused);
+			static void Off(RectOffset d, RectOffset s) { d.left = s.left; d.right = s.right; d.top = s.top; d.bottom = s.bottom; }
+			Off(border, o.border); Off(margin, o.margin); Off(padding, o.padding); Off(overflow, o.overflow);
 			font = o.font; fontSize = o.fontSize; fontStyle = o.fontStyle; alignment = o.alignment; wordWrap = o.wordWrap; richText = o.richText; clipping = o.clipping; imagePosition = o.imagePosition;
 			contentOffset = o.contentOffset; fixedWidth = o.fixedWidth; fixedHeight = o.fixedHeight; stretchWidth = o.stretchWidth; stretchHeight = o.stretchHeight;
 		}

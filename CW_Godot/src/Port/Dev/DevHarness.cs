@@ -62,10 +62,15 @@ namespace CW.Dev
 				if (p.Length != 2 || Trigger.Parse(p[0]) is not { } t) { if (args[k] == "--cw-host") s_HostMap = a1; continue; }
 				if (args[k] == "--cw-host") { s_HostAt = t; s_HostMap = p[1]; }
 				else if (args[k] == "--cw-shot") s_Shots.Add((t, p[1]));
+				else if (args[k] == "--cw-burst") s_Bursts.Add((t, p[1]));   // --cw-burst <when>:<frames>:<dir>: that many consecutive frames, kept in memory, written after
 				else if (args[k] == "--cw-ray") s_Rays.Add((t, p[1]));
 				else if (args[k] == "--cw-key") s_Keys.Add((t, p[1]));
+				else if (args[k] == "--cw-join-listed") s_JoinListed.Add((t, p[1]));   // --cw-join-listed <when>:<ip>:<port>:<map>: join as from the server list, with that (possibly stale) listed map
 				else if (args[k] == "--cw-chat") s_Chat.Add((t, p[1]));   // --cw-chat <when>:<text>: a gameflow chat message (EventFactory "ChatMessage")
 				else if (args[k] == "--cw-event") s_Events.Add((t, p[1]));
+				else if (args[k] == "--cw-match-results") s_Events.Add((t, "@results"));
+				else if (args[k] == "--cw-league") s_Events.Add((t, "@league"));
+				else if (args[k] == "--cw-league-step") s_Events.Add((t, "@league-" + p[1]));   // --cw-league-step <when>:<search|ready|waiting|end>: the league window's next view, as the ladder service would drive it (test only)   // --cw-league <when>:x: the league window with sample season data (what ladder/info gives; test only)   // --cw-match-results <when>:x: the match result window with sample data (what MatchEndFromServer shows)
 				else if (args[k] == "--cw-vision") s_Vision.Add((t, p[1]));
 				else if (args[k] == "--cw-addcomp") s_AddComp.Add((t, p[1]));   // --cw-addcomp <when>:ShowCross|CrossHair|DebugAnimations: what the admin console commands showcross / crosshair / DEBUGA add (no permission check)   // --cw-vision <when>:thermal|binocular: what ClientNetPlayer does for a storm (cl_storm2) / scout (cl_scout2) clan skill, then switches it on   // --cw-event <when>:<name>: EventFactory.Call(name), e.g. ShowHallOfFameGUI
 				else if (args[k] == "--cw-bots") s_Bots.Add((t, int.Parse(p[1])));
@@ -146,6 +151,8 @@ namespace CW.Dev
 			}
 		}
 		static readonly System.Collections.Generic.List<(Trigger t, string file)> s_Shots = new();
+		static readonly System.Collections.Generic.List<(Trigger t, string spec)> s_Bursts = new();
+		static int s_BurstLeft; static string s_BurstDir; static readonly System.Collections.Generic.List<(int frame, float t, G.Image img)> s_BurstImgs = new();
 		static readonly System.Collections.Generic.List<(Trigger t, G.Vector2 pos)> s_Clicks = new();
 		/// --cw-http <when>:<relative url>: sends the game's own HtmlLayer.Request (same signing, same WebArchive gate:
 		/// in record mode writes are still blocked). {userID} / {socialID} are replaced with Main.UserInfo's values.
@@ -160,6 +167,7 @@ namespace CW.Dev
 		/// the standalone realm otherwise replaces with "--standalone" (GetRealmSettings)
 		static readonly System.Collections.Generic.List<(Trigger t, string key)> s_Keys = new();
 		static readonly System.Collections.Generic.List<(Trigger t, string text)> s_Chat = new();
+		static readonly System.Collections.Generic.List<(Trigger t, string spec)> s_JoinListed = new();
 		static readonly System.Collections.Generic.List<(Trigger t, string name)> s_Events = new();
 		static readonly System.Collections.Generic.List<(Trigger t, string name)> s_Vision = new();
 		static (string name, float at)? s_VisionOn;
@@ -167,6 +175,7 @@ namespace CW.Dev
 		static readonly System.Collections.Generic.List<string> s_CVars = new();
 		static bool s_CVarsSet;
 		static readonly System.Collections.Generic.List<(G.Key key, int releaseFrame, float releaseAt)> s_Held = new();
+		static readonly System.Collections.Generic.List<(G.MouseButton mb, int releaseFrame, float releaseAt)> s_HeldMouse = new();
 		static readonly System.Collections.Generic.List<(Trigger t, int n)> s_Bots = new();
 		static readonly System.Collections.Generic.List<(Trigger t, G.Vector2 d)> s_Mouse = new();   // --cw-mouse <when>:<dx>,<dy> relative motion   // --cw-bots <when>:<n>
 		static (Trigger t, string file)? s_ListContent;   // --cw-list-content <when>:<file>: CDN URLs of all weapon/mod bundles
@@ -177,6 +186,66 @@ namespace CW.Dev
 		static float s_NextBeat;
 		/// test harness: --cw-aimfire <when> turns the local player toward the nearest live enemy and fires in bursts;
 		/// --cw-match-points <n> lowers GameModeInfo.matchNeededPoints on the match server (a short match; test only)
+		/// the league window with sample data, as LoadLeagueInfo + League.Start would show it after adm.php?q=ladder/info (no recording of
+		/// that reply exists, so the offline backend cannot serve it): the game's own parsers fill LeagueInfo; the menu button is shown too
+		static void OpenSampleLeague()
+		{
+			CVars.LeagueLevel = 0;
+			int now = (int)System.DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+			var D = (System.Func<object[], System.Collections.Generic.Dictionary<string, object>>)(kv => { var d = new System.Collections.Generic.Dictionary<string, object>(); for (int i = 0; i < kv.Length; i += 2) d[(string)kv[i]] = kv[i + 1]; return d; });
+			var prizes = new System.Collections.Generic.Dictionary<string, object>();
+			for (int i = 1; i <= 5; i++) prizes[i.ToString()] = D(new object[] { "cur", i <= 3 ? 2 : 1, "sum", i <= 3 ? 1000 / i : 5000 / i, "award", "" });
+			LeagueGUI.LeagueWindow.I.LeagueInfo = new LeagueInfo();
+			var li = LeagueGUI.LeagueWindow.I.LeagueInfo;
+			li.ParseSeason(D(new object[] { "type", 1, "name", "Season 1", "description", "", "date_open", now - 86400 * 3, "date_close", now + 86400 * 11,
+				"users_count", 154, "matches_count", 820, "status", 1, "prizes", prizes }));
+			li.ParseUser(D(new object[] { "uid", int.TryParse(Main.UserInfo?.userID.ToString(), out int uid) ? uid : 1, "lp", 1520, "rank", "8", "last_reset", 0, "place", 37, "wins", 6, "loss", 4, "leav", 1 }));
+			li.ParseRules(D(new object[] { "rules", "" }));
+			// one season ad (the real season has several; its banner picture comes from the ad's link)
+			li.ParseAds(new[] { D(new object[] { "title", "CW League", "description", "", "picture", "", "status", true }) });
+			li.Ads[0].AdBanner = LeagueGUI.LeagueWindow.I.Textures.Logo;
+			li.WinPoint = 25; li.LosePoint = 20;
+			for (int i = 0; i < 3; i++) li.SeasonPrizes[i].AwardIcon = MainGUI.Instance.gldIcon;   // the medal pictures come from the season's award links
+			LeagueGUI.LeagueWindow.I.Start();
+		}
+
+		/// the league window's matchmaking and result views, driven through the game's own ClientLeagueSystem entry points with
+		/// sample match data (what ladder/join + heartbeat + the match server's MatchEndLeague would give)
+		static void SampleLeagueStep(string step)
+		{
+			string me = int.TryParse(Main.UserInfo?.userID.ToString(), out int uid) ? uid.ToString() : "1";
+			string P(string id, string nick, int lvl, int team, int lp, int d, bool acc) =>
+				$"{{\"uid\":\"{id}\",\"user_name\":\"{nick}\",\"level\":{lvl},\"team\":{team},\"lp\":{lp},\"lp_delta\":{d},\"wins\":{lvl % 7},\"loss\":{lvl % 5},\"leav\":0,\"accept\":{(acc ? "true" : "false")},\"clan_id\":4,\"tag\":\"\",\"first_name\":\"\",\"last_name\":\"\",\"social_id\":\"\",\"player_class\":\"\",\"curr_xp\":\"\"}}";
+			string json = "{\"result\":0,\"match_id\":\"1\",\"ip\":\"127.0.0.1\",\"port\":27115,\"bear_points\":5,\"usec_points\":3,\"players\":[" + string.Join(",", new[] {
+				P(me, Main.UserInfo?.nick ?? "alice", 2, 1, 1545, 25, true), P("2", "Mason", 30, 1, 2310, 25, true), P("3", "Mortar", 18, 1, 1990, 25, true),
+				P("4", "Nomad", 7, 2, 1410, -20, true), P("5", "Raven", 22, 2, 2050, -20, false), P("6", "Kestrel", 12, 2, 1720, -20, true) }) + "]}";
+			ClientLeagueSystem.Map = "BAY7";
+			ClientLeagueSystem.Mode = SpanishText.Active ? "ELIM. POR EQUIPOS" : Language.TEHeader;   // as ClientLeagueSystem sets it for mode 1
+			switch (step)
+			{
+				case "search": ClientLeagueSystem.OnSendRequest(); break;
+				case "ready": ClientLeagueSystem.SetMatchData(json); ClientLeagueSystem.OnReadyGame(); break;
+				case "waiting": ClientLeagueSystem.SetMatchData(json); ClientLeagueSystem.OnWaitingPlayers(); break;
+				case "end": ClientLeagueSystem.MatchEnd(json); break;
+			}
+		}
+
+		/// sample MatchResultData JSON (as the server's ServerNetPlayer.matchResultData sends it): 4 players, the local one second
+		static string SampleMatchResult()
+		{
+			MatchResultPlayerData P(string nick, bool bear, int lvl, int k, int d, int exp) => new MatchResultPlayerData { nick = nick, isBear = bear, level = lvl, killCount = k, deathCount = d, expa = exp, kd_string = (d == 0 ? k : (float)k / d).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture), socialID = "", clanTag = "", socialInfo = new Social(), reputation = new Float { Value = 12f } };
+			var me = P(Main.UserInfo?.nick ?? "alice", true, 2, 9, 4, 1350);
+			var r = new MatchResultData
+			{
+				oldXP = 1088, newXP = 1450, gainedCR = 820, AchievementCR = 100, XP_player_mult = 1f, XP_map_mult = 1.2f, CR_map_mult = 1f,
+				playerInfo = me, teamWin = true, record = 0, recordValues = new int[0],
+				players = new[] { P("BOT Mason", false, 30, 12, 5, 1620), me, P("BOT Mortar", true, 18, 6, 9, 880), P("BOT Nomad", false, 7, 2, 11, 310) },
+				gameTotalTime = 600, gameTotalDeaths = 29, gameTotalKills = 29, tax = 0, sp_gained = 1, matchEndBonus = 150, MpGained = 0,
+			};
+			r.bestPlayer = new MatchResultData { playerInfo = r.players[0], players = new MatchResultPlayerData[0], recordValues = new int[0] };
+			r.worstPlayer = new MatchResultData { playerInfo = r.players[3], players = new MatchResultPlayerData[0], recordValues = new int[0] };
+			return r.ToJSON();
+		}
 		static Trigger s_AimFire; static bool s_Aiming; static int s_MatchPoints = -1;   // CW_NETLOG=1: a frame-count line every 5 s (stall checks)
 		static Trigger s_Quit, s_HostAt;
 		// --cw-render-from <when>: no rendering until then (fast test runs); --cw-render-until <when>: none after; both repeatable
@@ -673,8 +742,30 @@ namespace CW.Dev
 			}
 			foreach (var (t, d) in s_Mouse)
 				if (t.Due(m_Frame)) G.Input.ParseInputEvent(new G.InputEventMouseMotion { Relative = d, ScreenRelative = d, Position = new G.Vector2(683, 384) });
+			foreach (var (t, spec) in s_JoinListed)
+				if (t.Due(m_Frame))
+				{
+					var jp = spec.Split(':');
+					var h = new HostInfo();
+					h.FromJSON("{\"ip\":\"" + jp[0] + "\",\"port\":" + jp[1] + ",\"name\":\"listed\",\"maxPlayers\":12,\"gameMode\":0,\"proto\":\"" + LegacyServers.Protocol + "\"}");
+					h.MapName = jp[2];
+					G.GD.Print($"[cw-join-listed] {jp[0]}:{jp[1]} listed map {h.MapName} / {h.GameMode}");
+					Peer.JoinGame(h);
+				}
+			foreach (var (t, spec) in s_Bursts)
+				if (t.Due(m_Frame)) { var bp = spec.Split(':', 2); s_BurstLeft = int.Parse(bp[0]); s_BurstDir = bp[1]; System.IO.Directory.CreateDirectory(s_BurstDir); G.GD.Print($"[cw-burst] {s_BurstLeft} frames -> {s_BurstDir}"); }
+			if (s_BurstLeft > 0)
+			{
+				s_BurstImgs.Add((m_Frame, CW.Port.GameTime.realtimeSinceStartup, GetViewport().GetTexture().GetImage()));
+				if (--s_BurstLeft == 0)
+				{
+					float t0 = s_BurstImgs[0].t;
+					for (int bi = 0; bi < s_BurstImgs.Count; bi++) s_BurstImgs[bi].img.SavePng(System.IO.Path.Combine(s_BurstDir, $"f{bi:D3}_{(s_BurstImgs[bi].t - t0) * 1000f:F0}ms.png"));
+					G.GD.Print($"[cw-burst] wrote {s_BurstImgs.Count} frames"); s_BurstImgs.Clear();
+				}
+			}
 			foreach (var (t, file) in s_Shots)
-				if (t.Due(m_Frame)) { GetViewport().GetTexture().GetImage().SavePng(file); G.GD.Print("[cw-shot] " + file); }
+				if (t.Due(m_Frame)) { GetViewport().GetTexture().GetImage().SavePng(file); G.GD.Print($"[cw-shot] {file} frame {m_Frame} draw {G.Engine.GetFramesDrawn()} t {CW.Port.GameTime.realtimeSinceStartup:F3}"); }
 		}
 		internal void TickC()
 		{
@@ -759,6 +850,9 @@ namespace CW.Dev
 				if (t.Due(m_Frame))
 				{
 					G.GD.Print($"[cw-event] {name}");
+					if (name == "@results") { EventFactory.Call("ShowMatchEndResult", new object[1] { SampleMatchResult() }); continue; }
+					if (name == "@league") { OpenSampleLeague(); continue; }
+					if (name.StartsWith("@league-")) { SampleLeagueStep(name.Substring(8)); continue; }
 					// NewPlayerTutorial: what LoadProfile does for a level-0 profile (hint list + MainGUIShowTutor)
 					if (name.StartsWith("Quality=")) { var g = Main.UserInfo.settings.graphics; g.Level = (QualityLevelUser)int.Parse(name.Substring(8)); g.OnProfileChanged(true); G.GD.Print($"[cw-quality] level {g.Level} post {g.PostEffects} shadowDist {g.ShadowDistance} qs {QualitySettings.GetQualityLevel()}"); }   // --cw-event <when>:Quality=0..6 (0 = VeryLow ... 5 = Max)
 					else if (name == "NewPlayerTutorial") { MainGUI.Instance.tutor.InitHintList(); EventFactory.Call("MainGUIShowTutor"); }
@@ -771,10 +865,22 @@ namespace CW.Dev
 				{
 					var parts = spec.Split('+'); var key = G.OS.FindKeycodeFromString(parts[0]);
 					float hold = parts.Length > 1 ? float.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture) : 0f;
+					// MouseLeft / MouseRight: a mouse button held the same way (fire / aim)
+					if (parts[0] is "MouseLeft" or "MouseRight")
+					{
+						var mb = parts[0] == "MouseLeft" ? G.MouseButton.Left : G.MouseButton.Right; var mpos = new G.Vector2(683, 384);
+						G.Input.ParseInputEvent(new G.InputEventMouseButton { ButtonIndex = mb, Pressed = true, Position = mpos, GlobalPosition = mpos });
+						s_HeldMouse.Add((mb, m_Frame + 3, CW.Port.GameTime.realtimeSinceStartup + hold));
+						G.GD.Print($"[cw-key] {parts[0]} hold {hold}s");
+						continue;
+					}
 					G.Input.ParseInputEvent(new G.InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = true });
 					s_Held.Add((key, m_Frame + 3, CW.Port.GameTime.realtimeSinceStartup + hold));
 					G.GD.Print($"[cw-key] {parts[0]} hold {hold}s");
 				}
+			for (int h = s_HeldMouse.Count - 1; h >= 0; h--)
+				if (m_Frame >= s_HeldMouse[h].releaseFrame && CW.Port.GameTime.realtimeSinceStartup >= s_HeldMouse[h].releaseAt)
+				{ var mpos = new G.Vector2(683, 384); G.Input.ParseInputEvent(new G.InputEventMouseButton { ButtonIndex = s_HeldMouse[h].mb, Pressed = false, Position = mpos, GlobalPosition = mpos }); s_HeldMouse.RemoveAt(h); }
 			for (int h = s_Held.Count - 1; h >= 0; h--)
 				if (m_Frame >= s_Held[h].releaseFrame && CW.Port.GameTime.realtimeSinceStartup >= s_Held[h].releaseAt)
 				{ G.Input.ParseInputEvent(new G.InputEventKey { Keycode = s_Held[h].key, PhysicalKeycode = s_Held[h].key, Pressed = false }); s_Held.RemoveAt(h); }

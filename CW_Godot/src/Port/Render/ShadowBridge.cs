@@ -38,8 +38,12 @@ namespace CW.Port
 		internal static Light PickLight()
 		{
 			if (QualitySettings.shadows == 0) return null;
-			return CW.Port.RenderCache.Lights.Where(l => l.type == LightType.Directional && l.shadows != LightShadows.None && l.isActiveAndEnabled && l.intensity > 0f)
-				.OrderByDescending(l => l.intensity).FirstOrDefault();
+			// perf (HOTSPOTS H04): the first light with the highest intensity, as the stable OrderByDescending did
+			Light best = null;
+			foreach (var l in CW.Port.RenderCache.Lights)
+				if (l.type == LightType.Directional && l.shadows != LightShadows.None && l.isActiveAndEnabled && l.intensity > 0f
+					&& (best == null || Comparer<float>.Default.Compare(l.intensity, best.intensity) > 0)) best = l;
+			return best;
 		}
 
 		static void Off() { CW.Port.RenderCache.Global("cw_shadow_count", 0); foreach (var c in s_Casc) Mode(c.vp, G.SubViewport.UpdateMode.Disabled); }
@@ -128,10 +132,10 @@ namespace CW.Port
 				if (!c.cam.Current) c.cam.Current = true;
 				// receiver: Unity world -> this camera's view space (Godot view * x-mirror)
 				var view = cxf.AffineInverse() * new G.Transform3D(G.Basis.FromScale(new G.Vector3(-1, 1, 1)), G.Vector3.Zero);
-				CW.Port.RenderCache.Global("cw_shadow_v" + i, new G.Projection(view));
-				CW.Port.RenderCache.Global("cw_shadow_p" + i, new G.Vector4(zn, zf, Back, Light.shadowBias));
-				CW.Port.RenderCache.Global("cw_shadow_s" + i, new G.Vector4(-centre.x, centre.y, centre.z, rad * rad)   /* Unity-space shaders (REWRITE 4.1b-2) */);
-				CW.Port.RenderCache.Global("cw_shadow_map" + i, c.vp.GetTexture());
+				CW.Port.RenderCache.Global(CW.Port.RenderCache.Indexed("cw_shadow_v", i), new G.Projection(view));
+				CW.Port.RenderCache.Global(CW.Port.RenderCache.Indexed("cw_shadow_p", i), new G.Vector4(zn, zf, Back, Light.shadowBias));
+				CW.Port.RenderCache.Global(CW.Port.RenderCache.Indexed("cw_shadow_s", i), new G.Vector4(-centre.x, centre.y, centre.z, rad * rad)   /* Unity-space shaders (REWRITE 4.1b-2) */);
+				CW.Port.RenderCache.Global(CW.Port.RenderCache.Indexed("cw_shadow_map", i), c.vp.GetTexture());
 				s_Radius[i] = rad;
 			}
 			CW.Port.RenderCache.Global("cw_shadow_radius", new G.Vector4(s_Radius[0], s_Radius[1], s_Radius[2], s_Radius[3]));
@@ -173,6 +177,10 @@ namespace CW.Port
 		// shaded point into the same space (cw_spot_shadow / cw_point_shadow).
 		internal const int MaxSpotShadows = 4;
 		const int SpotFaceSize = 1024, PointFaceSize = 512;
+		/// REWRITE.md: Forward+/Mobile receivers sample each face map directly (cw_spotmap0..3, cw_pointmap0..5), the same
+		/// texels the atlas copied 1:1 (nearest filtering), without the two 2D atlas passes (~1.8 ms GPU per frame).
+		/// Compatibility keeps the atlases: its 16 texture units per fragment shader leave no room for 8 more samplers.
+		static readonly bool DirectFaces = G.RenderingServer.GetCurrentRenderingMethod() != "gl_compatibility";
 		internal static readonly List<Light> Spots = new();
 		internal static Light PointLight;
 		sealed class SpotShadow { public G.SubViewport atlas; public G.SubViewport[] face; public G.Camera3D[] cam; public G.TextureRect[] rect; }
@@ -197,10 +205,14 @@ namespace CW.Port
 			s_ShadowDummy = G.ImageTexture.CreateFromImage(G.Image.CreateFromData(1, 1, false, G.Image.Format.Rgb8, new byte[] { 255, 255, 255 }));
 			CW.Port.RenderCache.Global("cw_spotmap", s_ShadowDummy);
 			CW.Port.RenderCache.Global("cw_pointmap", s_ShadowDummy);
+			for (int i = 0; i < MaxSpotShadows; i++) CW.Port.RenderCache.Global(CW.Port.RenderCache.Indexed("cw_spotmap", i), s_ShadowDummy);
+			for (int i = 0; i < 6; i++) CW.Port.RenderCache.Global(CW.Port.RenderCache.Indexed("cw_pointmap", i), s_ShadowDummy);
 			CW.Port.RenderCache.Global("cw_spot_scale", 1f);
 			CW.Port.RenderCache.Global("cw_point_scale", 1f);
 		}
 
+		static readonly List<Light> s_SpotCand = new();
+		static readonly Comparison<Light> s_ByIntensityDesc = (a, b) => Comparer<float>.Default.Compare(b.intensity, a.intensity);
 		internal static void UpdateSpotList()
 		{
 			Spots.Clear(); PointLight = null;
@@ -208,9 +220,17 @@ namespace CW.Port
 			// perf: a light whose range sphere is outside every camera's view frustum lights no visible pixel, so its shadow map
 			// is never sampled (Unity culls such lights too); it gets no shadow slot and its map is not rendered
 			var cams = Camera.allCameras;
-			var lights = CW.Port.RenderCache.Lights.Where(l => l.shadows != LightShadows.None && l.isActiveAndEnabled && l.intensity > 0f && (l.type == LightType.Directional || InAnyView(cams, l))).ToList();   // perf: one frustum test per light (was lazily run per query)
-			foreach (var l in lights.Where(l => l.type == LightType.Spot).OrderByDescending(l => l.intensity).Take(MaxSpotShadows)) Spots.Add(l);
-			PointLight = lights.Where(l => l.type == LightType.Point).OrderByDescending(l => l.intensity).FirstOrDefault();
+			// perf (HOTSPOTS H04): reused lists and a stable sort instead of LINQ (same selection and order)
+			var spots = s_SpotCand; spots.Clear(); Light point = null;
+			foreach (var l in CW.Port.RenderCache.Lights)
+			{
+				if (!(l.shadows != LightShadows.None && l.isActiveAndEnabled && l.intensity > 0f && (l.type == LightType.Directional || InAnyView(cams, l)))) continue;   // perf: one frustum test per light (was lazily run per query)
+				if (l.type == LightType.Spot) spots.Add(l);
+				else if (l.type == LightType.Point && (point == null || Comparer<float>.Default.Compare(l.intensity, point.intensity) > 0)) point = l;
+			}
+			if (spots.Count > 1) StableSort.Sort(spots, s_ByIntensityDesc);
+			for (int i = 0; i < spots.Count && i < MaxSpotShadows; i++) Spots.Add(spots[i]);
+			PointLight = point;
 		}
 		static readonly HashSet<(int, bool)> s_CullLog = new();
 		static bool InAnyView(Camera[] cams, Light l)
@@ -256,9 +276,10 @@ namespace CW.Port
 				var vp = new G.SubViewport { Name = "UnitySpotShadow" + i, Size = new G.Vector2I(SpotFaceSize, SpotFaceSize), World3D = screen.GetViewport().World3D, Msaa3D = G.Viewport.Msaa.Disabled };
 				var cam = new G.Camera3D { Projection = G.Camera3D.ProjectionType.Perspective, CullMask = RenderLayers.SpotCasterBit,
 					Environment = new G.Environment { BackgroundMode = G.Environment.BGMode.Color, BackgroundColor = new G.Color(1, 1, 1, 1) } };
-				vp.AddChild(cam); s_Spot.atlas.AddChild(vp);
+				vp.AddChild(cam); if (DirectFaces) screen.AddChild(vp); else s_Spot.atlas.AddChild(vp);
 				s_Spot.face[i] = vp; s_Spot.cam[i] = cam;
 			}
+			if (DirectFaces) { s_Spot.atlas.QueueFree(); s_Spot.atlas = null; return; }
 			for (int i = 0; i < MaxSpotShadows; i++)
 			{
 				var r = new G.TextureRect { Texture = s_Spot.face[i].GetTexture(), MouseFilter = G.Control.MouseFilterEnum.Ignore, StretchMode = G.TextureRect.StretchModeEnum.Scale,
@@ -279,9 +300,10 @@ namespace CW.Port
 				var vp = new G.SubViewport { Name = "UnityPointShadow" + i, Size = new G.Vector2I(PointFaceSize, PointFaceSize), World3D = screen.GetViewport().World3D, Msaa3D = G.Viewport.Msaa.Disabled };
 				var cam = new G.Camera3D { Projection = G.Camera3D.ProjectionType.Perspective, CullMask = RenderLayers.PointCasterBit, Fov = 90f,
 					Environment = new G.Environment { BackgroundMode = G.Environment.BGMode.Color, BackgroundColor = new G.Color(1, 1, 1, 1) } };
-				vp.AddChild(cam); s_Point.atlas.AddChild(vp);
+				vp.AddChild(cam); if (DirectFaces) screen.AddChild(vp); else s_Point.atlas.AddChild(vp);
 				s_Point.face[i] = vp; s_Point.cam[i] = cam;
 			}
+			if (DirectFaces) { s_Point.atlas.QueueFree(); s_Point.atlas = null; return; }
 			for (int i = 0; i < 6; i++)
 			{
 				var r = new G.TextureRect { Texture = s_Point.face[i].GetTexture(), MouseFilter = G.Control.MouseFilterEnum.Ignore, StretchMode = G.TextureRect.StretchModeEnum.Scale,
@@ -304,10 +326,13 @@ namespace CW.Port
 					var c = s_Spot.cam[i];
 					if (i >= Spots.Count) { Mode(s_Spot.face[i], G.SubViewport.UpdateMode.Disabled); continue; }
 					var l = Spots[i]; var lt = l.transform;
-					Mode(s_Spot.face[i], G.SubViewport.UpdateMode.Always);
-					Face(c, new G.Transform3D(new G.Basis(lt.GodotRotation.Normalized()) * s_FlipY, lt.GodotPosition), l.spotAngle, Mathf.Max(scale, 1f));
+					var sxf = new G.Transform3D(new G.Basis(lt.GodotRotation.Normalized()) * s_FlipY, lt.GodotPosition);
+					Face(c, sxf, l.spotAngle, Mathf.Max(scale, 1f));
+					// rendered at the end of the frame only if it can change (ShadowCache, lossless)
+					ShadowCache.Want(s_Spot.face[i], HashCode.Combine(l.GetInstanceID(), sxf, l.spotAngle, scale, bias), sxf.Origin, Mathf.Max(scale, 1f));
 				}
-				CW.Port.RenderCache.Global("cw_spotmap", s_Spot.atlas.GetTexture());
+				if (DirectFaces) for (int i = 0; i < MaxSpotShadows; i++) CW.Port.RenderCache.Global(CW.Port.RenderCache.Indexed("cw_spotmap", i), i < Spots.Count ? s_Spot.face[i].GetTexture() : (G.Texture2D)s_ShadowDummy);
+				else CW.Port.RenderCache.Global("cw_spotmap", s_Spot.atlas.GetTexture());
 				CW.Port.RenderCache.Global("cw_spot_scale", Mathf.Max(scale, 1e-3f));
 				CW.Port.RenderCache.Global("cw_spot_bias", bias / Mathf.Max(scale, 1e-3f));
 			}
@@ -322,14 +347,15 @@ namespace CW.Port
 				{
 					var rot = pt.rotation * Quaternion.Euler(s_FaceEuler[i]);
 					var c = s_Point.cam[i];
-					Mode(s_Point.face[i], G.SubViewport.UpdateMode.Always);
 					var fxf = new G.Transform3D(new G.Basis(Transform.ToGodot(rot).Normalized()) * s_FlipY, Transform.ToGodot(pt.position));
 					Face(c, fxf, 90f, ps);
+					ShadowCache.Want(s_Point.face[i], HashCode.Combine(pl.GetInstanceID(), fxf, ps, pl.shadowBias), fxf.Origin, ps);
 					// Unity-space world -> this face's clip space (undo the bridge's x mirror like the directional cascades)
 					var view = fxf.AffineInverse() * new G.Transform3D(G.Basis.FromScale(new G.Vector3(-1, 1, 1)), G.Vector3.Zero);
-					CW.Port.RenderCache.Global("cw_point_m" + i, c.GetCameraProjection() * new G.Projection(view));
+					CW.Port.RenderCache.Global(CW.Port.RenderCache.Indexed("cw_point_m", i), c.GetCameraProjection() * new G.Projection(view));
 				}
-				CW.Port.RenderCache.Global("cw_pointmap", s_Point.atlas.GetTexture());
+				if (DirectFaces) for (int i = 0; i < 6; i++) CW.Port.RenderCache.Global(CW.Port.RenderCache.Indexed("cw_pointmap", i), s_Point.face[i].GetTexture());
+				else CW.Port.RenderCache.Global("cw_pointmap", s_Point.atlas.GetTexture());
 				{ var pu = CW.Port.UnitySpace.Point(pt.position); CW.Port.RenderCache.Global("cw_point_pos", new G.Vector3(pu.x, pu.y, pu.z)); }   // shaders see Unity space
 				CW.Port.RenderCache.Global("cw_point_scale", ps);
 				CW.Port.RenderCache.Global("cw_point_bias", pl.shadowBias / ps);

@@ -181,6 +181,7 @@ namespace CW.UI
 		// whose order is already right makes no Godot calls besides the child count
 		static readonly System.Collections.Generic.List<UiView> s_Views = new(), s_Sorted = new();
 		static int s_ViewChildCount = -1; static bool s_IndicesChecked;
+		static readonly System.Comparison<UiView> s_ByOrderKey = (a, b) => a.OrderKey.CompareTo(b.OrderKey);
 		static void Sort(G.Control parent)
 		{
 			int count = parent.GetChildCount();
@@ -192,10 +193,9 @@ namespace CW.UI
 			}
 			var views = s_Views;
 			s_Sorted.Clear(); s_Sorted.AddRange(views);
-			// stable by the current child order (List.Sort is not stable: index tiebreak as before)
-			var idx = new System.Collections.Generic.Dictionary<UiView, int>(views.Count);
-			for (int i = 0; i < views.Count; i++) idx[views[i]] = i;
-			s_Sorted.Sort((a, b) => a.OrderKey != b.OrderKey ? a.OrderKey.CompareTo(b.OrderKey) : idx[a].CompareTo(idx[b]));
+			// stable by the current child order: the same order as the former List.Sort with an index tiebreak, without its
+			// per-frame index dictionary and closure (HOTSPOTS H23); ~40 views, mostly already in order
+			CW.Port.StableSort.Sort(s_Sorted, s_ByOrderKey);
 			bool same = true;
 			for (int i = 0; i < views.Count; i++) if (!ReferenceEquals(views[i], s_Sorted[i])) { same = false; break; }
 			if (same && s_IndicesChecked) return;

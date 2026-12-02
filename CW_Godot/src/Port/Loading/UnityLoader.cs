@@ -258,7 +258,7 @@ namespace CW.Port
 			t.m_LocalScale = V3(d.GetProperty("m_LocalScale"));
 			t.m_Children.Clear();
 			foreach (var c in d.GetProperty("m_Children").EnumerateArray())
-				if (ctx.created.TryGetValue(c.GetProperty("fileID").GetRawText(), out var ct) && ct is Transform child) { child.m_Parent = t; t.m_Children.Add(child); UnityRuntime.OnReparented(child); }
+				if (ctx.created.TryGetValue(c.GetProperty("fileID").GetRawText(), out var ct) && ct is Transform child) { child.m_Parent = t; Transform.s_HierVer++; t.m_Children.Add(child); UnityRuntime.OnReparented(child); }
 		}
 
 	}

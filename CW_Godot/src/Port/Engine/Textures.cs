@@ -36,7 +36,7 @@ namespace CW.Port
 		{
 			this.format = format;
 			m_Image = Godot.Image.CreateEmpty(Math.Max(1, width), Math.Max(1, height), false, Godot.Image.Format.Rgba8);
-			m_Godot = Godot.ImageTexture.CreateFromImage(m_Image);
+			m_Godot = Godot.ImageTexture.CreateFromImage(RenderThread.Snap(m_Image));
 		}
 		internal Texture2D(Godot.Texture2D tex, string name) { m_Godot = tex; this.name = name; }
 		public override int width { get { Size(); return m_W; } set { } }
@@ -52,29 +52,120 @@ namespace CW.Port
 			if (m_Image != null) { m_W = m_Image.GetWidth(); m_H = m_Image.GetHeight(); }
 			else { m_W = m_Godot?.GetWidth() ?? 0; m_H = m_Godot?.GetHeight() ?? 0; }
 		}
-		Godot.Image Img { get { if (m_Image == null) { m_Image = m_Godot?.GetImage(); if (m_Image != null && m_Image.IsCompressed()) m_Image.Decompress(); m_Image?.Convert(Godot.Image.Format.Rgba8); } return m_Image; } }
+		Godot.Image Img { get { if (m_Image == null) { m_Image = RenderThread.Snap(m_Godot?.GetImage()); if (m_Image != null && m_Image.IsCompressed()) m_Image.Decompress(); m_Image?.Convert(Godot.Image.Format.Rgba8); } return m_Image; } }
 		// Unity texture space: (0,0) is bottom-left; Godot images are top-down.
 		public Color GetPixel(int x, int y) { var i = Img; if (i == null) return Color.clear; x = Mathf.Clamp(x, 0, i.GetWidth() - 1); y = Mathf.Clamp(y, 0, i.GetHeight() - 1); var c = i.GetPixel(x, i.GetHeight() - 1 - y); return new Color(c.R, c.G, c.B, c.A); }
 		public Color GetPixelBilinear(float u, float v) { var i = Img; if (i == null) return Color.clear; return GetPixel((int)(u * i.GetWidth()), (int)(v * i.GetHeight())); }
 		public void SetPixel(int x, int y, Color color) { var i = Img; if (i == null || x < 0 || y < 0 || x >= i.GetWidth() || y >= i.GetHeight()) return; i.SetPixel(x, i.GetHeight() - 1 - y, color.ToGodot()); m_ImageDirty = true; }
-		public Color[] GetPixels() { var i = Img; int w = i.GetWidth(), h = i.GetHeight(); var r = new Color[w * h]; for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) r[y * w + x] = GetPixel(x, y); return r; }
+		// perf (HOTSPOTS H32/H35): whole-image reads and writes go through one Image.GetData / SetData instead of a native
+		// GetPixel / SetPixel per pixel, with Godot 4.7.2's own RGBA8 conversions (Image::_get_color_at_ofs: byte / 255.0 in
+		// double, then float; _set_color_at_ofs: uint8(CLAMP(c * 255.0, 0, 255)), truncating; NaN -> 0 as the x86 conversion
+		// gives). Other formats (none are created by the port) keep the per-pixel path.
+		static float FromByte(byte b) => (float)(b / 255.0);
+		static byte ToByte(float c) { double d = c * 255.0; return d < 0.0 ? (byte)0 : d > 255.0 ? (byte)255 : double.IsNaN(d) ? (byte)0 : (byte)d; }
+		/// CW_PIXELS_CHECK=1: every bulk read/write is compared with the per-pixel engine path (log lines "[pixels-check]")
+		static readonly bool s_PixelsCheck = System.Environment.GetEnvironmentVariable("CW_PIXELS_CHECK") == "1";
+		Color[] GetPixelsSlow() { var i = Img; int w = i.GetWidth(), h = i.GetHeight(); var r = new Color[w * h]; for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) r[y * w + x] = GetPixel(x, y); return r; }
+		public Color[] GetPixels()
+		{
+			var i = Img;
+			if (i == null || i.GetFormat() != Godot.Image.Format.Rgba8) return GetPixelsSlow();
+			int w = i.GetWidth(), h = i.GetHeight();
+			var r = ReadRgba8(i.GetData(), 0, w, h);
+			if (s_PixelsCheck)
+			{
+				var slow = GetPixelsSlow(); int bad = 0;
+				for (int k = 0; k < r.Length; k++) if (!r[k].Equals(slow[k])) bad++;
+				Godot.GD.Print($"[pixels-check] GetPixels {name} {w}x{h}: {bad} differ");
+			}
+			return r;
+		}
+		/// Unity-order (bottom row first) colours of a w x h RGBA8 block starting at byte offset ofs (Godot rows are top-down)
+		static Color[] ReadRgba8(byte[] d, int ofs, int w, int h)
+		{
+			var r = new Color[w * h];
+			for (int y = 0; y < h; y++)
+			{
+				int row = ofs + (h - 1 - y) * w * 4;
+				for (int x = 0; x < w; x++) { int o = row + x * 4; r[y * w + x] = new Color(FromByte(d[o]), FromByte(d[o + 1]), FromByte(d[o + 2]), FromByte(d[o + 3])); }
+			}
+			return r;
+		}
 		public Color[] GetPixels(int x, int y, int bw, int bh) { var r = new Color[bw * bh]; for (int j = 0; j < bh; j++) for (int i = 0; i < bw; i++) r[j * bw + i] = GetPixel(x + i, y + j); return r; }
-		public void SetPixels(Color[] colors) { int w = width, h = height; for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) SetPixel(x, y, colors[y * w + x]); }
+		/// CW_PIXELS_CHECK=1 at boot: bulk SetPixels / GetPixels / GetPixels32(mip) against the per-pixel engine path on
+		/// random colours (out-of-range values and NaN included), several sizes
+		internal static void PixelsSelfTest()
+		{
+			if (!s_PixelsCheck) return;
+			var rng = new System.Random(1234);
+			foreach (var (w, h) in new[] { (1, 1), (37, 23), (64, 64), (5, 130) })
+			{
+				var cols = new Color[w * h];
+				for (int k = 0; k < cols.Length; k++)
+				{
+					float F() => rng.Next(10) switch { 0 => -0.3f, 1 => 1.7f, 2 => float.NaN, _ => (float)rng.NextDouble() };
+					cols[k] = new Color(F(), F(), F(), F());
+				}
+				var t = new Texture2D(w, h) { name = $"selftest{w}x{h}" };
+				t.SetPixels(cols);   // prints its own byte comparison
+				var back = t.GetPixels();   // prints its own comparison
+				var t2 = new Texture2D(w, h); t2.SetPixelsSlow(cols); var slow = t2.GetPixelsSlow(); int bad = 0;
+				for (int k = 0; k < back.Length; k++) if (!back[k].Equals(slow[k])) bad++;
+				var m1 = t.GetPixels32(1);
+				Godot.GD.Print($"[pixels-check] selftest {w}x{h}: bulk vs per-pixel round trip {bad} differ; mip1 {m1.Length} px (expected {Math.Max(1, w >> 1) * Math.Max(1, h >> 1)})");
+			}
+		}
+		void SetPixelsSlow(Color[] colors) { int w = width, h = height; for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) SetPixel(x, y, colors[y * w + x]); }
+		public void SetPixels(Color[] colors)
+		{
+			var i = Img; int w = width, h = height;
+			// the per-pixel path: no image, another format, or a short array (it writes up to the missing index, then throws)
+			if (i == null || i.GetFormat() != Godot.Image.Format.Rgba8 || colors == null || colors.Length < w * h || w != i.GetWidth() || h != i.GetHeight()) { SetPixelsSlow(colors); return; }
+			var d = i.GetData();
+			for (int y = 0; y < h; y++)
+			{
+				int row = (h - 1 - y) * w * 4;
+				for (int x = 0; x < w; x++) { var c = colors[y * w + x]; int o = row + x * 4; d[o] = ToByte(c.r); d[o + 1] = ToByte(c.g); d[o + 2] = ToByte(c.b); d[o + 3] = ToByte(c.a); }
+			}
+			if (s_PixelsCheck)
+			{
+				var probe = (Godot.Image)i.Duplicate(); var keep = m_Image; m_Image = probe; SetPixelsSlow(colors); m_Image = keep;
+				var sd = probe.GetData(); int bad = 0; for (int k = 0; k < sd.Length && k < d.Length; k++) if (sd[k] != d[k]) bad++;
+				Godot.GD.Print($"[pixels-check] SetPixels {name} {w}x{h}: {bad} bytes differ");
+			}
+			i.SetData(w, h, i.HasMipmaps(), Godot.Image.Format.Rgba8, d);
+			m_ImageDirty = true;
+		}
 		public void SetPixels(int x, int y, int bw, int bh, Color[] colors) { for (int j = 0; j < bh; j++) for (int i = 0; i < bw; i++) SetPixel(x + i, y + j, colors[j * bw + i]); }
-		public Color32[] GetPixels32() => GetPixels().Select(c => (Color32)c).ToArray();
-		public Color32[] GetPixels32(int miplevel) => GetPixels32();
+		public Color32[] GetPixels32() { var c = GetPixels(); var r = new Color32[c.Length]; for (int k = 0; k < c.Length; k++) r[k] = c[k]; return r; }
+		/// Unity: the pixels of mip level `miplevel` ((width >> m) x (height >> m), at least 1). HOTSPOTS H35: this returned
+		/// level 0 for every level, so Utility's screenshot downscale wrote a full-size image into a smaller texture (a
+		/// cropped slice). The level comes from Godot's box-filtered mip chain (generated on a copy when the image has none).
+		public Color32[] GetPixels32(int miplevel)
+		{
+			if (miplevel <= 0) return GetPixels32();
+			var i = Img; if (i == null) return GetPixels32();
+			var m = (Godot.Image)i.Duplicate();
+			if (m.IsCompressed()) m.Decompress();
+			if (m.GetFormat() != Godot.Image.Format.Rgba8) m.Convert(Godot.Image.Format.Rgba8);
+			if (!m.HasMipmaps()) m.GenerateMipmaps();
+			int lv = Math.Min(miplevel, m.GetMipmapCount());
+			int w = Math.Max(1, m.GetWidth() >> lv), h = Math.Max(1, m.GetHeight() >> lv);
+			var c = ReadRgba8(m.GetData(), (int)m.GetMipmapOffset(lv), w, h);
+			var r = new Color32[c.Length]; for (int k = 0; k < c.Length; k++) r[k] = c[k]; return r;
+		}
 		public void SetPixels32(Color32[] colors, int miplevel) => SetPixels32(colors);
-		public void SetPixels32(Color32[] colors) => SetPixels(colors.Select(c => (Color)c).ToArray());
+		public void SetPixels32(Color32[] colors) { var c = new Color[colors.Length]; for (int k = 0; k < c.Length; k++) c[k] = colors[k]; SetPixels(c); }
 		public void Apply() => Apply(true, false);
 		public void Apply(bool updateMipmaps) => Apply(updateMipmaps, false);
 		public void Apply(bool updateMipmaps, bool makeNoLongerReadable)
 		{
 			if (m_Image == null) return;
-			if (m_Godot is Godot.ImageTexture it && it.GetWidth() == m_Image.GetWidth() && it.GetHeight() == m_Image.GetHeight()) it.Update(m_Image);
-			else m_Godot = Godot.ImageTexture.CreateFromImage(m_Image);
+			if (m_Godot is Godot.ImageTexture it && it.GetWidth() == m_Image.GetWidth() && it.GetHeight() == m_Image.GetHeight()) it.Update(RenderThread.Snap(m_Image));
+			else m_Godot = Godot.ImageTexture.CreateFromImage(RenderThread.Snap(m_Image));
 			m_ImageDirty = false;
 		}
-		public bool Resize(int width, int height) { m_Image = Godot.Image.CreateEmpty(Math.Max(1, width), Math.Max(1, height), false, Godot.Image.Format.Rgba8); m_Godot = Godot.ImageTexture.CreateFromImage(m_Image); return true; }
+		public bool Resize(int width, int height) { m_Image = Godot.Image.CreateEmpty(Math.Max(1, width), Math.Max(1, height), false, Godot.Image.Format.Rgba8); m_Godot = Godot.ImageTexture.CreateFromImage(RenderThread.Snap(m_Image)); return true; }
 		public bool Resize(int width, int height, TextureFormat format, bool hasMipMap) => Resize(width, height);
 		public bool LoadImage(byte[] data)
 		{
@@ -82,7 +173,7 @@ namespace CW.Port
 			var img = new Godot.Image();
 			Godot.Error e = data.Length > 3 && data[0] == 0x89 && data[1] == (byte)'P' ? img.LoadPngFromBuffer(data) : img.LoadJpgFromBuffer(data);
 			if (e != Godot.Error.Ok) return false;
-			img.Convert(Godot.Image.Format.Rgba8); m_Image = img; m_Godot = Godot.ImageTexture.CreateFromImage(img); return true;
+			img.Convert(Godot.Image.Format.Rgba8); m_Image = img; m_Godot = Godot.ImageTexture.CreateFromImage(RenderThread.Snap(img)); return true;
 		}
 		public byte[] EncodeToPNG() => Img?.SavePngToBuffer();
 		public void ReadPixels(Rect source, int destX, int destY, bool recalculateMipMaps = true) { ReadPixelsFrom(source, destX, destY); m_ImageDirty = true; }
@@ -109,7 +200,7 @@ namespace CW.Port
 		Godot.Image SourceImage()
 		{
 			var rt = RenderTexture.active;
-			if (rt != null) { var img = rt.m_Godot?.GetImage(); if (img == null) return null; if (img.IsCompressed()) img.Decompress(); img.Convert(Godot.Image.Format.Rgba8); return img; }
+			if (rt != null) { var img = RenderThread.Snap(rt.m_Godot?.GetImage()); if (img == null) return null; if (img.IsCompressed()) img.Decompress(); img.Convert(Godot.Image.Format.Rgba8); return img; }
 			return ImageEffects.ScreenImage();
 		}
 		public void Compress(bool highQuality) { }

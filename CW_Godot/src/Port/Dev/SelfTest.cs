@@ -42,6 +42,7 @@ namespace CW.Port
 			Try("space", () => CW.Port.SpaceSelfTest.Run(R));
 			Try("physx", () => CW.Port.Px.PxSelfTest.Run(R));
 			Try("animation", () => CW.Port.AnimationSelfTest.Run(R));
+			Try("net wire", () => CW.Net.WireSelfTest.Run(R));
 			Try("animation blend", () => CW.Port.AnimationBlend.BeginCompare(60));   // reported after 60 frames
 			Try("SendMessage options", () =>
 			{

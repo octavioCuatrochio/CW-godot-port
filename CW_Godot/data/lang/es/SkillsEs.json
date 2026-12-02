@@ -1,0 +1,2961 @@
+{
+ "skills": [
+  {
+   "skill_order": "1",
+   "type": "analyze1",
+   "name": "Analista I",
+   "function": "Permite ver la salud de los combatientes de tu equipo",
+   "bonus": "Visualización de la salud aliada",
+   "CR": 15000,
+   "GP": 0,
+   "SP": 4,
+   "BG": 0,
+   "class": 4,
+   "requirements": [
+    "scan"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "2",
+   "type": "analyze2",
+   "name": "Analista II",
+   "function": "Un mayor desarrollo de las dotes analíticas permite evaluar la salud de los combatientes enemigos",
+   "bonus": "Visualización de la salud de los enemigos",
+   "CR": 30000,
+   "GP": 0,
+   "SP": 6,
+   "BG": 0,
+   "class": 4,
+   "requirements": [
+    "analyze1"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "3",
+   "type": "scan",
+   "name": "Escáner",
+   "function": "La conexión con el satélite permite localizar el apoyo que usan las tropas enemigas",
+   "bonus": "Muestra en el radar los iconos de apoyo enemigos",
+   "CR": 0,
+   "GP": 0,
+   "SP": 4,
+   "BG": 0,
+   "class": 4,
+   "requirements": [
+    "operator_pp"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "4",
+   "type": "analyze3",
+   "name": "Analista III",
+   "function": "Habilidad de detección de clases enemigas",
+   "bonus": "Muestra las clases de los combatientes enemigos en el minimapa táctico",
+   "CR": 50000,
+   "GP": 0,
+   "SP": 4,
+   "BG": 0,
+   "class": 4,
+   "requirements": [
+    "analyze2"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "5",
+   "type": "accr_p",
+   "name": "Entrenamiento IPSC básico con pistola",
+   "function": "Entrenamiento de precisión con pistola de la famosa IPSC",
+   "bonus": "+5 puntos a la precisión de las pistolas",
+   "CR": 0,
+   "GP": 0,
+   "SP": 1,
+   "BG": 0,
+   "class": 4,
+   "requirements": [],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "6",
+   "type": "mob1",
+   "name": "Aligeramiento de piezas de serie",
+   "function": "Optimización del peso de las piezas del arma con taladros y ranuras",
+   "bonus": "+3 puntos a la movilidad del arma principal",
+   "CR": 0,
+   "GP": 0,
+   "SP": 1,
+   "BG": 0,
+   "class": 4,
+   "requirements": [],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "7",
+   "type": "sitspeed",
+   "name": "Movimiento agachado",
+   "function": "Dominio de tácticas de movimiento avanzadas",
+   "bonus": "+10% a la velocidad de movimiento agachado",
+   "CR": 0,
+   "GP": 0,
+   "SP": 2,
+   "BG": 0,
+   "class": 4,
+   "requirements": [
+    "accr_p",
+    "mob1"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "8",
+   "type": "rec_p",
+   "name": "Curso de entrenamiento Magpul con pistola",
+   "function": "Curso táctico básico de Magpul para tiradores de pistola",
+   "bonus": "-10 puntos al retroceso de las pistolas",
+   "CR": 0,
+   "GP": 0,
+   "SP": 2,
+   "BG": 0,
+   "class": 4,
+   "requirements": [
+    "accr_p"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "9",
+   "type": "rel1",
+   "name": "Entrenamiento básico de recarga rápida",
+   "function": "Permite recargar el arma principal más rápido",
+   "bonus": "+5 puntos a la velocidad de recarga del arma principal",
+   "CR": 0,
+   "GP": 0,
+   "SP": 3,
+   "BG": 0,
+   "class": 4,
+   "requirements": [
+    "mob1"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "10",
+   "type": "operator_pp",
+   "name": "Operador explorador",
+   "function": "Ejercicios tácticos de manejo de armas",
+   "bonus": "Cambio rápido de arma",
+   "CR": 0,
+   "GP": 20,
+   "SP": 3,
+   "BG": 0,
+   "class": 4,
+   "requirements": [
+    "sitspeed"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": true
+  },
+  {
+   "skill_order": "11",
+   "type": "rel_p",
+   "name": "Entrenamiento IPSC avanzado con pistola",
+   "function": "Permite recargar las pistolas mucho más rápido",
+   "bonus": "+10 puntos a la velocidad de recarga de las pistolas",
+   "CR": 0,
+   "GP": 0,
+   "SP": 2,
+   "BG": 0,
+   "class": 4,
+   "requirements": [
+    "rec_p"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "12",
+   "type": "mob2",
+   "name": "Aleaciones ligeras en las piezas del arma",
+   "function": "Optimización del peso de los conjuntos y piezas del arma mediante aleaciones ligeras",
+   "bonus": "+6 puntos a la movilidad del arma principal",
+   "CR": 0,
+   "GP": 0,
+   "SP": 3,
+   "BG": 0,
+   "class": 4,
+   "requirements": [
+    "rel1"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "13",
+   "type": "ammo_p",
+   "name": "Cargadores de pistola adicionales",
+   "function": "Proporciona al operador cargadores de pistola adicionales",
+   "bonus": "+2 cargadores de pistola",
+   "CR": 0,
+   "GP": 0,
+   "SP": 0,
+   "BG": 0,
+   "class": 4,
+   "requirements": [],
+   "rentPrice": [
+    30,
+    80,
+    250
+   ],
+   "rentTime": [
+    1,
+    5,
+    30
+   ],
+   "isPremium": true
+  },
+  {
+   "skill_order": "14",
+   "type": "ammo_pp",
+   "name": "Cargadores de subfusil adicionales",
+   "function": "Equipa al combatiente con cargadores de subfusil adicionales",
+   "bonus": "+2 cargadores de subfusil",
+   "CR": 0,
+   "GP": 0,
+   "SP": 0,
+   "BG": 0,
+   "class": 4,
+   "requirements": [],
+   "rentPrice": [
+    15,
+    20,
+    25
+   ],
+   "rentTime": [
+    1,
+    2,
+    3
+   ],
+   "isPremium": true
+  },
+  {
+   "skill_order": "15",
+   "type": "dam_p",
+   "name": "Munición especial de pistola",
+   "function": "Balas expansivas que causan más daño",
+   "bonus": "+10 puntos al daño de las pistolas",
+   "CR": 55000,
+   "GP": 60,
+   "SP": 2,
+   "BG": 0,
+   "class": 4,
+   "requirements": [
+    "rec2_p"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": true
+  },
+  {
+   "skill_order": "16",
+   "type": "knife",
+   "name": "Entrenamiento con cuchillo",
+   "function": "Entrenamiento con armas blancas de veteranos spetsnaz",
+   "bonus": "Golpe de cuchillo 1,5 veces más rápido",
+   "CR": 15000,
+   "GP": 0,
+   "SP": 4,
+   "BG": 0,
+   "class": 4,
+   "requirements": [
+    "longb1"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "17",
+   "type": "mob3",
+   "name": "Optimización del peso del grupo de disparo",
+   "function": "Procedimientos avanzados para reducir el peso del grupo de disparo del arma",
+   "bonus": "+8 puntos a la movilidad del arma principal",
+   "CR": 45000,
+   "GP": 0,
+   "SP": 6,
+   "BG": 0,
+   "class": 4,
+   "requirements": [
+    "firerate"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "18",
+   "type": "rec2_p",
+   "name": "Curso experto de Magpul",
+   "function": "Entrenamiento personal con pistola de los mejores expertos de Magpul",
+   "bonus": "-15 puntos al retroceso de las pistolas",
+   "CR": 0,
+   "GP": 0,
+   "SP": 4,
+   "BG": 0,
+   "class": 4,
+   "requirements": [
+    "rel_p"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "19",
+   "type": "longb1",
+   "name": "Cañón largo I",
+   "function": "Modificación básica centrada en alargar el cañón",
+   "bonus": "+10 metros al alcance del arma principal",
+   "CR": 0,
+   "GP": 0,
+   "SP": 4,
+   "BG": 0,
+   "class": 4,
+   "requirements": [
+    "mob2"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "20",
+   "type": "mast_p",
+   "name": "Maestro de la pistola",
+   "function": "Dominio de las técnicas de manejo de pistola",
+   "bonus": "Puntos de experiencia por bajas con pistola x1.5",
+   "CR": 45000,
+   "GP": 0,
+   "SP": 6,
+   "BG": 0,
+   "class": 4,
+   "requirements": [
+    "dam_p"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "21",
+   "type": "firerate",
+   "name": "Cadencia aumentada",
+   "function": "Acortamiento del tubo de gases y mayor rigidez del muelle recuperador",
+   "bonus": "+5 puntos a la cadencia del arma principal",
+   "CR": 20000,
+   "GP": 0,
+   "SP": 5,
+   "BG": 0,
+   "class": 4,
+   "requirements": [
+    "longb1"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "22",
+   "type": "mast_scout",
+   "name": "Maestro explorador",
+   "function": "Dominio de las habilidades del explorador de reconocimiento más duro",
+   "bonus": "Puntos de experiencia por bajas con cuchillo x3",
+   "CR": 90000,
+   "GP": 0,
+   "SP": 6,
+   "BG": 0,
+   "class": 4,
+   "requirements": [
+    "knife"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "23",
+   "type": "uniq_p",
+   "name": "Pistola única",
+   "function": "Confirmación de tus habilidades con acceso a una pistola única",
+   "bonus": "",
+   "CR": 45000,
+   "GP": 0,
+   "SP": 3,
+   "BG": 0,
+   "class": 4,
+   "requirements": [
+    "mast_p"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": true
+  },
+  {
+   "skill_order": "24",
+   "type": "silwalk",
+   "name": "Entrenamiento en la sombra",
+   "function": "Habilidad de moverse en silencio gracias a un calzado especial y al entrenamiento",
+   "bonus": "Movimiento silencioso",
+   "CR": 100000,
+   "GP": 0,
+   "SP": 8,
+   "BG": 0,
+   "class": 4,
+   "requirements": [
+    "analyze3"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "25",
+   "type": "uniq_pp",
+   "name": "Subfusil único",
+   "function": "Confirmación de tus habilidades con acceso a un subfusil único",
+   "bonus": "No disponible por ahora",
+   "CR": 200000,
+   "GP": 455,
+   "SP": 1,
+   "BG": 0,
+   "class": 4,
+   "requirements": [
+    "mast_scout"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": true
+  },
+  {
+   "skill_order": "26",
+   "type": "hp5_scout",
+   "name": "Resistencia de explorador",
+   "function": "Curso de forma física general para exploradores",
+   "bonus": "+5 puntos de salud",
+   "CR": 0,
+   "GP": 0,
+   "SP": 4,
+   "BG": 0,
+   "class": 4,
+   "requirements": [
+    "dam_p"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "27",
+   "type": "arm_limbs",
+   "name": "Placas de blindaje para extremidades",
+   "function": "Blindaje ligero de kevlar para proteger brazos y piernas",
+   "bonus": "Daño en las extremidades reducido un 20%",
+   "CR": 0,
+   "GP": 0,
+   "SP": 0,
+   "BG": 0,
+   "class": 4,
+   "requirements": [
+    "hp5_scout"
+   ],
+   "rentPrice": [
+    20,
+    60,
+    200
+   ],
+   "rentTime": [
+    1,
+    5,
+    30
+   ],
+   "isPremium": true
+  },
+  {
+   "skill_order": "28",
+   "type": "fall",
+   "name": "Entrenamiento físico",
+   "function": "Ejercicios físicos y entrenamiento de las fuerzas especiales de las tropas del interior rusas",
+   "bonus": "Reduce el daño por caída 1,5 veces",
+   "CR": 0,
+   "GP": 0,
+   "SP": 2,
+   "BG": 0,
+   "class": 1,
+   "requirements": [
+    "hp5_assault"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "29",
+   "type": "regen1",
+   "name": "Preparados biológicos",
+   "function": "Conjunto de procedimientos médicos y fármacos para acelerar la curación de heridas",
+   "bonus": "Regeneración de salud cuando la salud < 20",
+   "CR": 35000,
+   "GP": 0,
+   "SP": 7,
+   "BG": 0,
+   "class": 1,
+   "requirements": [
+    "operator_storm"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "30",
+   "type": "regen2",
+   "name": "Biopreparados intensivos",
+   "function": "Amplía el alcance de las propiedades regenerativas de los medicamentos",
+   "bonus": "Regeneración de salud cuando la salud < 35",
+   "CR": 35000,
+   "GP": 60,
+   "SP": 8,
+   "BG": 0,
+   "class": 1,
+   "requirements": [
+    "regen1"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": true
+  },
+  {
+   "skill_order": "31",
+   "type": "arm1",
+   "name": "Funda de blindaje blando SVS",
+   "function": "Chaleco ligero de kevlar con poca protección.",
+   "bonus": "20 puntos de blindaje",
+   "CR": 15000,
+   "GP": 0,
+   "SP": 4,
+   "BG": 0,
+   "class": 1,
+   "requirements": [
+    "operator_storm"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "32",
+   "type": "arm2",
+   "name": "LBT 6094",
+   "function": "Chaleco ligero y cómodo con blindaje de clase 4. Lo usan activamente los Navy SEAL de EE. UU.",
+   "bonus": "40 puntos de blindaje",
+   "CR": 25000,
+   "GP": 0,
+   "SP": 5,
+   "BG": 0,
+   "class": 1,
+   "requirements": [
+    "arm1"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "33",
+   "type": "arm3",
+   "name": "Defender-2",
+   "function": "Modificación del chaleco FORT Defender. Su diseño ligero incluye placas de blindaje de clase 3.",
+   "bonus": "60 puntos de blindaje",
+   "CR": 35000,
+   "GP": 0,
+   "SP": 6,
+   "BG": 0,
+   "class": 1,
+   "requirements": [
+    "arm2"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "34",
+   "type": "arm4",
+   "name": "FORT Redut T5",
+   "function": "Chaleco antibalas de la serie Redut con placas de protección de clase 5",
+   "bonus": "100 puntos de blindaje",
+   "CR": 45000,
+   "GP": 80,
+   "SP": 7,
+   "BG": 0,
+   "class": 1,
+   "requirements": [
+    "arm3"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": true
+  },
+  {
+   "skill_order": "35",
+   "type": "arm5",
+   "name": "FORT Rosich + casco",
+   "function": "Chaleco antibalas cerametálico de clase 6 + casco de protección reforzada.",
+   "bonus": "150 puntos de blindaje + protección contra 1 disparo a la cabeza",
+   "CR": 0,
+   "GP": 0,
+   "SP": 0,
+   "BG": 0,
+   "class": 1,
+   "requirements": [
+    "arm4"
+   ],
+   "rentPrice": [
+    90,
+    350,
+    1000
+   ],
+   "rentTime": [
+    1,
+    5,
+    15
+   ],
+   "isPremium": true
+  },
+  {
+   "skill_order": "36",
+   "type": "rel2",
+   "name": "Entrenamiento táctico del grupo Alfa",
+   "function": "Curso táctico con el arma principal del grupo antiterrorista Alfa",
+   "bonus": "+5 puntos a la velocidad de recarga del arma principal",
+   "CR": 0,
+   "GP": 0,
+   "SP": 2,
+   "BG": 0,
+   "class": 1,
+   "requirements": [],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "37",
+   "type": "longb2",
+   "name": "Cañón largo II",
+   "function": "Modificación básica centrada en alargar el cañón",
+   "bonus": "+15 metros al alcance del arma principal",
+   "CR": 0,
+   "GP": 0,
+   "SP": 2,
+   "BG": 0,
+   "class": 1,
+   "requirements": [
+    "rel2"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "38",
+   "type": "rec1",
+   "name": "Culata amortiguada",
+   "function": "La culata lleva un amortiguador de muelle para reducir el retroceso",
+   "bonus": "-5 puntos al retroceso del arma principal",
+   "CR": 0,
+   "GP": 0,
+   "SP": 2,
+   "BG": 0,
+   "class": 1,
+   "requirements": [
+    "rel2"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "39",
+   "type": "hp5_assault",
+   "name": "Resistencia de asalto",
+   "function": "Curso de forma física general para operadores de la clase asalto",
+   "bonus": "+5 puntos de salud",
+   "CR": 0,
+   "GP": 0,
+   "SP": 4,
+   "BG": 0,
+   "class": 1,
+   "requirements": [
+    "rel2"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "40",
+   "type": "ammo_shot",
+   "name": "Más munición para escopetas",
+   "function": "Proporciona al combatiente cartuchos de escopeta adicionales. Habilidad de alquiler",
+   "bonus": "+20 cartuchos de escopeta",
+   "CR": 0,
+   "GP": 0,
+   "SP": 0,
+   "BG": 0,
+   "class": 1,
+   "requirements": [],
+   "rentPrice": [
+    15,
+    20,
+    25
+   ],
+   "rentTime": [
+    1,
+    2,
+    3
+   ],
+   "isPremium": true
+  },
+  {
+   "skill_order": "41",
+   "type": "ammo_rifle",
+   "name": "Cargadores de fusil de asalto adicionales",
+   "function": "Equipa con cargadores adicionales para el fusil de asalto. Habilidad de alquiler",
+   "bonus": "+2 cargadores de fusil de asalto",
+   "CR": 0,
+   "GP": 0,
+   "SP": 0,
+   "BG": 0,
+   "class": 1,
+   "requirements": [],
+   "rentPrice": [
+    20,
+    25,
+    30
+   ],
+   "rentTime": [
+    1,
+    2,
+    3
+   ],
+   "isPremium": true
+  },
+  {
+   "skill_order": "42",
+   "type": "penetr",
+   "name": "Forma de bala especial",
+   "function": "Pequeños cambios en la forma de las balas para penetrar más",
+   "bonus": "+5 puntos a la penetración del arma principal",
+   "CR": 0,
+   "GP": 0,
+   "SP": 4,
+   "BG": 0,
+   "class": 1,
+   "requirements": [
+    "longb2"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "43",
+   "type": "rel3",
+   "name": "Chaleco MOLLE",
+   "function": "Proporciona un chaleco con sistema MOLLE que acelera mucho la recarga del arma",
+   "bonus": "+7 puntos a la velocidad de recarga del arma principal",
+   "CR": 0,
+   "GP": 0,
+   "SP": 3,
+   "BG": 0,
+   "class": 1,
+   "requirements": [
+    "rec1"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "44",
+   "type": "operator_storm",
+   "name": "Operador táctico de asalto",
+   "function": "Dominio de la puntería precisa con miras mecánicas",
+   "bonus": "Zoom adicional al apuntar con las miras mecánicas",
+   "CR": 25000,
+   "GP": 0,
+   "SP": 6,
+   "BG": 0,
+   "class": 1,
+   "requirements": [
+    "fall",
+    "penetr",
+    "rel3"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "45",
+   "type": "dam1",
+   "name": "Munición FMJ",
+   "function": "La munición de camisa metálica completa aumenta el daño de los impactos",
+   "bonus": "+5 puntos al daño del arma principal",
+   "CR": 20000,
+   "GP": 0,
+   "SP": 4,
+   "BG": 0,
+   "class": 1,
+   "requirements": [
+    "operator_storm"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "46",
+   "type": "dam2",
+   "name": "Munición de punta blanda",
+   "function": "Munición especial con bala de plomo blando que se deforma al impactar",
+   "bonus": "+10 puntos al daño del arma principal",
+   "CR": 100000,
+   "GP": 85,
+   "SP": 5,
+   "BG": 0,
+   "class": 1,
+   "requirements": [
+    "dam1"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": true
+  },
+  {
+   "skill_order": "47",
+   "type": "mob_shot",
+   "name": "Aligeramiento de escopetas",
+   "function": "Reducción del peso de la escopeta usando materiales más ligeros",
+   "bonus": "+15 puntos a la movilidad de las escopetas",
+   "CR": 0,
+   "GP": 0,
+   "SP": 4,
+   "BG": 0,
+   "class": 1,
+   "requirements": [],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "48",
+   "type": "mob_rifle",
+   "name": "Materiales compuestos para fusiles de asalto",
+   "function": "Sustitución de las piezas del guardamanos y la empuñadura del fusil de asalto por materiales compuestos ligeros",
+   "bonus": "+15 puntos a la movilidad de las escopetas",
+   "CR": 0,
+   "GP": 0,
+   "SP": 5,
+   "BG": 0,
+   "class": 1,
+   "requirements": [],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "49",
+   "type": "stab_rifle",
+   "name": "Estabilización del fuego de fusiles de asalto",
+   "function": "Técnica de tiro con absorción dinámica del retroceso",
+   "bonus": "Menos dispersión en ráfagas largas",
+   "CR": 40000,
+   "GP": 0,
+   "SP": 5,
+   "BG": 0,
+   "class": 1,
+   "requirements": [
+    "mob_rifle"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "50",
+   "type": "mast_storm",
+   "name": "Maestro de asalto",
+   "function": "El verdadero profesional del asalto intenso",
+   "bonus": "Puntos de experiencia por bajas con la clase asalto x1.5",
+   "CR": 80000,
+   "GP": 0,
+   "SP": 6,
+   "BG": 0,
+   "class": 1,
+   "requirements": [
+    "dam2"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "51",
+   "type": "uniq_shot",
+   "name": "Escopeta única",
+   "function": "Confirmación de tus habilidades con acceso a una escopeta única",
+   "bonus": "No disponible por ahora",
+   "CR": 350000,
+   "GP": 1155,
+   "SP": 4,
+   "BG": 0,
+   "class": 1,
+   "requirements": [
+    "mast_storm"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": true
+  },
+  {
+   "skill_order": "52",
+   "type": "uniq_rifle",
+   "name": "Fusil de asalto único",
+   "function": "Confirmación de tus habilidades con acceso a un fusil de asalto único",
+   "bonus": "No disponible por ahora",
+   "CR": 450000,
+   "GP": 975,
+   "SP": 1,
+   "BG": 0,
+   "class": 1,
+   "requirements": [
+    "mast_storm"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": true
+  },
+  {
+   "skill_order": "53",
+   "type": "car_hcunlock",
+   "name": "!Acceso anticipado a HARDCORE",
+   "function": "Permite unirse a partidas HARDCORE sin restricciones de nivel",
+   "bonus": "",
+   "CR": 0,
+   "GP": 0,
+   "SP": 0,
+   "BG": 0,
+   "class": 64,
+   "requirements": [],
+   "rentPrice": [
+    20000,
+    30000,
+    60000
+   ],
+   "rentTime": [
+    1,
+    5,
+    30
+   ],
+   "isPremium": true
+  },
+  {
+   "skill_order": "54",
+   "type": "rel2_shot",
+   "name": "Canana táctica",
+   "function": "Una canana adicional en el chaleco táctico facilita cargar la escopeta",
+   "bonus": "+15 puntos a la velocidad de recarga de las escopetas",
+   "CR": 35000,
+   "GP": 0,
+   "SP": 6,
+   "BG": 0,
+   "class": 1,
+   "requirements": [
+    "mob_shot"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "55",
+   "type": "att1",
+   "name": "Atención I",
+   "function": "La habilidad básica de atención y evaluación de la situación de combate permite saber de dónde vino el proyectil que te alcanzó",
+   "bonus": "Muestra en pantalla el sector del que vino el impacto",
+   "CR": 15000,
+   "GP": 0,
+   "SP": 4,
+   "BG": 0,
+   "class": 128,
+   "requirements": [
+    "operator_sni"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "56",
+   "type": "att2",
+   "name": "Atención II",
+   "function": "Comparando el daño de las balas, el operador puede saber con qué arma le dispararon",
+   "bonus": "Identificación del arma con la que te dispararon",
+   "CR": 35000,
+   "GP": 0,
+   "SP": 2,
+   "BG": 0,
+   "class": 128,
+   "requirements": [
+    "att1"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "57",
+   "type": "att3",
+   "name": "Atención III",
+   "function": "Entrenamiento especial que permite al operador localizar a los francotiradores enemigos",
+   "bonus": "Muestra a los francotiradores enemigos con un destello cuando te apuntan",
+   "CR": 50000,
+   "GP": 0,
+   "SP": 5,
+   "BG": 0,
+   "class": 128,
+   "requirements": [
+    "att2"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "58",
+   "type": "att4",
+   "name": "Detección de blindaje",
+   "function": "Permite al operador saber si el enemigo lleva chaleco antibalas",
+   "bonus": "Muestra el icono de blindaje sobre el enemigo cuando le das en el chaleco ",
+   "CR": 0,
+   "GP": 0,
+   "SP": 3,
+   "BG": 0,
+   "class": 128,
+   "requirements": [
+    "operator_sni"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "59",
+   "type": "att5",
+   "name": "Detección garantizada",
+   "function": "Habilidad profesional de detección y seguimiento del contacto enemigo",
+   "bonus": "Marca en pantalla a los operadores enemigos detectados",
+   "CR": 180000,
+   "GP": 395,
+   "SP": 9,
+   "BG": 0,
+   "class": 128,
+   "requirements": [
+    "att3"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": true
+  },
+  {
+   "skill_order": "60",
+   "type": "hear1",
+   "name": "Oído I",
+   "function": "Una serie de entrenamientos especiales para reconocer e identificar mejor los disparos",
+   "bonus": "Mayor radio de audición para reconocer disparos",
+   "CR": 10000,
+   "GP": 0,
+   "SP": 3,
+   "BG": 0,
+   "class": 128,
+   "requirements": [
+    "att4"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "61",
+   "type": "hear2",
+   "name": "Oído II",
+   "function": "Mejora adicional del oído para controlar los impactos en el blanco",
+   "bonus": "Un sonido de impacto claro cuando alcanzas al enemigo",
+   "CR": 25000,
+   "GP": 0,
+   "SP": 3,
+   "BG": 0,
+   "class": 128,
+   "requirements": [
+    "hear1"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "62",
+   "type": "hear3",
+   "name": "Oído avanzado",
+   "function": "Uso de equipo electrónico y acústico especial para captar el sonido al máximo",
+   "bonus": "Detección de disparos silenciados",
+   "CR": 60000,
+   "GP": 125,
+   "SP": 7,
+   "BG": 0,
+   "class": 128,
+   "requirements": [
+    "hear2"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": true
+  },
+  {
+   "skill_order": "63",
+   "type": "conc",
+   "name": "Concentración al apuntar",
+   "function": "Al apuntar con el arma principal, el operador se concentra en la puntería y mejora la precisión de los disparos",
+   "bonus": "Mantén el botón derecho para ganar precisión y zoom",
+   "CR": 20000,
+   "GP": 0,
+   "SP": 6,
+   "BG": 0,
+   "class": 128,
+   "requirements": [
+    "accr2"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "64",
+   "type": "swalk_sniper",
+   "name": "swalk_sniper",
+   "function": "",
+   "bonus": "",
+   "CR": 0,
+   "GP": 0,
+   "SP": 0,
+   "BG": 0,
+   "class": 128,
+   "requirements": [],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "65",
+   "type": "accr1",
+   "name": "Entrenamiento de tiro preciso de Magpul",
+   "function": "El curso básico de la empresa Magpul se centra en el tiro de precisión",
+   "bonus": "+3 a la precisión del arma principal",
+   "CR": 0,
+   "GP": 0,
+   "SP": 1,
+   "BG": 0,
+   "class": 128,
+   "requirements": [],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "66",
+   "type": "aim_rec",
+   "name": "Agarre firme",
+   "function": "Técnica de fuego apuntado con menos retroceso gracias a una forma concreta de sujetar el arma",
+   "bonus": "Retroceso reducido un 20% al apuntar con la mira con armas principales",
+   "CR": 0,
+   "GP": 0,
+   "SP": 2,
+   "BG": 0,
+   "class": 128,
+   "requirements": [
+    "accr1"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "67",
+   "type": "walk_accr",
+   "name": "Tiro dinámico",
+   "function": "Entrenamiento de tiro especial con armas principales de los instructores del grupo Alfa. Se centra en ejercicios específicos en movimiento.",
+   "bonus": "Precisión 1,3 veces mayor al caminar",
+   "CR": 0,
+   "GP": 0,
+   "SP": 2,
+   "BG": 0,
+   "class": 128,
+   "requirements": [
+    "accr1"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "68",
+   "type": "rel_sni2",
+   "name": "rel_sni2",
+   "function": "",
+   "bonus": "",
+   "CR": 0,
+   "GP": 0,
+   "SP": 0,
+   "BG": 0,
+   "class": 128,
+   "requirements": [],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "69",
+   "type": "operator_sni",
+   "name": "Operador francotirador",
+   "function": "Conocimientos teóricos de francotirador respaldados por la práctica en operaciones especiales. Solo funciona con armas principales",
+   "bonus": "Velocidad de apuntado con la mira aumentada un 30%",
+   "CR": 20000,
+   "GP": 0,
+   "SP": 4,
+   "BG": 0,
+   "class": 128,
+   "requirements": [
+    "accr2",
+    "marks",
+    "hp5"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "70",
+   "type": "accr2",
+   "name": "Curso de tiro de precisión del grupo Alfa",
+   "function": "Curso de tiro avanzado del grupo Alfa centrado en el tiro preciso. Solo se aplica a las armas principales",
+   "bonus": "+7 puntos a la precisión de las armas principales",
+   "CR": 0,
+   "GP": 0,
+   "SP": 4,
+   "BG": 0,
+   "class": 128,
+   "requirements": [
+    "walk_accr"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "71",
+   "type": "marks",
+   "name": "Marcas fluorescentes",
+   "function": "Marcas de fósforo para apuntar con más facilidad en la oscuridad",
+   "bonus": "Marcas luminosas en las miras mecánicas",
+   "CR": 0,
+   "GP": 0,
+   "SP": 3,
+   "BG": 0,
+   "class": 128,
+   "requirements": [
+    "aim_rec"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "72",
+   "type": "accr3",
+   "name": "Curso de francotirador K-43",
+   "function": "Curso avanzado de francotirador y tiro de precisión impartido por francotiradores spetsnaz",
+   "bonus": "+15 puntos a la precisión de las armas principales",
+   "CR": 0,
+   "GP": 100,
+   "SP": 6,
+   "BG": 0,
+   "class": 128,
+   "requirements": [
+    "operator_sni"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": true
+  },
+  {
+   "skill_order": "73",
+   "type": "dam3",
+   "name": "!Munición PHP",
+   "function": "Las balas expansivas de punta hueca chapadas se dividen en varias partes al impactar en el blanco",
+   "bonus": "+10 puntos al daño de las armas principales",
+   "CR": 0,
+   "GP": 0,
+   "SP": 0,
+   "BG": 0,
+   "class": 1,
+   "requirements": [],
+   "rentPrice": [
+    60,
+    180,
+    400
+   ],
+   "rentTime": [
+    1,
+    5,
+    15
+   ],
+   "isPremium": true
+  },
+  {
+   "skill_order": "74",
+   "type": "longb_sn",
+   "name": "longb_sn",
+   "function": "",
+   "bonus": "",
+   "CR": 0,
+   "GP": 0,
+   "SP": 0,
+   "BG": 0,
+   "class": 128,
+   "requirements": [],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "75",
+   "type": "mast_sni",
+   "name": "Maestro francotirador",
+   "function": "Dominio de las habilidades de francotirador en muchos combates y operaciones especiales",
+   "bonus": "Puntos de experiencia dobles por bajas con disparo lejano",
+   "CR": 130000,
+   "GP": 0,
+   "SP": 6,
+   "BG": 0,
+   "class": 128,
+   "requirements": [
+    "pro_sn"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "76",
+   "type": "sit_accr",
+   "name": "Tiro preciso agachado",
+   "function": "Curso de tiro agachado de alta precisión con el arma principal",
+   "bonus": "Precisión 1,5 veces mayor en posición agachada",
+   "CR": 0,
+   "GP": 0,
+   "SP": 4,
+   "BG": 0,
+   "class": 128,
+   "requirements": [
+    "accr1"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "77",
+   "type": "pro_sn",
+   "name": "El profesional",
+   "function": "La habilidad de élite que permite hacer un primer disparo ultrapreciso con un 100% de precisión. Recargar reinicia esta habilidad.",
+   "bonus": "100% de precisión en el primer disparo del arma principal",
+   "CR": 50000,
+   "GP": 0,
+   "SP": 7,
+   "BG": 0,
+   "class": 128,
+   "requirements": [
+    "conc"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "78",
+   "type": "uniq_sni",
+   "name": "Fusil de francotirador único",
+   "function": "Confirmación de tus habilidades con acceso a un fusil de francotirador único",
+   "bonus": "No disponible por ahora",
+   "CR": 250000,
+   "GP": 605,
+   "SP": 3,
+   "BG": 0,
+   "class": 128,
+   "requirements": [
+    "mast_sni"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": true
+  },
+  {
+   "skill_order": "79",
+   "type": "hp5",
+   "name": "Resistencia de francotirador",
+   "function": "Curso de forma física general para francotiradores",
+   "bonus": "+5 puntos de salud",
+   "CR": 15000,
+   "GP": 0,
+   "SP": 4,
+   "BG": 0,
+   "class": 128,
+   "requirements": [
+    "sit_accr"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "80",
+   "type": "des1",
+   "name": "Designador I",
+   "function": "Teoría y práctica de la instalación del dispositivo de baliza universal (IRB)",
+   "bonus": "Velocidad de colocación de la baliza 1,5 veces mayor",
+   "CR": 0,
+   "GP": 0,
+   "SP": 2,
+   "BG": 0,
+   "class": 16,
+   "requirements": [],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "81",
+   "type": "des2",
+   "name": "Designador II",
+   "function": "Proporciona al operador una multiherramienta de ingeniero",
+   "bonus": "Velocidad de desactivación 1,5 veces mayor",
+   "CR": 0,
+   "GP": 0,
+   "SP": 2,
+   "BG": 0,
+   "class": 16,
+   "requirements": [
+    "des1"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "82",
+   "type": "des3",
+   "name": "Designador III",
+   "function": "Intercepción de las señales de radio e infrarrojas cifradas de la baliza instalada",
+   "bonus": "Muestra en pantalla el icono de la baliza colocada",
+   "CR": 15000,
+   "GP": 0,
+   "SP": 5,
+   "BG": 0,
+   "class": 16,
+   "requirements": [
+    "des2"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "83",
+   "type": "sonar1",
+   "name": "Experto en sonar I",
+   "function": "Sustitución del módulo acústico del sonar por otro más avanzado",
+   "bonus": "Radio del sonar duplicado",
+   "CR": 10000,
+   "GP": 0,
+   "SP": 4,
+   "BG": 0,
+   "class": 16,
+   "requirements": [],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "84",
+   "type": "sonar2",
+   "name": "Experto en sonar II",
+   "function": "Sustitución de las baterías estándar del sonar por acumuladores de gran capacidad",
+   "bonus": "Duración del sonar duplicada",
+   "CR": 20000,
+   "GP": 0,
+   "SP": 5,
+   "BG": 0,
+   "class": 16,
+   "requirements": [
+    "sonar1"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "85",
+   "type": "sonar3",
+   "name": "Experto en sonar III",
+   "function": "Mejora del sonar con un radiomódulo adicional de baja frecuencia",
+   "bonus": "Radio del sonar +30 metros",
+   "CR": 30000,
+   "GP": 0,
+   "SP": 6,
+   "BG": 0,
+   "class": 16,
+   "requirements": [
+    "sonar2"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "86",
+   "type": "mortar1",
+   "name": "Experto en mortero I",
+   "function": "Suministro adicional de munición al equipo de mortero",
+   "bonus": "5 proyectiles de mortero por ataque",
+   "CR": 0,
+   "GP": 0,
+   "SP": 3,
+   "BG": 0,
+   "class": 16,
+   "requirements": [],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "87",
+   "type": "mortar2",
+   "name": "Experto en mortero II",
+   "function": "Suministro adicional de munición al equipo de mortero",
+   "bonus": "8 proyectiles de mortero por ataque",
+   "CR": 18000,
+   "GP": 0,
+   "SP": 4,
+   "BG": 0,
+   "class": 16,
+   "requirements": [
+    "mortar1"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "88",
+   "type": "mortar3",
+   "name": "Experto en mortero III",
+   "function": "Una cortina de fuego de mortero a petición tuya",
+   "bonus": "25 proyectiles de mortero por ataque",
+   "CR": 30000,
+   "GP": 155,
+   "SP": 7,
+   "BG": 0,
+   "class": 16,
+   "requirements": [
+    "mortar2"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": true
+  },
+  {
+   "skill_order": "89",
+   "type": "mob_mods",
+   "name": "Reducción del peso de los kits de modificación",
+   "function": "Uso de aleaciones ligeras y plásticos en las modificaciones de armas\n",
+   "bonus": "+1 punto a la movilidad de cualquier modificación de arma",
+   "CR": 0,
+   "GP": 0,
+   "SP": 1,
+   "BG": 0,
+   "class": 16,
+   "requirements": [],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "90",
+   "type": "rep1",
+   "name": "Reparador I",
+   "function": "Reducción del coste de las reparaciones gracias a herramientas de precisión",
+   "bonus": "Coste de reparación reducido un 10%",
+   "CR": 0,
+   "GP": 0,
+   "SP": 2,
+   "BG": 0,
+   "class": 16,
+   "requirements": [
+    "mob_mods"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "91",
+   "type": "rep2",
+   "name": "Reparador II",
+   "function": "Reducción del coste de las reparaciones gracias al principio de modularidad",
+   "bonus": "Coste de reparación reducido un 15%",
+   "CR": 0,
+   "GP": 0,
+   "SP": 3,
+   "BG": 0,
+   "class": 16,
+   "requirements": [
+    "rep1"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "92",
+   "type": "rep3",
+   "name": "Reparador III",
+   "function": "Reducción del coste de las reparaciones gracias a la estandarización y al ajuste preciso de las piezas",
+   "bonus": "Coste de reparación reducido un 20%",
+   "CR": 0,
+   "GP": 0,
+   "SP": 4,
+   "BG": 0,
+   "class": 16,
+   "requirements": [
+    "rep2"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "93",
+   "type": "rep4",
+   "name": "!Reparador IV",
+   "function": "Proporciona al operador un kit de reparación de campaña",
+   "bonus": "Permite reparar tus armas durante el descanso de la partida",
+   "CR": 25000,
+   "GP": 45,
+   "SP": 7,
+   "BG": 0,
+   "class": 16,
+   "requirements": [
+    "rep3"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": true
+  },
+  {
+   "skill_order": "94",
+   "type": "unbreak",
+   "name": "Maestro reparador",
+   "function": "Acceso a la comunidad de especialistas en armas de élite",
+   "bonus": "Precio de la opción de arma indestructible reducido un 40%",
+   "CR": 0,
+   "GP": 0,
+   "SP": 7,
+   "BG": 0,
+   "class": 16,
+   "requirements": [
+    "rep4"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "95",
+   "type": "colim_accr",
+   "name": "Alineación de colimadores",
+   "function": "Alineación de alta precisión de las piezas y componentes de las miras colimadoras",
+   "bonus": "+3 puntos a la precisión de los colimadores",
+   "CR": 0,
+   "GP": 0,
+   "SP": 2,
+   "BG": 0,
+   "class": 16,
+   "requirements": [
+    "mob_mods"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "96",
+   "type": "rec_mods",
+   "name": "Reequilibrado de modificaciones",
+   "function": "Selección óptima de materiales e instalación con técnicas propias",
+   "bonus": "-3 puntos al retroceso de cualquier modificación",
+   "CR": 0,
+   "GP": 0,
+   "SP": 4,
+   "BG": 0,
+   "class": 16,
+   "requirements": [
+    "colim_accr",
+    "optics_accr"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "97",
+   "type": "colim_zoom",
+   "name": "Lentes holográficas",
+   "function": "Uso de lentes holográficas para un efecto de zoom adicional",
+   "bonus": "Zoom adicional al apuntar con el colimador",
+   "CR": 7000,
+   "GP": 0,
+   "SP": 3,
+   "BG": 0,
+   "class": 16,
+   "requirements": [
+    "colim_accr",
+    "optics_accr"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "98",
+   "type": "optics_accr",
+   "name": "Telemetría óptica",
+   "function": "Ajuste de la retícula de la óptica para la máxima alineación del eje",
+   "bonus": "+5 puntos a la precisión de las ópticas",
+   "CR": 0,
+   "GP": 0,
+   "SP": 3,
+   "BG": 0,
+   "class": 16,
+   "requirements": [
+    "rec_mods",
+    "colim_zoom",
+    "accr_sil"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "99",
+   "type": "mob_sil",
+   "name": "Aligeramiento de silenciadores",
+   "function": "Uso de aleaciones ligeras en la construcción de silenciadores",
+   "bonus": "+2 puntos a la movilidad de los silenciadores",
+   "CR": 0,
+   "GP": 0,
+   "SP": 3,
+   "BG": 0,
+   "class": 16,
+   "requirements": [
+    "rec_mods",
+    "accr_sil"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "100",
+   "type": "nodam_sil",
+   "name": "Alineación de las piezas del silenciador",
+   "function": "Cálculo por ordenador de las piezas y componentes del silenciador",
+   "bonus": "Sin pérdida de daño por usar silenciador",
+   "CR": 20000,
+   "GP": 0,
+   "SP": 5,
+   "BG": 0,
+   "class": 16,
+   "requirements": [
+    "mob_sil",
+    "apammo"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "101",
+   "type": "accr_sil",
+   "name": "Materiales compuestos para silenciadores",
+   "function": "Sustitución de materiales en las zonas de alta presión",
+   "bonus": "+5 puntos a la precisión de los silenciadores",
+   "CR": 15000,
+   "GP": 0,
+   "SP": 4,
+   "BG": 0,
+   "class": 16,
+   "requirements": [
+    "optics_accr",
+    "mob_sil",
+    "apammo"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "102",
+   "type": "apammo",
+   "name": "Munición perforante",
+   "function": "Balas perforantes especiales",
+   "bonus": "+30 puntos a la penetración de las armas principales",
+   "CR": 0,
+   "GP": 0,
+   "SP": 0,
+   "BG": 0,
+   "class": 16,
+   "requirements": [
+    "nodam_sil",
+    "accr_sil"
+   ],
+   "rentPrice": [
+    90,
+    300,
+    900
+   ],
+   "rentTime": [
+    1,
+    5,
+    15
+   ],
+   "isPremium": true
+  },
+  {
+   "skill_order": "103",
+   "type": "nvg",
+   "name": "nvg",
+   "function": "",
+   "bonus": "",
+   "CR": 0,
+   "GP": 0,
+   "SP": 0,
+   "BG": 0,
+   "class": 16,
+   "requirements": [],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "104",
+   "type": "fragarmor",
+   "name": "Protección antifragmentación",
+   "function": "Insertos reforzados contra la metralla de granadas y minas",
+   "bonus": "Daño de explosivos reducido un 30%",
+   "CR": 0,
+   "GP": 0,
+   "SP": 2,
+   "BG": 0,
+   "class": 32,
+   "requirements": [
+    "rec2"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "105",
+   "type": "aimspeed1",
+   "name": "Movimiento táctico",
+   "function": "Habilidad de moverse de forma táctica, rápida y estable al apuntar",
+   "bonus": "Velocidad de movimiento al apuntar aumentada un 20%",
+   "CR": 0,
+   "GP": 0,
+   "SP": 5,
+   "BG": 0,
+   "class": 32,
+   "requirements": [
+    "operator_mg"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "106",
+   "type": "aimspeed2",
+   "name": "Movimiento táctico II",
+   "function": "La siguiente fase del entrenamiento de movimiento táctico",
+   "bonus": "Velocidad de movimiento al apuntar aumentada del 20% al 40%",
+   "CR": 30000,
+   "GP": 0,
+   "SP": 7,
+   "BG": 0,
+   "class": 32,
+   "requirements": [
+    "aimspeed1"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "107",
+   "type": "rec2",
+   "name": "Culata neumática",
+   "function": "La culata lleva un mecanismo neumático deslizante que reduce mucho el retroceso",
+   "bonus": "-7 puntos al retroceso de las armas principales",
+   "CR": 0,
+   "GP": 0,
+   "SP": 2,
+   "BG": 0,
+   "class": 32,
+   "requirements": [],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "108",
+   "type": "rel_heavy",
+   "name": "Especialista en armas pesadas",
+   "function": "Teoría y práctica del manejo de armas pesadas",
+   "bonus": "+15 puntos a la velocidad de recarga de las armas pesadas (movilidad <50)",
+   "CR": 0,
+   "GP": 0,
+   "SP": 3,
+   "BG": 0,
+   "class": 32,
+   "requirements": [
+    "rec2"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "109",
+   "type": "sit_rec",
+   "name": "Absorción del retroceso agachado",
+   "function": "Técnica de tiro agachado que minimiza el retroceso ",
+   "bonus": "Menos retroceso de las armas principales en posición agachada",
+   "CR": 0,
+   "GP": 0,
+   "SP": 3,
+   "BG": 0,
+   "class": 32,
+   "requirements": [
+    "rel_mg1"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "110",
+   "type": "rel_mg1",
+   "name": "Durabilidad adicional del arma",
+   "function": "Cuidado del arma y control de su uso",
+   "bonus": "Desgaste del arma reducido un 10% ",
+   "CR": 0,
+   "GP": 0,
+   "SP": 2,
+   "BG": 0,
+   "class": 32,
+   "requirements": [
+    "rec2"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "111",
+   "type": "rel_mg2",
+   "name": "rel_mg2",
+   "function": "",
+   "bonus": "",
+   "CR": 0,
+   "GP": 0,
+   "SP": 0,
+   "BG": 0,
+   "class": 32,
+   "requirements": [],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "112",
+   "type": "ammo",
+   "name": "Munición adicional",
+   "function": "Proporciona cargadores y munición adicionales para el arma principal",
+   "bonus": "+2 cargadores para el arma principal (+30 cartuchos para escopeta)",
+   "CR": 20000,
+   "GP": 0,
+   "SP": 6,
+   "BG": 0,
+   "class": 32,
+   "requirements": [
+    "rel_heavy"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "113",
+   "type": "rec3",
+   "name": "Absorción física del retroceso",
+   "function": "Entrenamiento especial del grupo Alfa centrado en absorber el retroceso sujetando bien el arma",
+   "bonus": "-15 puntos al retroceso de las armas principales",
+   "CR": 40000,
+   "GP": 0,
+   "SP": 6,
+   "BG": 0,
+   "class": 32,
+   "requirements": [
+    "ammo"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "114",
+   "type": "hp10",
+   "name": "Salud de hierro",
+   "function": "Preparación física avanzada para unidades de apoyo",
+   "bonus": "+10 puntos de salud",
+   "CR": 0,
+   "GP": 0,
+   "SP": 5,
+   "BG": 0,
+   "class": 32,
+   "requirements": [
+    "operator_mg"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "115",
+   "type": "armor10",
+   "name": "Musculatura",
+   "function": "Una forma excelente y una musculatura de hierro dan protección adicional contra el daño leve",
+   "bonus": "+10 puntos de blindaje",
+   "CR": 0,
+   "GP": 0,
+   "SP": 2,
+   "BG": 0,
+   "class": 32,
+   "requirements": [
+    "operator_mg"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "116",
+   "type": "frag_id",
+   "name": "Alarma de peligro",
+   "function": "Detector infrarrojo que avisa de estar en la zona de peligro de una granada",
+   "bonus": "Indicador en pantalla de las granadas lanzadas",
+   "CR": 0,
+   "GP": 0,
+   "SP": 4,
+   "BG": 0,
+   "class": 32,
+   "requirements": [
+    "fragarmor"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "117",
+   "type": "longb_mg",
+   "name": "Balistita",
+   "function": "Tipo de pólvora sin humo usada en armas de fuego",
+   "bonus": "Menor brillo de la estela de la bala (trazadora)",
+   "CR": 0,
+   "GP": 0,
+   "SP": 3,
+   "BG": 0,
+   "class": 32,
+   "requirements": [
+    "rel_heavy"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "118",
+   "type": "mob_mg",
+   "name": "mob_mg",
+   "function": "",
+   "bonus": "",
+   "CR": 0,
+   "GP": 0,
+   "SP": 0,
+   "BG": 0,
+   "class": 32,
+   "requirements": [],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "119",
+   "type": "mob_mg2",
+   "name": "mob_mg2",
+   "function": "",
+   "bonus": "",
+   "CR": 0,
+   "GP": 0,
+   "SP": 0,
+   "BG": 0,
+   "class": 32,
+   "requirements": [],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "120",
+   "type": "operator_mg",
+   "name": "Operador de armas pesadas",
+   "function": "Muchas horas de práctica dan al destructor la habilidad de moverse más rápido con armas pesadas",
+   "bonus": "+15 puntos a la movilidad de las armas pesadas (movilidad <50)",
+   "CR": 30000,
+   "GP": 0,
+   "SP": 6,
+   "BG": 0,
+   "class": 32,
+   "requirements": [
+    "sit_rec",
+    "longb_mg"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "121",
+   "type": "stab",
+   "name": "Estabilización del fuego",
+   "function": "Compensación y menor dispersión en ráfagas largas de las armas principales",
+   "bonus": "Retroceso estabilizado dinámicamente en ráfagas largas",
+   "CR": 0,
+   "GP": 110,
+   "SP": 7,
+   "BG": 0,
+   "class": 32,
+   "requirements": [
+    "rec3"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": true
+  },
+  {
+   "skill_order": "122",
+   "type": "mast_dest",
+   "name": "Maestro destructor",
+   "function": "Por cada baja con granada que haga cualquier jugador, recibirás la mitad de la experiencia de esa baja",
+   "bonus": "Puntos de experiencia adicionales por las bajas con granada de otros jugadores (+50%)",
+   "CR": 50000,
+   "GP": 0,
+   "SP": 6,
+   "BG": 0,
+   "class": 32,
+   "requirements": [
+    "stab"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "123",
+   "type": "uniq_mg",
+   "name": "Ametralladora única",
+   "function": "Ametralladora SPEC como recompensa por progresar en la clase destructor",
+   "bonus": "No disponible por ahora",
+   "CR": 400000,
+   "GP": 775,
+   "SP": 3,
+   "BG": 0,
+   "class": 32,
+   "requirements": [
+    "mast_dest"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": true
+  },
+  {
+   "skill_order": "124",
+   "type": "efd",
+   "name": "Granada de fragmentación EFD I",
+   "function": "Proporciona 1 granada de fragmentación al operador.",
+   "bonus": "+1 granada EFD",
+   "CR": 10000,
+   "GP": 0,
+   "SP": 3,
+   "BG": 0,
+   "class": 32,
+   "requirements": [
+    "fragarmor"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "125",
+   "type": "efd2",
+   "name": "Granada de fragmentación EFD II",
+   "function": "Equipo premium con una granada EFD. Puedes tener otra con la habilidad Granada de fragmentación EFD I",
+   "bonus": "+1 granada EFD",
+   "CR": 0,
+   "GP": 0,
+   "SP": 0,
+   "BG": 0,
+   "class": 32,
+   "requirements": [],
+   "rentPrice": [
+    100,
+    300,
+    850
+   ],
+   "rentTime": [
+    1,
+    5,
+    30
+   ],
+   "isPremium": true
+  },
+  {
+   "skill_order": "126",
+   "type": "efd_throw",
+   "name": "Fuerza de lanzamiento",
+   "function": "Ejercicios de lanzamiento de granadas",
+   "bonus": "Fuerza de lanzamiento de granadas 1,5 veces mayor",
+   "CR": 30000,
+   "GP": 0,
+   "SP": 3,
+   "BG": 0,
+   "class": 32,
+   "requirements": [
+    "efd_dam"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "127",
+   "type": "efd_dam",
+   "name": "Semtex",
+   "function": "Sustitución del explosivo estándar por el explosivo plástico Semtex",
+   "bonus": "Daño de explosión de las granadas 1,5 veces mayor",
+   "CR": 0,
+   "GP": 0,
+   "SP": 4,
+   "BG": 0,
+   "class": 32,
+   "requirements": [
+    "efd"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "128",
+   "type": "efd_radius",
+   "name": "Elementos letales",
+   "function": "Elementos de daño adicionales para aumentar el radio letal de la granada",
+   "bonus": "Radio de daño de la granada 1,5 veces mayor",
+   "CR": 130000,
+   "GP": 240,
+   "SP": 0,
+   "BG": 0,
+   "class": 32,
+   "requirements": [
+    "efd_throw"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": true
+  },
+  {
+   "skill_order": "129",
+   "type": "stopper",
+   "name": "Autocontrol mental",
+   "function": "Entrenamiento psicofísico centrado en ignorar las heridas",
+   "bonus": "Dispersión de la retícula al recibir impactos reducida un 50%",
+   "CR": 0,
+   "GP": 0,
+   "SP": 5,
+   "BG": 0,
+   "class": 32,
+   "requirements": [
+    "hp10"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "130",
+   "type": "stop_ammo",
+   "name": "Balas de frenado",
+   "function": "Balas pesadas de forma especial con mayor poder de frenado",
+   "bonus": "Dispersión de la retícula del enemigo aumentada un 50% cuando le alcanzas",
+   "CR": 35000,
+   "GP": 0,
+   "SP": 7,
+   "BG": 0,
+   "class": 32,
+   "requirements": [
+    "armor10"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "131",
+   "type": "car_block",
+   "name": "Bloqueo de la vista del perfil",
+   "function": "Impide que otros usuarios vean tu perfil desde la clasificación",
+   "bonus": "",
+   "CR": 0,
+   "GP": 0,
+   "SP": 0,
+   "BG": 0,
+   "class": 64,
+   "requirements": [],
+   "rentPrice": [
+    20,
+    40,
+    375
+   ],
+   "rentTime": [
+    5,
+    15,
+    180
+   ],
+   "isPremium": true
+  },
+  {
+   "skill_order": "132",
+   "type": "car_remove",
+   "name": "!Eliminación de la clasificación",
+   "function": "Elimina tu posición de la clasificación",
+   "bonus": "",
+   "CR": 0,
+   "GP": 0,
+   "SP": 0,
+   "BG": 0,
+   "class": 64,
+   "requirements": [],
+   "rentPrice": [
+    10,
+    20,
+    35
+   ],
+   "rentTime": [
+    5,
+    15,
+    30
+   ],
+   "isPremium": true
+  },
+  {
+   "skill_order": "133",
+   "type": "car_suicide",
+   "name": "El contrato de la muerte",
+   "function": "Sin penalización por suicidio",
+   "bonus": "",
+   "CR": 0,
+   "GP": 0,
+   "SP": 0,
+   "BG": 0,
+   "class": 64,
+   "requirements": [],
+   "rentPrice": [
+    10,
+    25,
+    80
+   ],
+   "rentTime": [
+    1,
+    5,
+    30
+   ],
+   "isPremium": true
+  },
+  {
+   "skill_order": "134",
+   "type": "car_streak12",
+   "name": "Exp por series de bajas",
+   "function": "Puntos de experiencia adicionales por series de bajas (rage, storm, etc.). Se acumula con otros potenciadores de experiencia",
+   "bonus": "Puntos de experiencia por series de bajas x1.5",
+   "CR": 0,
+   "GP": 0,
+   "SP": 0,
+   "BG": 0,
+   "class": 64,
+   "requirements": [],
+   "rentPrice": [
+    20,
+    40,
+    145
+   ],
+   "rentTime": [
+    1,
+    5,
+    30
+   ],
+   "isPremium": true
+  },
+  {
+   "skill_order": "135",
+   "type": "car_streak2",
+   "name": "car_streak2",
+   "function": "",
+   "bonus": "",
+   "CR": 0,
+   "GP": 0,
+   "SP": 0,
+   "BG": 0,
+   "class": 64,
+   "requirements": [],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": false
+  },
+  {
+   "skill_order": "136",
+   "type": "car_night2",
+   "name": "EXP nocturna",
+   "function": "",
+   "bonus": "EXP adicional durante las horas nocturnas",
+   "CR": 0,
+   "GP": 0,
+   "SP": 0,
+   "BG": 0,
+   "class": 64,
+   "requirements": [],
+   "rentPrice": [
+    75,
+    150,
+    300
+   ],
+   "rentTime": [
+    1,
+    5,
+    30
+   ],
+   "isPremium": true
+  },
+  {
+   "skill_order": "137",
+   "type": "car_expbonus1",
+   "name": "car_expbonus1",
+   "function": "",
+   "bonus": "",
+   "CR": 0,
+   "GP": 0,
+   "SP": 0,
+   "BG": 0,
+   "class": 64,
+   "requirements": [],
+   "rentPrice": [
+    30,
+    140,
+    350
+   ],
+   "rentTime": [
+    1,
+    5,
+    30
+   ],
+   "isPremium": true
+  },
+  {
+   "skill_order": "138",
+   "type": "car_expbonus2",
+   "name": "Impuestos de experiencia",
+   "function": "Todos los jugadores te pagan un porcentaje de la experiencia ganada al final de la partida",
+   "bonus": "5% adicional de la suma de los puntos de experiencia de cada jugador",
+   "CR": 0,
+   "GP": 0,
+   "SP": 0,
+   "BG": 0,
+   "class": 64,
+   "requirements": [],
+   "rentPrice": [
+    30,
+    140,
+    350
+   ],
+   "rentTime": [
+    1,
+    5,
+    30
+   ],
+   "isPremium": true
+  },
+  {
+   "skill_order": "139",
+   "type": "car_expbonus3",
+   "name": "Subfusil secundario único",
+   "function": "",
+   "bonus": "Subfusil SPEC como recompensa por progresar en la clase armero",
+   "CR": 250000,
+   "GP": 155,
+   "SP": 1,
+   "BG": 0,
+   "class": 64,
+   "requirements": [
+    "nodam_sil"
+   ],
+   "rentPrice": [],
+   "rentTime": [],
+   "isPremium": true
+  },
+  {
+   "skill_order": "140",
+   "type": "car_contr",
+   "name": "Experto en contratos",
+   "function": "Contratos completados el doble de rápido",
+   "bonus": "",
+   "CR": 0,
+   "GP": 0,
+   "SP": 0,
+   "BG": 0,
+   "class": 64,
+   "requirements": [],
+   "rentPrice": [
+    100,
+    200,
+    500
+   ],
+   "rentTime": [
+    1,
+    5,
+    30
+   ],
+   "isPremium": true
+  },
+  {
+   "skill_order": "141",
+   "type": "car_exp2",
+   "name": "Exp. doble",
+   "function": "Duplica la experiencia que obtienes en la partida. Se acumula con otros potenciadores de experiencia.\n\n",
+   "bonus": "Duplica los puntos de experiencia que obtienes",
+   "CR": 0,
+   "GP": 0,
+   "SP": 0,
+   "BG": 0,
+   "class": 64,
+   "requirements": [],
+   "rentPrice": [
+    20,
+    57,
+    165
+   ],
+   "rentTime": [
+    1,
+    5,
+    30
+   ],
+   "isPremium": true
+  },
+  {
+   "skill_order": "142",
+   "type": "car_exp3",
+   "name": "Exp. triple",
+   "function": "Triplica la experiencia que obtienes en la partida. Se acumula con otros potenciadores de experiencia, pero sustituye a la habilidad Experiencia doble\n\n",
+   "bonus": "Triplica los puntos de experiencia que obtienes",
+   "CR": 0,
+   "GP": 0,
+   "SP": 0,
+   "BG": 0,
+   "class": 64,
+   "requirements": [],
+   "rentPrice": [
+    30,
+    108,
+    330
+   ],
+   "rentTime": [
+    1,
+    5,
+    30
+   ],
+   "isPremium": true
+  },
+  {
+   "skill_order": "143",
+   "type": "car_wtask",
+   "name": "Especialista en W-tasks",
+   "function": "W-tasks completadas el doble de rápido",
+   "bonus": "",
+   "CR": 0,
+   "GP": 0,
+   "SP": 0,
+   "BG": 0,
+   "class": 64,
+   "requirements": [],
+   "rentPrice": [
+    30,
+    50,
+    250
+   ],
+   "rentTime": [
+    1,
+    5,
+    30
+   ],
+   "isPremium": true
+  },
+  {
+   "skill_order": "144",
+   "type": "car_ach",
+   "name": "Especialista en logros",
+   "function": "Logros completados el doble de rápido",
+   "bonus": "",
+   "CR": 0,
+   "GP": 0,
+   "SP": 0,
+   "BG": 0,
+   "class": 64,
+   "requirements": [],
+   "rentPrice": [
+    25,
+    55,
+    225
+   ],
+   "rentTime": [
+    1,
+    5,
+    30
+   ],
+   "isPremium": true
+  },
+  {
+   "skill_order": "145",
+   "type": "car_usec",
+   "name": "!Cazador de USEC",
+   "function": "Conocer los puntos débiles de los USEC permite causarles más daño",
+   "bonus": "Daño por impacto contra USEC aumentado un 10%",
+   "CR": 0,
+   "GP": 0,
+   "SP": 0,
+   "BG": 0,
+   "class": 64,
+   "requirements": [],
+   "rentPrice": [
+    20,
+    40,
+    145
+   ],
+   "rentTime": [
+    1,
+    5,
+    30
+   ],
+   "isPremium": true
+  },
+  {
+   "skill_order": "146",
+   "type": "car_bear",
+   "name": "!Cazador de BEAR",
+   "function": "Conocer los puntos débiles de los BEAR permite causarles más daño",
+   "bonus": "Daño por impacto contra BEAR aumentado un 10%",
+   "CR": 0,
+   "GP": 0,
+   "SP": 0,
+   "BG": 0,
+   "class": 64,
+   "requirements": [],
+   "rentPrice": [
+    20,
+    40,
+    145
+   ],
+   "rentTime": [
+    1,
+    5,
+    30
+   ],
+   "isPremium": true
+  },
+  {
+   "skill_order": "147",
+   "type": "car_sp",
+   "name": "!Especialista en habilidades",
+   "function": "Un punto de habilidad (SP) adicional en los niveles 5, 10, 15, 20, etc.",
+   "bonus": "",
+   "CR": 0,
+   "GP": 0,
+   "SP": 0,
+   "BG": 0,
+   "class": 64,
+   "requirements": [],
+   "rentPrice": [
+    90,
+    195,
+    500
+   ],
+   "rentTime": [
+    1,
+    5,
+    30
+   ],
+   "isPremium": true
+  },
+  {
+   "skill_order": "148",
+   "type": "car_health",
+   "name": "Exp. al límite",
+   "function": "Cuanta menos salud (<20), más experiencia obtienes",
+   "bonus": "De 1,1x a 2,2x de experiencia obtenida",
+   "CR": 0,
+   "GP": 0,
+   "SP": 0,
+   "BG": 0,
+   "class": 64,
+   "requirements": [],
+   "rentPrice": [
+    25,
+    55,
+    215
+   ],
+   "rentTime": [
+    1,
+    5,
+    30
+   ],
+   "isPremium": true
+  },
+  {
+   "skill_order": "149",
+   "type": "car_night",
+   "name": "Guerrero nocturno",
+   "function": "Al jugar de noche (de 2.00 a 8.00) recibes un bonus de créditos",
+   "bonus": "Créditos ganados en la partida aumentados un 30%",
+   "CR": 0,
+   "GP": 0,
+   "SP": 0,
+   "BG": 0,
+   "class": 64,
+   "requirements": [],
+   "rentPrice": [
+    40,
+    65,
+    245
+   ],
+   "rentTime": [
+    1,
+    5,
+    30
+   ],
+   "isPremium": true
+  },
+  {
+   "skill_order": "150",
+   "type": "car_weap",
+   "name": "!Comerciante",
+   "function": "Las dotes de un comerciante experimentado consiguen descuento en las armas de créditos",
+   "bonus": "Coste de las armas de créditos reducido un 20%",
+   "CR": 0,
+   "GP": 0,
+   "SP": 0,
+   "BG": 0,
+   "class": 64,
+   "requirements": [],
+   "rentPrice": [
+    45,
+    75,
+    300
+   ],
+   "rentTime": [
+    1,
+    5,
+    30
+   ],
+   "isPremium": true
+  },
+  {
+   "skill_order": "151",
+   "type": "car_immortal",
+   "name": "!Intocable",
+   "function": "5 segundos de invulnerabilidad tras reaparecer",
+   "bonus": "",
+   "CR": 0,
+   "GP": 0,
+   "SP": 0,
+   "BG": 0,
+   "class": 64,
+   "requirements": [],
+   "rentPrice": [
+    45,
+    75,
+    300
+   ],
+   "rentTime": [
+    1,
+    5,
+    30
+   ],
+   "isPremium": true
+  },
+  {
+   "skill_order": "152",
+   "type": "car_respawn",
+   "name": "Reaparición rápida",
+   "function": "Menos tiempo entre reapariciones (en partidas sin rondas)",
+   "bonus": "",
+   "CR": 0,
+   "GP": 0,
+   "SP": 0,
+   "BG": 0,
+   "class": 64,
+   "requirements": [],
+   "rentPrice": [
+    25,
+    55,
+    200
+   ],
+   "rentTime": [
+    1,
+    5,
+    30
+   ],
+   "isPremium": true
+  },
+  {
+   "skill_order": "153",
+   "type": "spec_mp5",
+   "name": "Subfusil único",
+   "function": "Armas intermedias exclusivas para el explorador en el equipamiento SPEC. El arma más silenciosa del juego",
+   "bonus": "Acceso instantáneo a esta arma",
+   "CR": 100000,
+   "GP": 0,
+   "SP": 4,
+   "BG": 0,
+   "class": 4,
+   "requirements": [
+    "mob2"
+   ],
+   "rentPrice": null,
+   "rentTime": null,
+   "isPremium": false
+  },
+  {
+   "skill_order": "154",
+   "type": "lp_gain",
+   "name": "!+5 LP",
+   "function": "jhut",
+   "bonus": "yt",
+   "CR": 0,
+   "GP": 0,
+   "SP": 0,
+   "BG": 0,
+   "class": 64,
+   "requirements": [],
+   "rentPrice": [
+    15
+   ],
+   "rentTime": [
+    1
+   ],
+   "isPremium": true
+  },
+  {
+   "skill_order": "155",
+   "type": "lp_protect",
+   "name": "!Conservar 5 LP",
+   "function": "d",
+   "bonus": "yrr",
+   "CR": 0,
+   "GP": 0,
+   "SP": 0,
+   "BG": 0,
+   "class": 64,
+   "requirements": [],
+   "rentPrice": [
+    15
+   ],
+   "rentTime": [
+    1
+   ],
+   "isPremium": true
+  }
+ ]
+}

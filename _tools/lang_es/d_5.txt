@@ -1,0 +1,180 @@
+580|!Munición PHP
+581|+10 puntos al daño de las armas principales
+582|Las balas expansivas de punta hueca chapadas se dividen en varias partes al impactar en el blanco
+583|longb_sn
+584|Maestro francotirador
+585|Puntos de experiencia dobles por bajas con disparo lejano
+586|Dominio de las habilidades de francotirador en muchos combates y operaciones especiales
+587|Tiro preciso agachado
+588|Precisión 1,5 veces mayor en posición agachada
+589|Curso de tiro agachado de alta precisión con el arma principal
+590|El profesional
+591|100% de precisión en el primer disparo del arma principal
+592|La habilidad de élite que permite hacer un primer disparo ultrapreciso con un 100% de precisión. Recargar reinicia esta habilidad.
+593|Fusil de francotirador único
+594|Confirmación de tus habilidades con acceso a un fusil de francotirador único
+595|Resistencia de francotirador
+596|Curso de forma física general para francotiradores
+597|Designador I
+598|Velocidad de colocación de la baliza 1,5 veces mayor
+599|Teoría y práctica de la instalación del dispositivo de baliza universal (IRB)
+600|Designador II
+601|Velocidad de desactivación 1,5 veces mayor
+602|Proporciona al operador una multiherramienta de ingeniero
+603|Designador III
+604|Muestra en pantalla el icono de la baliza colocada
+605|Intercepción de las señales de radio e infrarrojas cifradas de la baliza instalada
+606|Experto en sonar I
+607|Radio del sonar duplicado
+608|Sustitución del módulo acústico del sonar por otro más avanzado
+609|Experto en sonar II
+610|Duración del sonar duplicada
+611|Sustitución de las baterías estándar del sonar por acumuladores de gran capacidad
+612|Experto en sonar III
+613|Radio del sonar +30 metros
+614|Mejora del sonar con un radiomódulo adicional de baja frecuencia
+615|Experto en mortero I
+616|5 proyectiles de mortero por ataque
+617|Suministro adicional de munición al equipo de mortero
+618|Experto en mortero II
+619|8 proyectiles de mortero por ataque
+620|Experto en mortero III
+621|25 proyectiles de mortero por ataque
+622|Una cortina de fuego de mortero a petición tuya
+623|Reducción del peso de los kits de modificación
+624|+1 punto a la movilidad de cualquier modificación de arma
+625|Uso de aleaciones ligeras y plásticos en las modificaciones de armas\n
+626|Reparador I
+627|Coste de reparación reducido un 10%
+628|Reducción del coste de las reparaciones gracias a herramientas de precisión
+629|Reparador II
+630|Coste de reparación reducido un 15%
+631|Reducción del coste de las reparaciones gracias al principio de modularidad
+632|Reparador III
+633|Coste de reparación reducido un 20%
+634|Reducción del coste de las reparaciones gracias a la estandarización y al ajuste preciso de las piezas
+635|!Reparador IV
+636|Permite reparar tus armas durante el descanso de la partida
+637|Proporciona al operador un kit de reparación de campaña
+638|Maestro reparador
+639|Precio de la opción de arma indestructible reducido un 40%
+640|Acceso a la comunidad de especialistas en armas de élite
+641|Alineación de colimadores
+642|+3 puntos a la precisión de los colimadores
+643|Alineación de alta precisión de las piezas y componentes de las miras colimadoras
+644|Reequilibrado de modificaciones
+645|-3 puntos al retroceso de cualquier modificación
+646|Selección óptima de materiales e instalación con técnicas propias
+647|Lentes holográficas
+648|Zoom adicional al apuntar con el colimador
+649|Uso de lentes holográficas para un efecto de zoom adicional
+650|Telemetría óptica
+651|+5 puntos a la precisión de las ópticas
+652|Ajuste de la retícula de la óptica para la máxima alineación del eje
+653|Aligeramiento de silenciadores
+654|+2 puntos a la movilidad de los silenciadores
+655|Uso de aleaciones ligeras en la construcción de silenciadores
+656|Alineación de las piezas del silenciador
+657|Sin pérdida de daño por usar silenciador
+658|Cálculo por ordenador de las piezas y componentes del silenciador
+659|Materiales compuestos para silenciadores
+660|+5 puntos a la precisión de los silenciadores
+661|Sustitución de materiales en las zonas de alta presión
+662|Munición perforante
+663|+30 puntos a la penetración de las armas principales
+664|Balas perforantes especiales
+665|nvg
+666|Protección antifragmentación
+667|Daño de explosivos reducido un 30%
+668|Insertos reforzados contra la metralla de granadas y minas
+669|Movimiento táctico
+670|Velocidad de movimiento al apuntar aumentada un 20%
+671|Habilidad de moverse de forma táctica, rápida y estable al apuntar
+672|Movimiento táctico II
+673|Velocidad de movimiento al apuntar aumentada del 20% al 40%
+674|La siguiente fase del entrenamiento de movimiento táctico
+675|Culata neumática
+676|-7 puntos al retroceso de las armas principales
+677|La culata lleva un mecanismo neumático deslizante que reduce mucho el retroceso
+678|Especialista en armas pesadas
+679|+15 puntos a la velocidad de recarga de las armas pesadas (movilidad <50)
+680|Teoría y práctica del manejo de armas pesadas
+681|Absorción del retroceso agachado
+682|Menos retroceso de las armas principales en posición agachada
+683|Técnica de tiro agachado que minimiza el retroceso
+684|Durabilidad adicional del arma
+685|Desgaste del arma reducido un 10%
+686|Cuidado del arma y control de su uso
+687|rel_mg2
+688|Munición adicional
+689|+2 cargadores para el arma principal (+30 cartuchos para escopeta)
+690|Proporciona cargadores y munición adicionales para el arma principal
+691|Absorción física del retroceso
+692|-15 puntos al retroceso de las armas principales
+693|Entrenamiento especial del grupo Alfa centrado en absorber el retroceso sujetando bien el arma
+694|Salud de hierro
+695|+10 puntos de salud
+696|Preparación física avanzada para unidades de apoyo
+697|Musculatura
+698|+10 puntos de blindaje
+699|Una forma excelente y una musculatura de hierro dan protección adicional contra el daño leve
+700|Alarma de peligro
+701|Indicador en pantalla de las granadas lanzadas
+702|Detector infrarrojo que avisa de estar en la zona de peligro de una granada
+703|Balistita
+704|Menor brillo de la estela de la bala (trazadora)
+705|Tipo de pólvora sin humo usada en armas de fuego
+706|mob_mg
+707|mob_mg2
+708|Operador de armas pesadas
+709|+15 puntos a la movilidad de las armas pesadas (movilidad <50)
+710|Muchas horas de práctica dan al destructor la habilidad de moverse más rápido con armas pesadas
+711|Estabilización del fuego
+712|Retroceso estabilizado dinámicamente en ráfagas largas
+713|Compensación y menor dispersión en ráfagas largas de las armas principales
+714|Maestro destructor
+715|Puntos de experiencia adicionales por las bajas con granada de otros jugadores (+50%)
+716|Por cada baja con granada que haga cualquier jugador, recibirás la mitad de la experiencia de esa baja
+717|Ametralladora única
+718|No disponible por ahora
+719|Ametralladora SPEC como recompensa por progresar en la clase destructor
+720|Granada de fragmentación EFD I
+721|+1 granada EFD
+722|Proporciona 1 granada de fragmentación al operador.
+723|Granada de fragmentación EFD II
+724|Equipo premium con una granada EFD. Puedes tener otra con la habilidad Granada de fragmentación EFD I
+725|Fuerza de lanzamiento
+726|Fuerza de lanzamiento de granadas 1,5 veces mayor
+727|Ejercicios de lanzamiento de granadas
+728|Semtex
+729|Daño de explosión de las granadas 1,5 veces mayor
+730|Sustitución del explosivo estándar por el explosivo plástico Semtex
+731|Elementos letales
+732|Radio de daño de la granada 1,5 veces mayor
+733|Elementos de daño adicionales para aumentar el radio letal de la granada
+734|Autocontrol mental
+735|Dispersión de la retícula al recibir impactos reducida un 50%
+736|Entrenamiento psicofísico centrado en ignorar las heridas
+737|Balas de frenado
+738|Dispersión de la retícula del enemigo aumentada un 50% cuando le alcanzas
+739|Balas pesadas de forma especial con mayor poder de frenado
+740|Bloqueo de la vista del perfil
+741|Impide que otros usuarios vean tu perfil desde la clasificación
+742|!Eliminación de la clasificación
+743|Elimina tu posición de la clasificación
+744|El contrato de la muerte
+745|Sin penalización por suicidio
+746|Exp por series de bajas
+747|Puntos de experiencia por series de bajas x1.5
+748|Puntos de experiencia adicionales por series de bajas (rage, storm, etc.). Se acumula con otros potenciadores de experiencia
+749|car_streak2
+750|EXP nocturna
+751|EXP adicional durante las horas nocturnas
+752|car_expbonus1
+753|Impuestos de experiencia
+754|5% adicional de la suma de los puntos de experiencia de cada jugador
+755|Todos los jugadores te pagan un porcentaje de la experiencia ganada al final de la partida
+756|Subfusil secundario único
+757|Subfusil SPEC como recompensa por progresar en la clase armero
+758|Experto en contratos
+759|Contratos completados el doble de rápido

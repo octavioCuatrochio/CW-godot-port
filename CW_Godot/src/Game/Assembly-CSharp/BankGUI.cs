@@ -473,7 +473,7 @@ internal class BankGUI : Form, CW.UI.INativeDraw
 				ui.Picture(new Vector2(60f, 40 * i + 2), (Main.Transactions[i].currency != 2) ? Bank[8] : Bank[3]);
 				ui.TextLabel(new Rect(8f, 40 * i + 6, 200f, 28f), Main.Transactions[i].amount, 17, "#000000_Micra", TextAnchor.UpperRight);
 				ui.TextLabel(new Rect(7f, 40 * i + 6, 200f, 28f), Main.Transactions[i].amount, 17, "#FFFFFF_Micra", TextAnchor.UpperRight);
-				ui.TextLabel(new Rect(246f, 40 * i + 5, 256f, 28f), Main.Transactions[i].comment, 19, "#FFFFFF", TextAnchor.UpperRight);
+				ui.TextLabel(new Rect(246f, 40 * i + 5, 256f, 28f), SpanishText.BankComment(Main.Transactions[i].comment), 19, "#FFFFFF", TextAnchor.UpperRight);
 				ui.TextLabel(new Rect(433f, 40 * i + 5, 200f, 28f), Main.Transactions[i].date, 19, "#FFFFFF", TextAnchor.UpperRight);
 			}
 			ui.EndScrollView();

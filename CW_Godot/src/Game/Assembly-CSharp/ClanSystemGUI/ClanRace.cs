@@ -59,7 +59,7 @@ internal class ClanRace : AbstractClanPage
 		ui.Label(new Rect(130f, 110f, 100f, 25f), Language.CarrTAG, ClanSystemWindow.I.Styles.styleGrayLabel);
 		ui.Label(new Rect(165f, 110f, 100f, 25f), Language.CarrName, ClanSystemWindow.I.Styles.styleGrayLabel);
 		ui.Label(new Rect(348f, 110f, 100f, 25f), Language.ClansLead, ClanSystemWindow.I.Styles.styleGrayLabel);
-		ui.Label(new Rect(445f, 110f, 100f, 25f), Language.CarrPlayers, ClanSystemWindow.I.Styles.styleGrayLabel);
+		ui.Label(new Rect(445f, 110f, 100f, 25f), (SpanishText.Active ? "Miembros" : Language.CarrPlayers), ClanSystemWindow.I.Styles.styleGrayLabel);
 		ui.Label(text: CVars.race_points switch
 		{
 			0 => Language.ClansRaceExp, 

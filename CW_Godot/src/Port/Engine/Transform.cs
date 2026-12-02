@@ -34,6 +34,8 @@ namespace CW.Port
 		internal void UnregisterNode() { if (m_Node != null && OfNode(m_Node) == this) s_ByNode.Remove(m_Node); }
 		internal bool m_NodePlaceholder = true;
 		internal Godot.Skeleton3D m_Skeleton; internal int m_Bone = -1;
+		internal int m_AnimDriven;   // REWRITE.md "Animation rig": the AnimationBatch batch whose deferred pose drives this Transform
+		internal static int s_HierVer;   // bumped on every reparent (AnimationRig's cached mixing-transform answers)
 		bool m_BoneDirty;   // bone Transforms: pose not yet copied to the Skeleton3D (FlushBonePoses)
 		// world cache (perf): valid while this Transform's local pose and its parent's world result are the ones it was built
 		// from; stamps are unique, so a parent's new world stamp invalidates the whole subtree lazily (no global invalidation)
@@ -57,7 +59,6 @@ namespace CW.Port
 		void WriteNode()
 		{
 			if (m_Node == null || !Godot.GodotObject.IsInstanceValid(m_Node)) return;
-			m_Node.Position = g_LocalPosition;
 			var gq = g_LocalRotation; float l2 = gq.LengthSquared();
 			if (!(l2 > 1e-12f) || float.IsInfinity(l2))
 			{
@@ -65,12 +66,23 @@ namespace CW.Port
 				if (s_BadRot.Add(name)) Log.Warning($"[transform] non-finite/zero rotation {m_LocalRotation} on '{name}' (drawn unrotated)");
 				gq = Godot.Quaternion.Identity;
 			}
-			m_Node.Quaternion = gq.Normalized();
-			m_Node.Scale = g_LocalScale;
+			gq = gq.Normalized();
+			// REWRITE.md: only the components that differ from this Transform's last write to this node. Nothing else writes
+			// the node's pose, and each Node3D setter changes only its own part (origin, quaternion, scale), so the node ends
+			// in the same state; each skipped setter is one engine call and transform propagation fewer. The first write after
+			// a (re)bind sets all three (an imported node's own transform is replaced, as before).
+			bool all = !m_NodeWritten;
+			if (all || !Same(g_LocalPosition, m_NodePos)) m_Node.Position = g_LocalPosition;
+			if (all || !Same(gq, m_NodeRot)) m_Node.Quaternion = gq;
+			if (all || !Same(g_LocalScale, m_NodeScl)) m_Node.Scale = g_LocalScale;
+			m_NodePos = g_LocalPosition; m_NodeRot = gq; m_NodeScl = g_LocalScale; m_NodeWritten = true;
 		}
+		Godot.Vector3 m_NodePos, m_NodeScl; Godot.Quaternion m_NodeRot; bool m_NodeWritten;
 		/// engine-side writers that move the node itself (physics write-back, animation players) refresh the cache from it
 		/// a bone Transform's pose goes to its Skeleton3D bone at the end of the frame (the skeleton draws from its own bone array)
-		internal void MarkBoneDirty() { if (m_Skeleton == null || m_BoneDirty) return; m_BoneDirty = true; UnityRuntime.MarkBoneDirty(this); }
+		// HOTSPOTS S05: a dedicated server draws no skeleton (only dev dumps and the launcher read Skeleton3D poses)
+		internal void MarkBoneDirty() { if (m_Skeleton == null || m_BoneDirty || s_NoVisuals) return; m_BoneDirty = true; UnityRuntime.MarkBoneDirty(this); }
+		static bool s_NoVisuals => CW.CWBoot.Dedicated;
 
 		public Vector3 localPosition { get => m_LocalPosition; set { g_LocalPosition = ToGodot(value); Changed(); } }
 		public Quaternion localRotation { get => m_LocalRotation; set { g_LocalRotation = Unit(ToGodot(value)); Changed(); } }
@@ -124,11 +136,22 @@ namespace CW.Port
 		/// engine-side local pose write in Godot types (animation blend): the given channels, one change
 		internal void SetGodotLocal(Godot.Vector3? pos, Godot.Quaternion? rot, Godot.Vector3? scl)
 		{
+			// REWRITE.md: a write that changes no bit is skipped (the node, bone and physics sync would get the same values;
+			// held and clamped animation poses rewrite the same pose every frame)
+			Godot.Quaternion ur = rot is { } r0 ? Unit(r0) : default;
+			if ((pos is not { } p0 || Same(p0, g_LocalPosition)) && (rot == null || Same(ur, g_LocalRotation)) && (scl is not { } s0 || Same(s0, g_LocalScale))) { SkippedWrites++; return; }
 			if (pos is { } p) g_LocalPosition = p;
-			if (rot is { } r) g_LocalRotation = Unit(r);
+			if (rot != null) g_LocalRotation = ur;
 			if (scl is { } s) g_LocalScale = s;
+			// HOTSPOTS S05: on a dedicated server an animation pose stays in the C# Transform (what physics, hit boxes and game
+			// code read; collider bodies are top-level nodes placed from it): no node write. A later ordinary write sends
+			// the node whatever differs from its last written pose.
+			if (s_NoVisuals) { m_LocalVer = ++s_Stamp; MarkMoved(); return; }
 			Changed();
 		}
+		internal static long SkippedWrites;   // stats (--cw-debug)
+		static bool Same(Godot.Vector3 a, Godot.Vector3 b) => BitConverter.SingleToInt32Bits(a.X) == BitConverter.SingleToInt32Bits(b.X) && BitConverter.SingleToInt32Bits(a.Y) == BitConverter.SingleToInt32Bits(b.Y) && BitConverter.SingleToInt32Bits(a.Z) == BitConverter.SingleToInt32Bits(b.Z);
+		static bool Same(Godot.Quaternion a, Godot.Quaternion b) => BitConverter.SingleToInt32Bits(a.X) == BitConverter.SingleToInt32Bits(b.X) && BitConverter.SingleToInt32Bits(a.Y) == BitConverter.SingleToInt32Bits(b.Y) && BitConverter.SingleToInt32Bits(a.Z) == BitConverter.SingleToInt32Bits(b.Z) && BitConverter.SingleToInt32Bits(a.W) == BitConverter.SingleToInt32Bits(b.W);
 		public Quaternion rotation
 		{
 			get { UpdateCache(); return FromGodot(m_CacheRot); }
@@ -161,7 +184,7 @@ namespace CW.Port
 			Vector3 wp = default; Quaternion wr = default; Vector3 ws = default;
 			if (worldPositionStays) { wp = position; wr = rotation; ws = lossyScale; }
 			m_Parent?.m_Children.Remove(this);
-			m_Parent = p;
+			m_Parent = p; s_HierVer++;
 			p?.m_Children.Add(this);
 			if (worldPositionStays)
 			{
@@ -271,7 +294,7 @@ namespace CW.Port
 				if (m_NodePlaceholder) { old.GetParent()?.RemoveChild(old); old.QueueFree(); }
 			}
 			UnregisterNode();
-			m_Node = node; m_NodePlaceholder = false; RegisterNode();
+			m_Node = node; m_NodePlaceholder = false; m_NodeWritten = false; RegisterNode();
 			node.RotationEditMode = Godot.Node3D.RotationEditModeEnum.Quaternion;
 			if (readFromNode) { g_LocalPosition = node.Position; g_LocalRotation = node.Quaternion; g_LocalScale = node.Scale; Changed(); }
 			else WriteNode();

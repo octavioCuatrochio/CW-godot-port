@@ -311,6 +311,12 @@ internal class eNetworkView : PoolableBehaviour
 
 	private void OnEnable()
 	{
+		// a server-side bot has no client: nothing reads its loopback packets (they would pile up forever)
+		if (cached_observed is ServerNetPlayer { IsBot: true })
+		{
+			CW.Port.Routine.StopAll(this);
+			return;
+		}
 		if (player != null && IsVirtual)
 		{
 			CW.Port.Routine.StopAll(this);

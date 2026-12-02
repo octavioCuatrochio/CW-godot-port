@@ -147,7 +147,7 @@ internal class HallOfFameGUI : Form, CW.UI.INativeDraw
 
 	private void DrawingTab()
 	{
-		ui.TextField(new Rect(210f, 5f, 450f, 25f), "ЛУЧШИЕ ИГРОКИ " + HOFDataToStr.GetData(month, year).ToUpper(), 14, "#ffffff_Micra");
+		ui.TextField(new Rect(210f, 5f, 450f, 25f), (SpanishText.Active ? "MEJORES JUGADORES " : "ЛУЧШИЕ ИГРОКИ ") + HOFDataToStr.GetData(month, year).ToUpper(), 14, "#ffffff_Micra");
 		if (leftArrow)
 		{
 			if (ui.Button(new Vector2(115f, 0f), TabArrows[0], TabArrows[1], TabArrows[0], string.Empty).Clicked)

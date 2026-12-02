@@ -44,7 +44,7 @@ internal class TopFrame : AbstractFrame
 	public override void OnStart()
 	{
 		_player = new Player();
-		_logo = LeagueWindow.I.Textures.Logo;
+		_logo = SpanishText.Texture("league_logo.png") ?? LeagueWindow.I.Textures.Logo;   // Spanish: "CW LIGA" instead of the Cyrillic word
 		_rArrow = LeagueWindow.I.Textures.Arrows[2];
 		_lArrow = LeagueWindow.I.Textures.Arrows[3];
 		_searchGameCooldown = new Timer();

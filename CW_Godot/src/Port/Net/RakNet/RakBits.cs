@@ -82,6 +82,12 @@ namespace CW.Net.RakNet
 		public void AlignRead() { m_Pos = (m_Pos + 7) & ~7; }
 
 		// ------------------------------------------------------------------ values
+		/// the first count bytes of v, as WriteBytes of a copy of them would write (HOTSPOTS H13: no copy when aligned)
+		public void WriteBytes(byte[] v, int count)
+		{
+			if ((m_Bits & 7) == 0) { Reserve(count * 8); Array.Copy(v, 0, m_Data, m_Bits >> 3, count); m_Bits += count * 8; }
+			else { var d = new byte[count]; Array.Copy(v, d, count); WriteBits(d, count * 8); }
+		}
 		public void WriteBytes(byte[] v) { if ((m_Bits & 7) == 0) { Reserve(v.Length * 8); Array.Copy(v, 0, m_Data, m_Bits >> 3, v.Length); m_Bits += v.Length * 8; } else WriteBits(v, v.Length * 8); }
 		public byte[] ReadBytes(int n)
 		{

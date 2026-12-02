@@ -34,19 +34,36 @@ namespace CW.Port
 		// realtime directional lights -> shader globals (the two brightest, like Unity's per-pixel forward lights) + Godot
 		// DirectionalLight3D for the not-yet-ported fallback materials
 		static readonly List<G.DirectionalLight3D> s_Dir = new();
+		static readonly List<Light> s_Dirs = new();
+		static float DirKey(Light l) => l.intensity * (l.color.r + l.color.g + l.color.b);
+		static readonly System.Comparison<Light> s_DirOrder = (a, b) => Comparer<float>.Default.Compare(DirKey(b), DirKey(a));   // descending
+		static readonly List<Camera> s_TargetCams = new(), s_ScreenCams = new(); static readonly HashSet<RenderTexture> s_Live = new();
+		static readonly System.Comparison<Camera> s_CamOrder = (a, b) => { int c = Comparer<float>.Default.Compare(a.depth, b.depth); return c != 0 ? c : a.m_EnableSeq.CompareTo(b.m_EnableSeq); };
+		/// allCameras (active) with or without a target texture, by depth then enable order (as OrderBy(depth).ThenBy(seq))
+		static List<Camera> CamerasSorted(bool withTarget)
+		{
+			var l = withTarget ? s_TargetCams : s_ScreenCams; l.Clear();
+			foreach (var c in Camera.AllList) if (Camera.IsActiveCamera(c) && (c.targetTexture != null) == withTarget) l.Add(c);
+			StableSort.Sort(l, s_CamOrder);
+			return l;
+		}
+		static readonly string[,] s_LightNames = { { "cw_light0_dir", "cw_light0_col" }, { "cw_light1_dir", "cw_light1_col" } };
 		static void SyncLights(G.Node host)
 		{
-			var dirs = CW.Port.RenderCache.Lights.Where(l => l.type == LightType.Directional && l.isActiveAndEnabled && l.intensity > 0f)
-				.OrderByDescending(l => l.intensity * (l.color.r + l.color.g + l.color.b)).Take(2).ToList();
+			// perf (HOTSPOTS H04): the LINQ Where/OrderByDescending/Take(2) as a reused list and a stable sort (same order)
+			var dirs = s_Dirs; dirs.Clear();
+			foreach (var l in CW.Port.RenderCache.Lights) if (l.type == LightType.Directional && l.isActiveAndEnabled && l.intensity > 0f) dirs.Add(l);
+			if (dirs.Count > 1) StableSort.Sort(dirs, s_DirOrder);
 			for (int i = 0; i < 2; i++)
 			{
 				string n = i == 0 ? "cw_light0" : "cw_light1";
+				string nDir = s_LightNames[i, 0], nCol = s_LightNames[i, 1];   // HOTSPOTS H31: no per-frame concatenation
 				if (i < dirs.Count)
 				{
 					var l = dirs[i];
 					var towards = -(l.transform.GodotRotation.Normalized() * new G.Vector3(0, 0, 1)).Normalized();   // Unity +Z forward is +Z in Godot space too
-					CW.Port.RenderCache.Global(n + "_dir", new G.Vector4(towards.X, towards.Y, towards.Z, 1f));
-					CW.Port.RenderCache.Global(n + "_col", new G.Vector4(l.color.r * l.intensity, l.color.g * l.intensity, l.color.b * l.intensity, 1f));
+					CW.Port.RenderCache.Global(nDir, new G.Vector4(towards.X, towards.Y, towards.Z, 1f));
+					CW.Port.RenderCache.Global(nCol, new G.Vector4(l.color.r * l.intensity, l.color.g * l.intensity, l.color.b * l.intensity, 1f));
 					if (i >= s_Dir.Count) { var d = new G.DirectionalLight3D { Name = "UnityDirLight" + i }; host.AddChild(d); s_Dir.Add(d); }
 					var dl = s_Dir[i]; var col = new G.Color(l.color.r, l.color.g, l.color.b).SrgbToLinear(); float energy = l.intensity * 2f;
 					var xf = new G.Transform3D(G.Basis.LookingAt(-towards, Mathf.Abs(towards.Y) > 0.99f ? G.Vector3.Forward : G.Vector3.Up), G.Vector3.Zero);
@@ -57,7 +74,7 @@ namespace CW.Port
 				}
 				else
 				{
-					CW.Port.RenderCache.Global(n + "_dir", G.Vector4.Zero);
+					CW.Port.RenderCache.Global(nDir, G.Vector4.Zero);
 					if (i < s_Dir.Count && CW.Port.RenderCache.Changed(s_Dir[i], "visible", false)) s_Dir[i].Visible = false;
 				}
 			}
@@ -161,8 +178,8 @@ namespace CW.Port
 		static void SyncTargetCameras(G.Node host)
 		{
 			s_Host = host;
-			var live = new HashSet<RenderTexture>();
-			foreach (var c in Camera.allCameras.Where(c => c.targetTexture != null).OrderBy(c => c.depth).ThenBy(c => c.m_EnableSeq))
+			var live = s_Live; live.Clear();
+			foreach (var c in CamerasSorted(withTarget: true))
 			{
 				var rt = c.targetTexture; live.Add(rt);
 				EnsureTargetViewport(c, host);
@@ -184,8 +201,8 @@ namespace CW.Port
 				else gc.Environment = null;   // Skybox: the world's environment
 				Pose(gc, c); if (!gc.Current) gc.Current = true;
 			}
-			foreach (var rt in s_LiveTargets.Where(r => !live.Contains(r)))
-				if (rt.m_Viewport != null && G.GodotObject.IsInstanceValid(rt.m_Viewport)) rt.m_Viewport.RenderTargetUpdateMode = G.SubViewport.UpdateMode.Disabled;
+			foreach (var rt in s_LiveTargets)
+				if (!live.Contains(rt) && rt.m_Viewport != null && G.GodotObject.IsInstanceValid(rt.m_Viewport)) rt.m_Viewport.RenderTargetUpdateMode = G.SubViewport.UpdateMode.Disabled;
 			s_LiveTargets.Clear(); s_LiveTargets.UnionWith(live);
 		}
 		internal static void Sync(G.Node host)
@@ -213,8 +230,9 @@ namespace CW.Port
 			}
 			var size = host.GetViewport() is G.Viewport v ? (G.Vector2I)v.GetVisibleRect().Size : new G.Vector2I(1366, 768);
 			ImageEffects.BeginFrame(size);
-			var cams = Camera.allCameras.Where(c => c.targetTexture == null).OrderBy(c => c.depth).ThenBy(c => c.m_EnableSeq).ToList();
-			var cam = cams.LastOrDefault(c => c.clearFlags != CameraClearFlags.Depth && c.clearFlags != CameraClearFlags.Nothing);
+			var cams = CamerasSorted(withTarget: false);
+			Camera cam = null;
+			for (int i = cams.Count - 1; i >= 0; i--) if (cams[i].clearFlags != CameraClearFlags.Depth && cams[i].clearFlags != CameraClearFlags.Nothing) { cam = cams[i]; break; }
 			if (cam == null) { s_Cam.Current = false; foreach (var o in s_Overlays) o.rect.Visible = false; s_Display.Texture = ImageEffects.Screen.GetTexture(); ImageEffects.EndFrame(); return; }
 			RenderCallbacks(cam);
 			CW.Port.RenderCache.InvalidateLights();   // OnPreCull/OnPreRender scripts may have toggled lights

@@ -44,12 +44,24 @@ vec2 uuv(vec2 uv, bool clampuv) {
 	return vec2(uv.x, 1.0 - uv.y);
 }
 
-// Unity _ZBufferParams (GL): (1 - far/near, far/near, x/far, y/far), near/far of the camera drawing this pass,
-// recovered from its GL projection matrix (m22 = -(f+n)/(f-n), m32 = -2fn/(f-n))
+// Unity _ZBufferParams for the depth texture of the camera drawing this pass, so the generated programs' decode
+// (LinearEyeDepth = 1 / (z * d + w), Linear01Depth = 1 / (x * d + y)) gives the eye depth from Godot's depth texture.
+// Compatibility (GL depth, 0 = near): Unity's GL definition (1 - f/n, f/n, x/f, y/f), near/far from the GL projection
+// (m22 = -(f+n)/(f-n), m32 = -2fn/(f-n)).
+// Forward+ / Mobile (Vulkan reverse Z, [0,1], 1 = near; m22 = n/(f-n), m32 = fn/(f-n)): Unity's own reversed-Z definition
+// (f/n - 1, 1, x/f, 1/f). The GL formula on reverse-Z depth decoded every depth as <= 0, so every soft particle faded out
+// (tests/depth_check.gd).
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 #define UNITY_ZBUFFER_PARAMS \
 	float zb_n = PROJECTION_MATRIX[3][2] / (PROJECTION_MATRIX[2][2] - 1.0); \
 	float zb_f = PROJECTION_MATRIX[3][2] / (PROJECTION_MATRIX[2][2] + 1.0); \
 	vec4 U_ZBUF = vec4(1.0 - zb_f / zb_n, zb_f / zb_n, (1.0 - zb_f / zb_n) / zb_f, (zb_f / zb_n) / zb_f);
+#else
+#define UNITY_ZBUFFER_PARAMS \
+	float zb_f = PROJECTION_MATRIX[3][2] / PROJECTION_MATRIX[2][2]; \
+	float zb_n = PROJECTION_MATRIX[3][2] / (1.0 + PROJECTION_MATRIX[2][2]); \
+	vec4 U_ZBUF = vec4(zb_f / zb_n - 1.0, 1.0, (zb_f / zb_n - 1.0) / zb_f, 1.0 / zb_f);
+#endif
 
 // Tangent input. Godot 4.2+ stores TANGENT octahedral-compressed (unit length); shaders whose programs read the raw
 // tangent as data (Hidden/TerrainEngine/Details/BillboardWavingDoublePass: xy = billboard corner offsets) get it from
@@ -145,6 +157,13 @@ global uniform sampler2D cw_spotmap : filter_nearest, repeat_disable;
 global uniform float cw_spot_scale;
 global uniform float cw_spot_bias;
 global uniform sampler2D cw_pointmap : filter_nearest, repeat_disable;
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+global uniform sampler2D cw_spotmap0 : filter_nearest, repeat_disable; global uniform sampler2D cw_spotmap1 : filter_nearest, repeat_disable;
+global uniform sampler2D cw_spotmap2 : filter_nearest, repeat_disable; global uniform sampler2D cw_spotmap3 : filter_nearest, repeat_disable;
+global uniform sampler2D cw_pointmap0 : filter_nearest, repeat_disable; global uniform sampler2D cw_pointmap1 : filter_nearest, repeat_disable;
+global uniform sampler2D cw_pointmap2 : filter_nearest, repeat_disable; global uniform sampler2D cw_pointmap3 : filter_nearest, repeat_disable;
+global uniform sampler2D cw_pointmap4 : filter_nearest, repeat_disable; global uniform sampler2D cw_pointmap5 : filter_nearest, repeat_disable;
+#endif
 global uniform float cw_point_scale;
 global uniform float cw_point_bias;
 global uniform int cw_point_on;
@@ -163,9 +182,16 @@ float cw_unpack24(vec3 c) { return dot(floor(c * 255.0 + 0.5), vec3(65536.0, 256
 float cw_spot_shadow(int slot, vec2 uv, float w, float bias, float strength) {
 	if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 1.0;
 	vec2 suv = vec2(uv.x, 1.0 - uv.y);
-	vec2 auv = suv * 0.5 + vec2(float(slot - (slot / 2) * 2), float(slot / 2)) * 0.5;
 	float zref = w / cw_spot_scale;
-	float sh = (zref - bias / cw_spot_scale > cw_unpack24(texture(cw_spotmap, auv).rgb)) ? 0.0 : 1.0;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	vec2 auv = suv * 0.5 + vec2(float(slot - (slot / 2) * 2), float(slot / 2)) * 0.5;
+	vec3 stored = texture(cw_spotmap, auv).rgb;
+#else
+	// REWRITE.md: the face maps themselves (ShadowBridge.DirectFaces), the texels the atlas held
+	vec3 stored = slot == 0 ? textureLod(cw_spotmap0, suv, 0.0).rgb : slot == 1 ? textureLod(cw_spotmap1, suv, 0.0).rgb
+		: slot == 2 ? textureLod(cw_spotmap2, suv, 0.0).rgb : textureLod(cw_spotmap3, suv, 0.0).rgb;
+#endif
+	float sh = (zref - bias / cw_spot_scale > cw_unpack24(stored)) ? 0.0 : 1.0;
 	return mix(1.0, sh, strength);
 }
 
@@ -180,9 +206,16 @@ float cw_point_shadow(vec3 P, float bias, float strength) {
 		: f == 4 ? cw_point_m4 * vec4(P, 1.0) : cw_point_m5 * vec4(P, 1.0);
 	vec2 uv = vec2(clip.x / clip.w * 0.5 + 0.5, 0.5 - clip.y / clip.w * 0.5);
 	if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 1.0;
-	vec2 auv = vec2((float(f - (f / 3) * 3) + uv.x) / 3.0, (float(f / 3) + uv.y) * 0.5);
 	float zref = length(d) / cw_point_scale;
-	float sh = (zref - bias / cw_point_scale > cw_unpack24(texture(cw_pointmap, auv).rgb)) ? 0.0 : 1.0;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	vec2 auv = vec2((float(f - (f / 3) * 3) + uv.x) / 3.0, (float(f / 3) + uv.y) * 0.5);
+	vec3 stored = texture(cw_pointmap, auv).rgb;
+#else
+	vec3 stored = f == 0 ? textureLod(cw_pointmap0, uv, 0.0).rgb : f == 1 ? textureLod(cw_pointmap1, uv, 0.0).rgb
+		: f == 2 ? textureLod(cw_pointmap2, uv, 0.0).rgb : f == 3 ? textureLod(cw_pointmap3, uv, 0.0).rgb
+		: f == 4 ? textureLod(cw_pointmap4, uv, 0.0).rgb : textureLod(cw_pointmap5, uv, 0.0).rgb;
+#endif
+	float sh = (zref - bias / cw_point_scale > cw_unpack24(stored)) ? 0.0 : 1.0;
 	return mix(1.0, sh, strength);
 }
 

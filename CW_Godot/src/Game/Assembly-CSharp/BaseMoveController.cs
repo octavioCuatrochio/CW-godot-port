@@ -406,7 +406,8 @@ internal class BaseMoveController : PoolableBehaviour, cwNetworkSerializable
 			return;
 		}
 		CW.Port.Invokes.CancelInvoke(this);
-		if (!state.isSeat && !state.isWalk)
+		// HOTSPOTS S08: the server's StepSound is empty (ServerMoveController does not override it): no ground cast for it
+		if (!state.isSeat && !state.isWalk && !(this is ServerMoveController))
 		{
 			Ray ray = new Ray(state.pos, -Vector3.up);
 			RaycastHit[] array = Physics.RaycastAll(ray, 10f, PhysicsUtility.level_layers);

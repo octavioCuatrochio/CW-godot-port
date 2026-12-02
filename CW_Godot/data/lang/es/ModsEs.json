@@ -1,0 +1,754 @@
+{
+ "mods": {
+  "1": {
+   "name": "Mira colimadora KP-SR2",
+   "short": "KP-SR2",
+   "desc": "Mira colimadora rusa de punto rojo, diseñada en origen para el subfusil SR2M"
+  },
+  "2": {
+   "name": "Mira holográfica EOTech XPS-2",
+   "desc": "Uno de los mejores colimadores de EOTech, con lentes holográficas."
+  },
+  "3": {
+   "desc": "Mira de tamaño completo de Nightforce para fusiles de francotirador"
+  },
+  "4": {
+   "name": "Colimador Rakurs-A1",
+   "short": "Rakurs",
+   "desc": "Mira colimadora soviética Rakurs con montura de cola de milano."
+  },
+  "5": {
+   "name": "PBS-2",
+   "short": "PBS-2",
+   "desc": "Silenciador creado en la URSS para los fusiles de la serie AK."
+  },
+  "6": {
+   "name": "Freno de boca 105",
+   "short": "DTK 105",
+   "desc": "Freno de boca compensador básico para el AK105"
+  },
+  "7": {
+   "name": "Bloque táctico AN-PEQ 15",
+   "desc": "Dispositivo combinado con láser de dos longitudes de onda y linterna."
+  },
+  "8": {
+   "name": "Compensador Fishbone MSM",
+   "desc": "Compensador Guntec Fishbone Multi-spike Muzzlebrake."
+  },
+  "9": {
+   "name": "Mira mecánica básica",
+   "short": "Básico",
+   "desc": "Miras mecánicas estándar"
+  },
+  "10": {
+   "name": "Mira colimadora Kobra",
+   "short": "Kobra",
+   "desc": "Versión de exportación del colimador EKP-1S-03"
+  },
+  "11": {
+   "name": "Mira colimadora Leupold Deltapoint",
+   "desc": "Mira colimadora ultracompacta pensada para el combate cercano (CQB)"
+  },
+  "12": {
+   "name": "Mira de asalto ACOG",
+   "desc": "Mira óptica de pocos aumentos para asaltos a media distancia"
+  },
+  "13": {
+   "name": "Mira colimadora CompM4",
+   "desc": "Colimador de Aimpoint creado para los fusiles de asalto de la serie M4"
+  },
+  "14": {
+   "name": "Mira combinada EOTech HHS",
+   "desc": "Mira combinada de EOTech: holográfica EXPS2-2 con magnificador G33.STS"
+  },
+  "15": {
+   "name": "Mira holográfica EOTech EXPS2-2",
+   "desc": "Versión más compacta de la mira holográfica de EOTech"
+  },
+  "16": {
+   "name": "Mira colimadora Aimpoint micro H1",
+   "desc": "Colimador compacto de punto rojo para distancias cortas"
+  },
+  "17": {
+   "name": "Mira híbrida Leupold HAMR",
+   "desc": "Mira óptica de cuatro aumentos con colimador adicional (este no funciona por ahora)"
+  },
+  "18": {
+   "name": "Mira colimadora Mepro MOR",
+   "desc": "Mira colimadora de asalto para ametralladoras"
+  },
+  "19": {
+   "name": "Mira colimadora Mepro 21",
+   "desc": "Colimador de Meprolight, diseñado en origen para los fusiles israelíes Tavor"
+  },
+  "20": {
+   "name": "Mira colimadora Walther MRS",
+   "desc": "Mira colimadora ergonómica, muy usada tanto por militares como por civiles."
+  },
+  "21": {
+   "name": "Óptica Nightforce NXS 2.5-10x24",
+   "desc": "Mira óptica compacta para largas distancias con retícula MOAR"
+  },
+  "22": {
+   "name": "Colimador Nit-A",
+   "short": "Nit",
+   "desc": "Mira colimadora rusa adoptada por el ejército en 1995"
+  },
+  "23": {
+   "name": "Colimador PK-AS",
+   "short": "PK-AS",
+   "desc": "Mira colimadora bielorrusa con montura de cola de milano"
+  },
+  "24": {
+   "name": "Mira colimadora Trijicon RMR",
+   "desc": "Mira colimadora ultracompacta para distancias cortas."
+  },
+  "25": {
+   "name": "Mira de asalto Elcan SpecterOS",
+   "desc": "Mira óptica de asalto de cuatro aumentos"
+  },
+  "26": {
+   "name": "PBS-4",
+   "short": "PBS-4",
+   "desc": "Silenciador creado en la URSS para los AK recortados"
+  },
+  "27": {
+   "name": "Silenciador AAC",
+   "desc": "Silenciador"
+  },
+  "28": {
+   "name": "Silenciador Silencerco Sparrow",
+   "desc": "Silenciador de SilencerCO. Mejora la precisión, pero es bastante pesado"
+  },
+  "29": {
+   "name": "Silenciador SOCOM Monster",
+   "desc": "El silenciador Monster apenas afecta al daño, pero reduce mucho la precisión."
+  },
+  "30": {
+   "name": "Óptica PSO",
+   "short": "PSO",
+   "desc": "Mira óptica soviética reglamentaria de cuatro aumentos con montura de cola de milano"
+  },
+  "31": {
+   "name": "Mira colimadora Irondot",
+   "desc": "Colimador ultracompacto protegido por una carcasa metálica."
+  },
+  "32": {
+   "name": "Compensador KTec RF-500",
+   "desc": "Compensador RF-500: reduce bien el retroceso y mejora el alcance eficaz"
+  },
+  "33": {
+   "name": "Compensador GK-00",
+   "short": "GK-00",
+   "desc": "Compensador pesado que absorbe muy bien el retroceso"
+  },
+  "36": {
+   "name": "Mira colimadora Aimpoint micro H1",
+   "desc": "Colimador compacto H1 sobre un raíl elevador"
+  },
+  "37": {
+   "name": "Silenciador SWR Spectre",
+   "desc": "Silenciador ligero que afecta bastante al daño"
+  },
+  "38": {
+   "desc": "Dispositivo de boca combinado con características equilibradas"
+  },
+  "39": {
+   "name": "Silenciador Silencerco Osprey",
+   "desc": "Silenciador pesado sin penalización al alcance eficaz"
+  },
+  "40": {
+   "name": "Freno de boca AR15",
+   "desc": "Apagallamas-freno de boca estándar del M4"
+  },
+  "41": {
+   "name": "Freno de boca Surefire MB338SS01",
+   "desc": "Compensador Surefire que aumenta bien el alcance eficaz"
+  },
+  "42": {
+   "name": "Silenciador Surefire FA338SS",
+   "desc": "Silenciador pensado para aumentar la precisión del disparo"
+  },
+  "43": {
+   "name": "Silenciador AAC SDN-6",
+   "desc": "Silenciador de Advanced Armament Company, el que mejor amortigua el sonido"
+  },
+  "44": {
+   "name": "Bloque táctico Zenit Klesch",
+   "short": "Klesch",
+   "desc": "Dispositivo táctico que combina designador láser y linterna"
+  },
+  "45": {
+   "name": "Apagallamas Noveske KX3",
+   "desc": "Apagallamas táctico que oculta por completo el fogonazo"
+  },
+  "46": {
+   "name": "Mira holográfica EOTech 553",
+   "desc": "Variante de uno de los colimadores más precisos del mundo, de EOTech"
+  },
+  "47": {
+   "name": "Sin accesorios tácticos",
+   "short": "Sin accesorio",
+   "desc": "Configuración sin accesorios tácticos"
+  },
+  "48": {
+   "name": "Cubrerraíles",
+   "short": "RC",
+   "desc": "Cubrerraíles para los raíles tácticos. Mejoran la ergonomía."
+  },
+  "57": {
+   "name": "Nieve liso"
+  },
+  "58": {
+   "name": "Colimador PK-AS P",
+   "short": "PK-AS P",
+   "desc": "Versión de exportación del colimador bielorruso para raíl Picatinny"
+  },
+  "60": {
+   "name": "Básico (ninguno)"
+  },
+  "61": {
+   "name": "Freno de boca AK 7.62",
+   "short": "DTK AK",
+   "desc": "Freno de boca reglamentario del AK 7.62"
+  },
+  "62": {
+   "name": "Mira holográfica EOTech XPS-2",
+   "desc": "Uno de los mejores colimadores de EOTech, con lentes holográficas."
+  },
+  "63": {
+   "name": "Mira colimadora Mepro 21",
+   "desc": "Colimador de Meprolight, diseñado en origen para los fusiles israelíes Tavor"
+  },
+  "64": {
+   "name": "Mira colimadora Mepro MOR",
+   "desc": "Mira colimadora de asalto para ametralladoras"
+  },
+  "65": {
+   "name": "Mira holográfica EOTech 553",
+   "desc": "Variante de uno de los colimadores más precisos del mundo, de EOTech"
+  },
+  "66": {
+   "name": "Mira colimadora Irondot",
+   "desc": "Colimador ultracompacto protegido por una carcasa metálica."
+  },
+  "67": {
+   "name": "Mira colimadora Walther MRS",
+   "desc": "Mira colimadora ergonómica, muy usada tanto por militares como por civiles."
+  },
+  "68": {
+   "name": "Mira colimadora CompM4",
+   "desc": "Colimador de Aimpoint creado para los fusiles de asalto de la serie M4"
+  },
+  "71": {
+   "name": "Patrón Flecktarn"
+  },
+  "75": {
+   "name": "Patrón Marine"
+  },
+  "82": {
+   "name": "Arena liso"
+  },
+  "83": {
+   "name": "Arena pulverizado"
+  },
+  "99": {
+   "name": "Camuflaje digital universal, 3.ª generación"
+  },
+  "102": {
+   "name": "Patrón US4CES Bravo-1"
+  },
+  "103": {
+   "name": "Camuflaje UCP Delta"
+  },
+  "104": {
+   "name": "Mira óptica Leupold Mark 4 CQ/T",
+   "desc": "Mira óptica de asalto de cuatro aumentos y alta precisión"
+  },
+  "105": {
+   "name": "Compensador Tromix Monster Brake",
+   "desc": "Compensador muy pesado que absorbe muchísimo retroceso"
+  },
+  "106": {
+   "name": "Patrón Multiland"
+  },
+  "110": {
+   "name": "Camuflaje US Woodland"
+  },
+  "112": {
+   "name": "Patrón Marine Navy"
+  },
+  "115": {
+   "name": "Camuflaje VSR93 Arbuznya"
+  },
+  "127": {
+   "name": "Verde pulverizado"
+  },
+  "128": {
+   "name": "Camuflaje Berezka Recon"
+  },
+  "129": {
+   "name": "Camuflaje Kostyum Zaschitniy Maskirovochniy"
+  },
+  "130": {
+   "name": "Camuflaje Kamysh Zeleniy (verde)"
+  },
+  "131": {
+   "name": "Camuflaje Kamysh Osen (otoño)"
+  },
+  "132": {
+   "name": "Camuflaje Kamysh urbano (unidad OMON)"
+  },
+  "133": {
+   "name": "Caqui"
+  },
+  "137": {
+   "name": "Ex-camuflaje Oreh MVD"
+  },
+  "138": {
+   "name": "Patrón Kamysh Digital"
+  },
+  "140": {
+   "name": "Patrón Yushka 2673 urban"
+  },
+  "141": {
+   "name": "Camuflaje Partisan Summer"
+  },
+  "142": {
+   "name": "Camuflaje Partisan Autumn"
+  },
+  "143": {
+   "name": "Camuflaje Partisan Spring"
+  },
+  "144": {
+   "name": "Camuflaje Partisan Insideout"
+  },
+  "145": {
+   "name": "Camuflaje Partisan Ghost"
+  },
+  "148": {
+   "name": "Camuflaje Gorod (ciudad)"
+  },
+  "149": {
+   "name": "Patrón 47"
+  },
+  "150": {
+   "name": "Camuflaje USMC Urban"
+  },
+  "151": {
+   "name": "Patrón Sumrak"
+  },
+  "152": {
+   "name": "Camuflaje Flanker AF"
+  },
+  "153": {
+   "name": "Silenciador Gemtech Raptor-2",
+   "desc": "Silenciador de Gemtech"
+  },
+  "154": {
+   "name": "Silenciador HK MP7A1",
+   "desc": "Silenciador de Heckler&Koch creado para el MP7A1"
+  },
+  "155": {
+   "name": "PBS-6",
+   "short": "PBS-6",
+   "desc": "Silenciador, modelo 6"
+  },
+  "156": {
+   "name": "Freno de boca KAC TTEC",
+   "desc": "Compensador Knight's Armament Triple Tap Enhanced"
+  },
+  "157": {
+   "name": "Silenciador KAC QDC",
+   "desc": "Supresor de Knights Armament Company. Amortigua bien el sonido, pero oculta mal el fogonazo."
+  },
+  "158": {
+   "name": "Óptica Hensoldt 6-24x72",
+   "desc": "Mira óptica para distancias muy largas"
+  },
+  "159": {
+   "name": "Patrón NT01 de pushBAK"
+  },
+  "160": {
+   "name": "Patrón TGRFUEL de pushBAK"
+  },
+  "161": {
+   "name": "Patrón URSUS de pushBAK"
+  },
+  "162": {
+   "name": "Patrón BLITZ de pushBAK"
+  },
+  "163": {
+   "name": "Patrón District 9 de pushBAK"
+  },
+  "164": {
+   "name": "Patrón Split de pushBAK"
+  },
+  "165": {
+   "name": "Camuflaje Pandora Operational Theater Digital"
+  },
+  "166": {
+   "name": "Patrón Multicam nieve"
+  },
+  "167": {
+   "name": "Freno de boca AEK 5.45",
+   "short": "DTK AEK",
+   "desc": "Freno de boca compensador básico para el AEK-971"
+  },
+  "168": {
+   "name": "Cubrerraíles",
+   "short": "RC",
+   "desc": "Cubrerraíles para los raíles tácticos. Mejoran la ergonomía."
+  },
+  "169": {
+   "name": "Básico (ninguno)",
+   "short": "Sin accesorio",
+   "desc": "Cañón básico sin dispositivo de boca"
+  },
+  "170": {
+   "name": "Óptica Leupold FX-II 2x20",
+   "desc": "Mira óptica compacta para armas pequeñas"
+  },
+  "171": {
+   "name": "Silenciador Kiba Arms High-Caliber",
+   "desc": "Silenciador creado para armas de gran calibre"
+  },
+  "172": {
+   "name": "Patrón 47-2"
+  },
+  "173": {
+   "name": "Patrón Ameba Autumn"
+  },
+  "174": {
+   "name": "Patrón Ameba Spring"
+  },
+  "175": {
+   "name": "Patrón Ameba Summer"
+  },
+  "176": {
+   "name": "Patrón Escape"
+  },
+  "177": {
+   "name": "Patrón Ngon Urban"
+  },
+  "178": {
+   "name": "Ninja liso"
+  },
+  "179": {
+   "name": "Patrón Prawn"
+  },
+  "180": {
+   "name": "Patrón Splatter"
+  },
+  "181": {
+   "name": "Patrón Square verde"
+  },
+  "182": {
+   "name": "Patrón Square rojo"
+  },
+  "183": {
+   "name": "Patrón Square amarillo"
+  },
+  "184": {
+   "name": "Compensador KA Ranger",
+   "desc": "Compensador muy pesado para la Desert Eagle, de Kiba Arms International"
+  },
+  "185": {
+   "name": "Compensador Desert Eagle Extended",
+   "desc": "Compensador para la Desert Eagle DEX, de Kiba Arms International"
+  },
+  "186": {
+   "name": "Bloque táctico Surefire X400",
+   "desc": "Dispositivo combinado con láser de dos longitudes de onda y linterna."
+  },
+  "187": {
+   "name": "Freno de boca RPK",
+   "short": "DTK RPK",
+   "desc": "Freno de boca compensador básico para el RPK"
+  },
+  "188": {
+   "name": "Freno de boca Vikhr",
+   "short": "DTK Vikhr",
+   "desc": "Freno de boca compensador básico para el SR3M"
+  },
+  "189": {
+   "name": "Silenciador SR3M",
+   "short": "PBS SR3M",
+   "desc": "Silenciador para el fusil compacto SR3M"
+  },
+  "190": {
+   "name": "Compensador KTec RF-250",
+   "desc": "Compensador RF-250: reduce bien el retroceso y mejora el alcance eficaz"
+  },
+  "191": {
+   "name": "Freno de boca 6PB2",
+   "short": "DTK 6PB2",
+   "desc": "Freno de boca compensador básico para el Bizon-2"
+  },
+  "192": {
+   "name": "Freno de boca AUGMB",
+   "desc": "Freno de boca compensador básico para el AUG"
+  },
+  "193": {
+   "name": "Freno de boca Carver custom",
+   "desc": "Freno de boca compensador para pistola, con características equilibradas"
+  },
+  "194": {
+   "name": "Freno de boca Buzzsaw",
+   "desc": "Freno de boca compensador pesado para pistola"
+  },
+  "195": {
+   "name": "Freno de boca LWC",
+   "desc": "Freno de boca apagallamas LoneWolf LWC para pistolas. Oculta el fogonazo."
+  },
+  "196": {
+   "name": "Freno de boca Multi-Comp Bushing",
+   "desc": "Freno de boca compensador para pistola, con características mejoradas"
+  },
+  "197": {
+   "name": "Silenciador Gemtech GM9",
+   "desc": "Silenciador de Gemtech."
+  },
+  "198": {
+   "name": "Silenciador AAC TI-RANT",
+   "desc": "Silenciador de Advanced Armament Company."
+  },
+  "199": {
+   "name": "Silenciador Silencerco Osprey 9",
+   "desc": "Silenciador pesado sin penalización al alcance eficaz"
+  },
+  "200": {
+   "name": "Mira colimadora Kemper XL",
+   "desc": "Mira colimadora para ametralladora con amplio campo de visión."
+  },
+  "201": {
+   "name": "Mira híbrida Leupold D-EVO wLCO",
+   "desc": "Mira híbrida de última generación con óptica prismática. Mira óptica y colimador combinados"
+  },
+  "202": {
+   "name": "Cubrerraíles",
+   "short": "RC",
+   "desc": "Cubrerraíles para los raíles tácticos. Mejoran la ergonomía."
+  },
+  "203": {
+   "name": "Freno de boca A-type",
+   "desc": "Freno de boca compensador pesado para pistola"
+  },
+  "204": {
+   "name": "Freno de boca Type 88",
+   "desc": "Apagallamas-freno de boca estándar Type 88 para el QBU-88"
+  },
+  "205": {
+   "name": "Compensador BRTT",
+   "desc": "Compensador pesado para fusiles de gran calibre"
+  },
+  "206": {
+   "name": "Camuflaje Abstract 177"
+  },
+  "207": {
+   "name": "Camuflaje Abstract 178"
+  },
+  "208": {
+   "name": "Camuflaje Abstract 442"
+  },
+  "209": {
+   "name": "Camuflaje Abstract781"
+  },
+  "210": {
+   "name": "Camuflaje Abstract 832"
+  },
+  "211": {
+   "name": "Patrón Bloodshot"
+  },
+  "212": {
+   "name": "Patrón cruces urbanas"
+  },
+  "213": {
+   "name": "Patrón Cubex Green"
+  },
+  "214": {
+   "name": "Patrón Cubex Red"
+  },
+  "215": {
+   "name": "Patrón Cybersnake Desert"
+  },
+  "216": {
+   "name": "Patrón Cybersnake Haze"
+  },
+  "217": {
+   "name": "Patrón Cybersnake Red"
+  },
+  "220": {
+   "name": "Patrón Deadeye Death"
+  },
+  "221": {
+   "name": "Patrón Deadeye Night"
+  },
+  "222": {
+   "name": "Patrón Wood Dragon Prestige"
+  },
+  "223": {
+   "name": "Patrón Geometrik Sandstorm"
+  },
+  "224": {
+   "name": "Patrón Hexagon Distorted Desert"
+  },
+  "225": {
+   "name": "Patrón Hexagon Distorted Red"
+  },
+  "226": {
+   "name": "Patrón Hexagon RAD Elite"
+  },
+  "227": {
+   "name": "Patrón Hexagon RAD Snowpatrol"
+  },
+  "228": {
+   "name": "Patrón Jagged Autumn"
+  },
+  "229": {
+   "name": "Patrón Jagged Swamp"
+  },
+  "230": {
+   "name": "Pintura Hello Titty"
+  },
+  "231": {
+   "name": "Patrón Spiked City"
+  },
+  "232": {
+   "name": "Patrón Spiked Desert"
+  },
+  "233": {
+   "name": "Patrón Spiked Midland"
+  },
+  "234": {
+   "name": "Patrón Spiked Snowland"
+  },
+  "235": {
+   "name": "Patrón Spiked Woodland"
+  },
+  "237": {
+   "name": "Patrón Urban Key operational"
+  },
+  "238": {
+   "name": "Freno de boca DTK12",
+   "short": "DTK 12",
+   "desc": "Apagallamas-freno de boca estándar DTK12 para el AK-12"
+  },
+  "239": {
+   "name": "Camuflaje Digital Razor Brand"
+  },
+  "241": {
+   "name": "Camuflaje Luftangreifer Unique"
+  },
+  "242": {
+   "name": "Camuflaje Rapkilla Unique"
+  },
+  "244": {
+   "name": "Estrangulador Polichok PL-4",
+   "desc": "Reduce la dispersión de los perdigones"
+  },
+  "245": {
+   "name": "Flechettes calibre 12",
+   "desc": "Munición especial de mayor penetración"
+  },
+  "246": {
+   "name": "Perdigones calibre 12",
+   "desc": "Perdigones de plomo en cartucho del calibre 12"
+  },
+  "247": {
+   "name": "Bala calibre 12",
+   "desc": "Bala de plomo del calibre 12"
+  },
+  "248": {
+   "name": "Bala encamisada calibre 12",
+   "desc": "Bala encamisada especial del calibre 12 (punta hueca)"
+  },
+  "249": {
+   "name": "Bocacha N-153",
+   "short": "N153",
+   "desc": "Bocacha compensadora para escopetas"
+  },
+  "250": {
+   "name": "Bocacha N-150",
+   "short": "N150",
+   "desc": "Bocacha compensadora para escopetas"
+  },
+  "251": {
+   "name": "Freno de boca DTK74",
+   "short": "DTK 74",
+   "desc": "Apagallamas-freno de boca estándar DTK74 para el AK-74"
+  },
+  "252": {
+   "name": "Freno de boca Surefire MB338SS01",
+   "desc": "Compensador equilibrado de tres cámaras de ORSIS, diseñado para el fusil T5000."
+  },
+  "253": {
+   "name": "EST NS-12",
+   "desc": "La bocacha EST NS 12 es un apagallamas que suprime con eficacia el fogonazo y evita que el tirador quede deslumbrado al anochecer."
+  },
+  "254": {
+   "name": "PBS-S",
+   "desc": "Silenciador reglamentario de la pistola automática Stechkin."
+  },
+  "255": {
+   "name": "DTK básico para UMP45",
+   "desc": "Freno de boca compensador básico para el UMP45"
+  },
+  "256": {
+   "name": "Compensador DS-MB",
+   "desc": "Compensador diseñado por DS Arms"
+  },
+  "257": {
+   "name": "Bocacha básica para SPAS-12",
+   "short": "SPAS-12 BB",
+   "desc": "Bocacha estándar de la SPAS-12"
+  },
+  "258": {
+   "name": "Silenciador 9A91",
+   "short": "PBS-9",
+   "desc": "Silenciador diseñado para el 9A91."
+  },
+  "259": {
+   "name": "TPMS-V",
+   "short": "TPMS-V",
+   "desc": "Supresor táctico para fusil. Oculta el fogonazo y reduce el ruido, aunque no tanto como un silenciador completo."
+  },
+  "260": {
+   "name": "Mira colimadora Trijicon SRO",
+   "desc": "Mira colimadora ultracompacta de Trijicon para pistolas y armas compactas, con amplio campo de visión"
+  },
+  "261": {
+   "name": "Mira holográfica Elcan HCO",
+   "short": "HCO",
+   "desc": "Elcan Holographic Combat Optic: la generación actual de miras holográficas para armas de fuego."
+  },
+  "262": {
+   "name": "Mira Sig Sauer Bravo4",
+   "desc": "Mira de combate de Sig Sauer Electro-Optics con óptica prismática."
+  },
+  "263": {
+   "name": "Silenciador SOTERIA Hawk",
+   "desc": "Silenciador diseñado para disparar en modo totalmente automático"
+  },
+  "264": {
+   "name": "Freno de boca Apollo MAX",
+   "desc": "Compensador pesado para fusil que aumenta la eficacia del fuego"
+  },
+  "265": {
+   "name": "Designador láser Zenit Perst-3",
+   "short": "Perst-3",
+   "desc": "Designador láser fabricado por Zenit: láser infrarrojo y visible acoplados. También lleva iluminador infrarrojo."
+  },
+  "266": {
+   "name": "Compensador Fabarm MB",
+   "desc": "Freno de boca compensador estándar de la escopeta Fabarm"
+  },
+  "267": {
+   "name": "Mira holográfica EOTech XPS-2",
+   "desc": "Uno de los mejores colimadores de EOTech, con lentes holográficas."
+  },
+  "default": {
+   "name": "Color PMC por defecto (sin camuflaje)"
+  }
+ }
+}

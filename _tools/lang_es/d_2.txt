@@ -1,0 +1,140 @@
+130|Silenciador PBS de pistola
+131|El silenciador amortigua el disparo y oculta el fogonazo que delata al tirador
+132|El KelTec RFB (Rifle, Forward-ejection, Bullpup) es un fusil semiautomático ultracompacto con munición 7.62x51mm. Tiene mucho daño y movilidad, pero también mucho retroceso y poca precisión.
+133|Modernizado con óptica de 4 aumentos y un silenciador especial, el RFB se parece más a un arma de francotirador
+134|Haz 200 disparos lejanos con el KelTec RFB
+135|Silenciador de fusil + óptica
+136|El silenciador especial para gran calibre dispersa y absorbe los gases del disparo, y la óptica de 4 aumentos permite apuntar a largas distancias
+137|El M4A1 Custom es una modificación seria del clásico M4 para combate cercano: culata UBR de Magpul, mecanismo equilibrado de LWRS, guardamanos RIS de TROY, alza de Daniel Defense y empuñadura táctica de Zenit. Con todas estas modificaciones, el M4 es un arma aún más peligrosa en manos de un profesional.
+138|El M4 modificado además con colimador y silenciador es todavía mejor y más letal, sobre todo en operaciones especiales silenciosas
+139|Haz 150 disparos lejanos con el M4A1
+140|Kit SpecOps
+141|El kit de modificación, formado por un colimador ligero H-1 y un silenciador de fusil, ha demostrado su eficacia entre los operadores BEAR y USEC
+142|La nueva escopeta compacta de corredera de KelTec tiene un cargador doble de gran capacidad. Es una escopeta ligera para operaciones de combate cercano.
+143|KelTec KSG equipada con una mira de punto rojo ligera y compacta. Buena modificación para apuntar mejor en pleno combate.
+144|Haz 50 disparos a la cabeza con la KSG
+145|Mira colimadora Micro H1
+146|La mira colimadora compacta no tapa el campo de visión y acelera mucho la puntería al disparar con cadencia alta
+147|El Magpul PDR-C es un arma de defensa personal compacta y ligera desarrollada para empresas de seguridad y otros contratistas militares privados. Pese a su aspecto de subfusil bullpup, dispara el cartucho 5.56x45mm OTAN.
+148|Modificación táctica del PDR para operaciones de sabotaje encubiertas con poca libertad de maniobra.
+149|Haz 35 bajas dobles con el PDR
+150|Mira de punto rojo Deltapoint + silenciador
+151|Un fusil de Desert Tactical Arms muy extendido entre muchas CMP de todo el mundo. Esta versión se adaptó para disparar en semiautomático. Tiene buena movilidad y daño comparado con otros fusiles.
+152|La modificación secreta del DT SRS. ¡Enhorabuena! Ahora este fusil tiene silenciador.
+153|Silenciador PBS de fusil + óptica
+154|El silenciador PBS especial para grandes calibres dispersa bien el sonido del disparo y apaga los gases.
+155|El clásico Kalashnikov modernizado con culata plegable, además bañado en oro. Arma personal popular entre dictadores, líderes y revolucionarios.
+156|Avtomat Kalashnikova de la serie 100, montado por RusTact Dynamics. Uno de los fusiles de asalto más populares y usados por las fuerzas especiales. Tiene un rendimiento bien equilibrado y una fiabilidad excelente.
+157|Equipado con PBS y mira colimadora, el AK-105 es perfecto para operaciones encubiertas. Esta configuración la usa el Servicio Federal de Seguridad ruso.
+158|Haz 150 disparos lejanos con el AK-105
+159|Silenciador de fusil + colimador KP-SR2
+160|El silenciador (PBS) amortigua el disparo y oculta el fogonazo que delata al tirador; la mira colimadora permite apuntar mucho más rápido y con más precisión.
+161|Fusil compacto de Desert Tactical Arms adaptado al modo de disparo semiautomático. Tiene buena movilidad y daño, y está muy extendido entre muchas CMP de todo el mundo. Versión de asalto con silenciador y mira holográfica
+162|A la potencia del RFB se añade el silencio gracias a un silenciador PBS especial.
+163|Haz 90 disparos lejanos a la cabeza con el KelTec RFB
+164|VSS: el famoso fusil de francotirador silencioso de las fuerzas especiales rusas. Diseñado para operaciones especiales y eficaz a distancias de hasta 300 metros.
+165|La PSO-1-1 es una mira óptica estándar con retícula diseñada para la munición 9x39. Con 4 aumentos, el arma permite al francotirador actuar con eficacia a largas distancias
+166|Haz 130 disparos lejanos con el Vintorez
+167|Óptica PSO-1-1
+168|La PSO-1-1 es una mira óptica estándar con retícula diseñada para la munición 9x39
+169|Modificación de competición de la famosa pistola alemana USP. Tiene una precisión excelente gracias a su mira de punto rojo ultracompacta.
+170|La USP con un silenciador especial para operaciones especiales silenciosas
+171|Silenciador de pistola Osprey
+172|El silenciador especial Osprey de Silencerco amortigua el disparo y oculta el fogonazo con fiabilidad
+173|Una modificación moderna de la clásica pistola Makarov. Lleva empuñadura de polímero, corredera cromada, silenciador y un cargador de 12 cartuchos perforantes especiales 9x21mm SP-10.
+174|Pistola Makarov con PBS y designador láser para apuntar cómodamente en tiro instintivo. Una variante más equilibrada de la PM, con las propiedades necesarias para operaciones especiales silenciosas
+175|Mata a 20 enemigos de un disparo a la cabeza con la PM
+176|PBS + designador láser
+177|Modificación de la RPK de la serie 100 del AK para las necesidades de pequeños grupos de operaciones. Su alta cadencia, su potente munición y su gran cargador permiten al operador hacer fuego de supresión y obligar al enemigo a cubrirse. Sin embargo, estas ventajas se ven compensadas por su peso, su larga recarga y su retroceso.
+178|Ametralladora equipada con mira holográfica que permite disparar con más precisión
+179|Haz 18 RageKills con la RPKT
+180|La mira colimadora facilita mucho la puntería gracias a su retícula brillante iluminada por láser.
+181|El fusil de asalto AEK-971 se desarrolló en el concurso de armas automáticas de nueva generación para sustituir al AK-74. Su principal característica es un mecanismo automático equilibrado que reduce mucho el retroceso a cadencia alta.
+182|Fusil de asalto AEK-971 equipado con la mira óptica Rakurs-M de 1 aumento.
+183|Versión mejorada de la Beretta 90two, con compensador y capacidad de fuego automático. La pistola tiene además mucho daño y menos retroceso.
+184|Haz 10 bajas dobles con la Beretta 92two
+185|Fusil de francotirador estadounidense diseñado a partir del Remington 40. La sexta modificación para fuerzas especiales incluye un cañón más pesado, un cargador ampliado de 10 cartuchos, un cajón de mecanismos ligero y óptica de última generación.
+186|Modificación del M40A6 con silenciador. Permite disparar aumentando mucho el tiempo que tardan en detectar tu posición
+187|Haz 20 RageKills con el M40A6
+188|Una versión especial del famoso subfusil para operaciones silenciosas, con mecanismo rediseñado y equilibrado y silenciador. Arma intermedia exclusiva para exploradores.
+189|Subfusil MP5SD equipado con mira holográfica EOTech.
+190|Subfusil belga (PDW) desarrollado en los años 80 por FN Herstal. La modificación más reciente, con sistema de raíles para equipo adicional. El P90 lo valoran la policía y las fuerzas especiales de todo el mundo por su ergonomía, su alta cadencia y su buena precisión.
+191|Modificación Precise Combat del P90. Tiene una mira de punto rojo ligera que garantiza una gran precisión
+192|Haz 10 StormKills con el P90
+193|Tactical Intervention Systems ha rediseñado la famosa pistola semiautomática Desert Eagle de calibre 12,7 mm con una modificación táctica especial para mejorar su ergonomía. Su gran daño tiene el precio de un fuerte retroceso.
+194|Con el colimador ultracompacto Leupold DeltaPoint, la pistola TIS Desert Eagle gana precisión porque es más fácil apuntar
+195|Mata a 100 enemigos de un disparo a la cabeza con la Operator TRP
+196|Linterna táctica y designador láser en un solo dispositivo de la conocida empresa Surefire
+197|La Sphinx 3000 se desarrolló a partir del modelo 2000 fabricado por la empresa suiza Sphinx Systems Ltd. Su altísima calidad de fabricación y acabado, su precisión y su gran movilidad gracias al titanio son las principales ventajas de esta pistola
+198|La modificación táctica de la pistola Sphinx 3000 con un silenciador especial de Silencerco se ha consolidado como una de las mejores pistolas del mundo
+199|Haz 30 disparos lejanos con la Sphinx
+200|Una versión del subfusil belga FN P90 modificada para el DEVGRU. Lleva una mira holográfica ligera EOTech y un silenciador de AAC.
+201|El famoso fusil de asalto acortado que usan las fuerzas especiales y los servicios de seguridad de todo el mundo. Un arma muy fiable, ligera y compacta.
+202|Versión modificada del G36C con el kit Sonderkommando Krafte (mira óptica ACOG y silenciador de fusil AAC) para operaciones especiales y enfrentamientos silenciosos a distancia corta y media.
+203|Haz 70 disparos lejanos con el SCAR-L
+204|Kit SKK
+205|El kit de modificación Sonderkommando Krafte consta de una mira óptica ACOG y un silenciador de fusil AAC
+206|El fusil de asalto compacto 9A-91 se diseñó como alternativa más barata al SR3M para las fuerzas especiales antiterroristas. El FSB ruso lo usa como arma para zonas de corta distancia
+207|Versión especial del 9A-91 encargada por la unidad de fuerzas especiales Alfa del FSB (Servicio Federal de Seguridad) ruso
+208|Haz 50 bajas dobles con el 9A-91
+209|Mira Micro H1 + silenciador
+210|El último fusil de asalto de Izhmash, de calibre 6.5 Grendel, para sustituir a los modelos actuales de AK en el ejército y las fuerzas especiales de la Federación Rusa. El AK-12 tiene una ergonomía muy mejorada, un cerrojo reequilibrado, un nuevo sistema de raíles y un cargador ampliado de 50 cartuchos.
+211|El AK-12 equipado con el visor óptico Specter de 4 aumentos permite usar este fusil de asalto a media y larga distancia con más precisión
+212|El Colt Infantry Automatic Rifle (IAR) es una ametralladora ligera automática de 5.56mm, accionada por gases y alimentada por tambor, basada en la probada serie de fusiles M16/M4 con un diseño y elementos únicos.
+213|Modificado con el visor Specter, el IAR permite usar esta arma como una herramienta mortal y precisa con las prestaciones de una ametralladora
+214|Subfusil desarrollado para las fuerzas especiales alemanas con munición de 4,6 x 30 mm. Su mecanismo se parece en lo esencial al del G36. El MP7 tiene una alta cadencia y también una gran precisión.
+215|Versión modificada del MP7 con el kit Sonderkommando Krafte para operaciones silenciosas y respuesta rápida en combate cercano
+216|Haz 30 bajas triples
+217|Kit SKK
+218|El kit de modificación Sonderkommando Krafte consta de una mira IronDot y un silenciador H&K
+219|Un clásico legendario modificado: la SKS es una de las carabinas más fiables y precisas del mundo, con una larga historia de uso militar. Mejorada con RIS, cargador extraíble de 30 cartuchos y mira holográfica EOTech. El arma preferida de la Brigada de Norvinsk.
+220|Versión de francotirador de la carabina SKS. Tiene mira óptica y silenciador para tiro silencioso a larga distancia.
+221|Prometedor subfusil estadounidense con un sistema de retroceso único llamado Super-V. Un arma de gran calibre con una cadencia altísima.
+222|Subfusil Vector con mira colimadora de punto rojo Cobra.
+223|Haz 1 ProKill con el subfusil Vector
+224|Mira colimadora Cobra
+225|La mira colimadora facilita la puntería.
+226|El Mosin–Nagant (Tryojlineyka) es un fusil militar de cerrojo de 7.62mm con cargador interno, desarrollado por el Ejército Imperial Ruso en 1882–1891. Los francotiradores soviéticos lo usaron mucho en la Segunda Guerra Mundial y sigue considerándose uno de los fusiles más precisos del mundo.
+227|El PPSh-41 (Pistolet-Pulemyot Shpagina) es un subfusil soviético diseñado en 1941 por Georgi Shpagin como alternativa más barata y sencilla al PPD-40. El legendario PPSh, o 'Papasha' como lo llaman los rusos, lo usó el Ejército Soviético en la Segunda Guerra Mundial.
+228|La legendaria pistola de Tula y Tókarev, veterana de muchas guerras y conflictos. Arma especial de explorador cargada con munición perforante especial.
+229|Con silenciador, la TT es aún más letal en operaciones silenciosas en la sombra
+230|El fusil de francotirador automático SVU-AS con freno de boca de bajo ruido se diseñó para las tropas aerotransportadas rusas y después se adoptó en las fuerzas especiales del Ministerio del Interior.
+231|Fusil SVU-AS equipado con el visor de francotirador PSO-1. Una mezcla rara e inusual de potencia de fuego de asalto y fiabilidad de francotirador.
+232|400 disparos lejanos con el SVU-AS
+233|Visor PSO-1
+234|PSO-1: el visor estándar para la balística 7.62x54R.
+235|El fusil de francotirador de cerrojo de alta precisión T-5000 se desarrolló al principio como arma civil. Después se extendió mucho entre las fuerzas especiales rusas y los francotiradores del ejército con entrenamiento especial.
+236|{t5000_WtaskInfo}
+237|{t5000_WtaskDescription}
+238|{t5000_WtaskGearName}
+239|{t5000_WtaskGearDesc}
+240|Escopeta de doble modo de la empresa italiana Franchi. Esta modificación se diseñó para usar solo el modo de corredera. Un arma legendaria que, al final, no se hizo popular entre los profesionales.
+241|Modificación de asalto de la Franchi SPAS-12 que permite disparar postas del calibre 12. Con la mira holográfica, los USEC llamaban a esta arma el Punkbuster.
+242|Clasificado
+243|Mira holográfica EOTech y munición de posta
+244|Modificación táctica, potente y de alta precisión que permite usar postas potentes.
+245|Este fusil de asalto de cañón corto lo diseñó para servicios de protección especial la empresa estadounidense Noveske Rifleworks, dirigida por John Noveske. Es un sistema AR supercompacto y muy modificado.
+246|Fusil de asalto Noveske Diplomat equipado con silenciador
+247|clasificado
+248|{noveske_WtaskGearName}
+249|{noveske_WtaskGearDesc}
+250|La pistola semiautomática Glock17 fue muy modificada por Kiba Arms International añadiendo una mira de punto rojo, un LAM táctico y un silenciador. ¡Esta arma solo se puede conseguir haciendo tu primera compra de GP!
+251|{glock17_WtaskInfo}
+252|{glock17_WtaskDescription}
+253|{glock17_WtaskGearName}
+254|{glock17_WtaskGearDesc}
+255|Tercera modificación especial del fusil de asalto VAL hecha por los especialistas de la Brigada de Norvinsk. Ergonomía mejorada, dimensiones reducidas, cargador ampliado, LTM y mira colimadora Aimpoint.
+256|Revólver de caza de gran calibre con visor óptico. El pesado cañón de 7,5 pulgadas con empuñadura ergonómica permite disparar cómodamente con menos retroceso.
+257|Fusil de asalto fabricado por FN Herstal, también conocido como Mk 17 Mod 0. Modificación pesada de 7.62mm con empuñadura angulada ergonómica, módulo AN PEQ 15 y mira colimadora Aimpoint CompM4.
+258|Variante del SCAR-H usada por los operadores de los Navy SEAL. Permite actuar a media y larga distancia sin perder precisión.
+259|500 disparos lejanos con el SCAR-H
+260|Óptica de combate Elcan Specter
+261|El Steyr AUG (Armee Universal Gewehr, fusil universal del ejército) mod A3 lo fabricó la empresa austriaca Steyr Mannlicher en 2005. Es un fusil de asalto bullpup compacto y totalmente automático. Muy popular en todo el mundo.
+262|Fusil de asalto Steyr AUG A3 equipado con el visor de asalto HAMR. Esta modificación permite disparar con precisión a distancia media y corta.
+263|250 disparos lejanos con el AUG A3
+264|Visor de asalto Leupold HAMR
+265|La legendaria y clásica ametralladora Degtiariov de 1944, modificada por la empresa DS Arms. El gran calibre significa mucho daño, y la enorme capacidad del cargador es también una buena oportunidad para suprimir al enemigo.
+266|Modificación de asalto de la RPD con mira réflex que permite al operador usarla en combates cerrados.
+267|10 prokills con la RPD
+268|Mira réflex Mepro MOR
+269|La nueva mira réflex MOR de la empresa Mepro.

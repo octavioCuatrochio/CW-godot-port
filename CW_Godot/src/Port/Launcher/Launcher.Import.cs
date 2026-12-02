@@ -73,7 +73,7 @@ namespace CW.Port
 		{
 			if (m_ImportDialog == null) BuildImportDialog();
 			m_ImportLaterMode = false;
-			m_ImportTitle.Text = $"No account for {m_LastLogin.mail} on {Current.Name}";
+			m_ImportTitle.Text = SpanishText.F("No account for {0} on {1}", m_LastLogin.mail, Current.Name);
 			m_ImportTypeHint.Text = "Enter your original Contract Wars email and password in the fields on the login screen, then press Import.";
 			m_FreshBtn.Text = "START FRESH";
 			if (string.IsNullOrEmpty(m_LastLogin.pass))
@@ -166,7 +166,7 @@ namespace CW.Port
 		{
 			var login = await PostJson(baseUrl + "/v1/auth/login", new JsonObject { ["email"] = mail, ["password"] = origPass }.ToJsonString());
 			string token = login.token;
-			if (string.IsNullOrEmpty(token)) return (false, "couldn't sign in to your account here", login.code, null);
+			if (string.IsNullOrEmpty(token)) return (false, SpanishText.L("couldn't sign in to your account here"), login.code, null);
 			return await PostJson(baseUrl + "/v1/account/import",
 				new JsonObject { ["consent"] = true, ["origEmail"] = mail, ["origPassword"] = origPass }.ToJsonString(), token);
 		}
@@ -184,11 +184,11 @@ namespace CW.Port
 				JsonNode j = null;
 				try { j = JsonNode.Parse(text); } catch (System.Text.Json.JsonException) { }
 				if (res.IsSuccessStatusCode) return (true, j?["nick"]?.ToString() ?? "", 0, j?["token"]?.ToString());
-				return (false, j?["error"]?.ToString() ?? $"the server answered {(int)res.StatusCode}", (int?)j?["code"] ?? 0, null);
+				return (false, j?["error"]?.ToString() ?? SpanishText.F("the server answered {0}", (int)res.StatusCode), (int?)j?["code"] ?? 0, null);
 			}
 			catch (Exception e) when (e is System.Net.Http.HttpRequestException or TaskCanceledException)
 			{
-				return (false, "no answer from the server", 0, null);
+				return (false, SpanishText.L("no answer from the server"), 0, null);
 			}
 		}
 
@@ -211,7 +211,7 @@ namespace CW.Port
 					SetImportButtons(true);
 					return;
 				}
-				SetStatus(m_ImportStatus, (kind == ImportKind.NewFresh ? "Couldn't create the account: " : "Import failed: ") + message + ".", Red);
+				SetStatus(m_ImportStatus, SpanishText.L(kind == ImportKind.NewFresh ? "Couldn't create the account: " : "Import failed: ") + message + ".", Red);
 				SetImportButtons(true);
 				return;
 			}
@@ -225,7 +225,7 @@ namespace CW.Port
 				ContinueLoginAfterImport();
 				return;
 			}
-			SetStatus(m_LoginStatus, (kind == ImportKind.NewImport ? "Profile imported" : "Account created") + (message.Length > 0 ? $" ({message})" : "") + ". Signing in…", Green);
+			SetStatus(m_LoginStatus, SpanishText.L(kind == ImportKind.NewImport ? "Profile imported" : "Account created") + (message.Length > 0 ? $" ({message})" : "") + SpanishText.L(". Signing in…"), Green);
 			m_Email.Text = m_LastLogin.mail;
 			m_Password.Text = m_LastLogin.pass;
 			m_Remember.ButtonPressed = m_LastLogin.remember;

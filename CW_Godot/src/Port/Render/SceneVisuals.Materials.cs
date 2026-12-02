@@ -73,6 +73,7 @@ namespace CW.Port
 
 		internal static void ApplyMaterials(Renderer r)
 		{
+			r.m_GodotVersion++;   // ShadowCache: its Godot look is rebuilt
 			if (r.m_Godot is not G.MeshInstance3D mi || mi.Mesh == null) return;
 			if (r.m_Materials.Length > 0 && GeneratedShaders.LodExceeded(r.m_Materials[0]?.shader)) { mi.Visible = false; return; }
 			int n = mi.Mesh.GetSurfaceCount();

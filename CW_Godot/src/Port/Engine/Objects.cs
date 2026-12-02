@@ -80,12 +80,15 @@ namespace CW.Port
 		internal GameObject(string name, bool live)
 		{
 			this.name = name;
-			var tr = new Transform(); tr.m_GameObject = this; m_Components.Add(tr); UnityRuntime.ComponentCreated(tr); tr.RegisterNode();
+			var tr = new Transform(); tr.m_GameObject = this; m_Components.Add(tr); m_Transform = tr; UnityRuntime.ComponentCreated(tr); tr.RegisterNode();
 			tr.m_Node.Name = SceneBridge.SafeName(name);
 			if (live) { UnityRuntime.Register(this); SceneBridge.AttachRoot(tr); }
 		}
 
-		public Transform transform => (Transform)m_Components[0];
+		/// perf (REWRITE.md): m_Components[0] held directly. Only the constructor adds the Transform (always first) and nothing
+		/// inserts before it; once it is removed (destroy) this falls back to the list, as before.
+		internal Transform m_Transform;
+		public Transform transform => m_Transform ?? (Transform)m_Components[0];
 		public GameObject gameObject => this;
 		public int layer
 		{
@@ -238,6 +241,7 @@ namespace CW.Port
 			UnityRuntime.OnComponentDestroyed(this);
 			base.DestroyNow();
 			m_GameObject?.m_Components.Remove(this);
+			if (m_GameObject != null && ReferenceEquals(m_GameObject.m_Transform, this)) m_GameObject.m_Transform = null;
 		}
 		internal virtual void OnActiveChanged(bool active) { }
 	}

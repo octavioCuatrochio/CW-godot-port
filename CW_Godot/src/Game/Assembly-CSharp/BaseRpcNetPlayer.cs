@@ -526,6 +526,11 @@ internal class BaseRpcNetPlayer : BaseNetPlayer
 		{
 			return;
 		}
+		if (cmd.StartsWith("bot_", StringComparison.OrdinalIgnoreCase))
+		{
+			ToClient("InfoFromServer", Encoding.UTF8.GetBytes(CW.Bots.BotManager.AdminCommand(cmd)));
+			return;
+		}
 		try
 		{
 			if (cmd.ToLower().Contains("kick"))

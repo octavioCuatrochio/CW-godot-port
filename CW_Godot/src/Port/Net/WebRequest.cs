@@ -28,6 +28,7 @@ namespace CW.Port
 		}
 		void Get(byte[] post)
 		{
+			if (post == null && SpanishText.TryAsset(m_Url, out var es)) { m_Bytes = es; return; }   // Spanish pictures (map loading splash)
 			if (ContentResolver.TryGet(m_Url, post, out var data, out var err)) { m_Bytes = data; m_Error = err; } else m_Error = err ?? "Couldn't resolve host";
 		}
 		public string url => m_Url;

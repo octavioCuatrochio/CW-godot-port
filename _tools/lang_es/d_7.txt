@@ -1,0 +1,170 @@
+950|RECONOCIMIENTO
+951|Haz 450 bajas con subfusiles
+952|EL REY
+953|JUGADOR
+954|Gana una partida
+955|MERCENARIO
+956|Mata a 50 enemigos
+957|ESTRELLA OSCURA
+958|CRUZ DE PICAS
+959|EXPERTO DE 3.ª CLASE
+960|Combate durante 24 horas
+961|EXPERTO DE 2.ª CLASE
+962|Combate durante 100 horas
+963|EXPERTO DE 1.ª CLASE
+964|Combate durante 300 horas
+965|EXPERTO EN GLOCK
+966|Haz 200 disparos a la cabeza con la Glock 18
+967|EXPERTO EN RAGING JUDGE
+968|Haz 100 disparos a la cabeza con el Raging Judge
+969|EXPERTO EN MP5SD6
+970|Haz 200 disparos a la cabeza con el MP5SD6
+971|EXPERTO EN AKMS
+972|Haz 200 disparos a la cabeza con el AKMS
+973|EXPERTO EN TKPD
+974|Haz 200 disparos a la cabeza con la TKPD
+975|EXPERTO EN SR3M VIKHR
+976|Haz 200 disparos a la cabeza con el SR3M
+977|EXPERTO EN TKPD SNIPER
+978|Haz 200 disparos lejanos con la TKPD-S
+979|EXPERTO EN MK14 EBR
+980|Haz 200 disparos a la cabeza con el MK14 EBR
+981|EXPERTO EN PERNACH
+982|Haz 200 disparos a la cabeza con la Pernach
+983|EXPERTO EN EBR SNIPER
+984|Haz 200 disparos a la cabeza con el EBR Sniper
+985|EXPERTO EN AS VAL
+986|Haz 200 disparos a la cabeza con el AS VAL Kobra
+987|EXPERTO EN GSH-18
+988|Haz 200 disparos a la cabeza con la Gsh-18
+989|EXPERTO EN AEK
+990|Haz 200 disparos a la cabeza
+991|EXPERTO EN DESERT EAGLE
+992|EXPERTO EN DT SRS
+993|Haz 400 disparos lejanos
+994|EXPERTO EN DT SRS mk.2
+995|Haz 400 disparos a la cabeza
+996|EXPERTO EN ENFORCER
+997|EXPERTO EN G36C
+998|EXPERTO EN P90 DEVGRU
+999|EXPERTO EN PMM-12
+1000|EXPERTO EN USP Match
+1001|Haz 300 disparos lejanos
+1002|EXPERTO EN MP5SD SPEC
+1003|Haz 500 disparos a la cabeza
+1004|SONARMANÍACO
+1005|Detecta a 2000 enemigos con el sonar
+1006|MORTEROMANÍACO
+1007|Mata a 500 enemigos con ataques de mortero
+1008|ASESINO CUÁDRUPLE DE I CLASE
+1009|Haz 150 bajas cuádruples
+1010|ASESINO CUÁDRUPLE DE II CLASE
+1011|Haz 750 bajas cuádruples
+1012|MAESTRO DEL CUCHILLO
+1013|Haz 75 bajas dobles con cuchillo
+1014|ASESINO DE VIP
+1015|Haz 400 bajas de VIP
+1016|NÉMESIS II
+1017|Haz 400 dobles disparos a la cabeza
+1018|ÁNGEL DE LA MUERTE II
+1019|Haz 3500 disparos lejanos con fusiles de francotirador
+1020|SERPIENTE PLATEADA
+1021|EXPERTO DE VERDAD
+1022|Juega en línea durante 1000 horas
+1023|NÉMESIS III
+1024|Haz 700 dobles disparos a la cabeza
+1025|PROKILLER DE I CLASE
+1026|Haz 2000 ProKills
+1027|PROKILLER DE II CLASE
+1028|Haz 1000 PROKills
+1029|PROKILLER DE III CLASE
+1030|Haz 300 PROKills
+1031|ESTRELLA DEL DRAGÓN
+1032|Haz 5 disparos a la cabeza
+1033|Mata a 20 enemigos
+1034|Haz 7 disparos a la cabeza
+1035|Mata a 40 enemigos
+1036|Haz 15 disparos a la cabeza
+1037|Haz 7 disparos lejanos
+1038|Mata a 50 enemigos con el KAC PDW
+1039|Mata a 4 enemigos con cuchillo
+1040|Gana 1 partida de DeathMatch - DM
+1041|Mata a 30 enemigos con escopetas
+1042|Gana 2500 de experiencia
+1043|Gana 1 partida de Target Designation - TDS
+1044|Haz 5 disparos lejanos en Team Elimination - TE
+1045|Mata a 50 enemigos con fusiles de francotirador
+1046|Gana 3000 de experiencia
+1047|Haz 2 Ragekills en DM - Deathmatch
+1048|Mata a 75 enemigos con el SCAR-L
+1049|Mata a 150 enemigos
+1050|Gana 1 partida de Deathmatch - DM
+1051|Gana 700 de experiencia en una partida DM
+1052|Mata a 400 enemigos
+1053|Haz 30 disparos lejanos
+1054|Gana 4000 de experiencia en TDS
+1055|Mata a 3 VIP
+1056|Haz 10 Ragekills con escopetas
+1057|Haz 45 disparos a la cabeza
+1058|Haz 8 Ragekills
+1059|Haz 20 bajas con granadas
+1060|Haz 10 disparos lejanos con fusiles de francotirador
+1061|Mata a 60 enemigos de nivel 15 o superior
+1062|Gana 3 partidas de TDS - Target Designation
+1063|Haz 20 disparos a la cabeza con escopetas
+1064|Mata a 30 enemigos de nivel 30 o superior
+1065|Haz una baja doble con granadas
+1066|Haz un doble disparo a la cabeza con el SCAR-L
+1067|Gana 2 partidas de Team Elimination - TE
+1068|Gana 2 partidas de DM - Deathmatch
+1069|Mata a 5 enemigos con cuchillo
+1070|Mata a 40 enemigos con la Benelli M3
+1071|Haz 20 disparos a la cabeza con pistolas
+1072|Haz 3 ragekills
+1073|Mata a 7 enemigos con granadas
+1074|Haz 20 disparos a la cabeza con subfusiles
+1075|Haz 10 disparos lejanos con pistolas
+1076|Haz 5 bajas dobles con subfusiles
+1077|Mata a 50 enemigos con pistolas
+1078|Haz 1 baja doble con granadas
+1079|Mata a 1 enemigo de nivel 60 o superior
+1080|Haz 1 baja triple con granadas
+1081|Gana 1 partida de TDS - Target Designation
+1082|Haz 1 stormkill con subfusiles
+1083|Haz 1 baja doble con pistolas
+1084|Haz un stormkill
+1085|Haz 2 ragekills con fusiles de francotirador
+1086|Haz un stormkill en TE - Team Elimination
+1087|Gana 1 partida de TC - Tactical Conquest
+1088|Gana 10000 de experiencia
+1089|Mata a 100 enemigos con ametralladoras ligeras
+1090|Mata a 120 enemigos con fusiles de francotirador
+1091|Haz 10 disparos lejanos con subfusiles
+1092|Haz 30 disparos lejanos
+1093|Haz 40 disparos a la cabeza
+1094|Mata a 1 VIP con cuchillo
+1095|Haz 30 disparos a la cabeza en DM - Deathmatch
+1096|Haz 25 disparos lejanos con fusiles de asalto
+1097|Haz una baja triple con ametralladoras ligeras
+1098|Haz una baja triple con subfusiles
+1099|Haz 35 disparos lejanos con fusiles de francotirador
+1100|Haz 1 stormkill en TC - Tactical Conquest
+1101|Haz 25 disparos lejanos en TC - Tactical Conquest
+1102|Gana 6000 de experiencia
+1103|Mata a 100 enemigos con pistolas
+1104|Mata a 50 enemigos de nivel 60 o superior
+1105|Haz 1 stormkill con fusiles de asalto
+1106|Mata a 100 enemigos con subfusiles
+1107|Haz 3 dobles disparos a la cabeza con pistolas
+1108|Haz 75 disparos a la cabeza con subfusiles
+1109|Mata con cuchillo a 1 enemigo de nivel 65 o superior
+1110|Haz 5 ragekills con pistolas
+1111|Mata a 200 enemigos con escopetas en TC
+1112|Mata a 25 enemigos con granadas
+1113|Haz 1000 bajas en Target Designation
+1114|Bloqueo
+1115|Haz 3 bajas dobles
+1116|Gana 1 partida DM
+1117|Haz 30 disparos a la cabeza
+1118|Gana 5000 de experiencia
+1119|Mata a 150 enemigos con subfusiles

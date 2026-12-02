@@ -286,13 +286,13 @@ internal class ClientLeagueSystem : MonoBehaviour
 			switch ((int)value8)
 			{
 			case 1:
-				Mode = "TEAM ELIMINATION";
+				Mode = SpanishText.Active ? "ELIM. POR EQUIPOS" : Language.TEHeader;   // Spanish: the full name does not fit the league's mode label
 				break;
 			case 2:
-				Mode = "TARGET DESIGNATION";
+				Mode = SpanishText.Active ? "DESIG. DE OBJETIVO" : Language.TDSHeader;   // Spanish: the full name does not fit the league's mode label
 				break;
 			case 3:
-				Mode = "TACTICAL CONQUEST";
+				Mode = SpanishText.Active ? "CONQUISTA TÁCTICA" : Language.TCHeader;   // Spanish: the full name does not fit the league's mode label
 				break;
 			}
 		}

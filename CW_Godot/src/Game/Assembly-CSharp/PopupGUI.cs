@@ -1536,6 +1536,7 @@ internal class PopupGUI : Form, OnPeerEvent
 		ui.TextField(new Rect(355f, 109f, 50f, 22f), Language.SavePassword, 10, "#FFFFFF", TextAnchor.UpperCenter);
 		PassField(dialogRect);
 		LanguageSwitcher(dialogRect);
+		if (CW.Dev.DevFlags.ShowRealm) RealmSwitcher(dialogRect);   // dev check only: the game never shows it
 		StandaloneLoginState = ui.Button(new Vector2(dialogRect.width / 2f + 48f, dialogRect.height - 10f), gui.server_window[14], gui.server_window[15], gui.server_window[16], Language.StandaloneSignIn, 16);
 		if (StandaloneLoginState.Clicked)
 		{
@@ -1642,18 +1643,12 @@ internal class PopupGUI : Form, OnPeerEvent
 		float num = dialogRect.width / 2f - 144f;
 		float num2 = dialogRect.height - 9f;
 		ui.Picture(new Vector2(num, num2), gui.SwitchLanguageSub);
+		// port: three languages, the button cycles RUS -> ENG -> ESP (the sub-panel's left slot shows RUS, the right one the others)
 		ELanguage currentLanguage = Language.CurrentLanguage;
-		if (((currentLanguage == ELanguage.EN || currentLanguage != ELanguage.RU) ? ui.Button(new Vector2(num + 26f, num2 - 3f), gui.SwitchLanguageIdle, gui.SwitchLanguageOver, gui.SwitchLanguagePressed, "ENG", 16) : ui.Button(new Vector2(num - 4f, num2 - 3f), gui.SwitchLanguageIdle, gui.SwitchLanguageOver, gui.SwitchLanguagePressed, "RUS", 16)).Clicked)
+		string label = currentLanguage switch { ELanguage.RU => "RUS", ELanguage.ES => "ESP", _ => "ENG" };
+		if ((currentLanguage != ELanguage.RU ? ui.Button(new Vector2(num + 26f, num2 - 3f), gui.SwitchLanguageIdle, gui.SwitchLanguageOver, gui.SwitchLanguagePressed, label, 16) : ui.Button(new Vector2(num - 4f, num2 - 3f), gui.SwitchLanguageIdle, gui.SwitchLanguageOver, gui.SwitchLanguagePressed, label, 16)).Clicked)
 		{
-			currentLanguage = Language.CurrentLanguage;
-			if (currentLanguage != ELanguage.EN && currentLanguage == ELanguage.RU)
-			{
-				Language.CurrentLanguage = ELanguage.EN;
-			}
-			else
-			{
-				Language.CurrentLanguage = ELanguage.RU;
-			}
+			Language.CurrentLanguage = currentLanguage switch { ELanguage.RU => ELanguage.EN, ELanguage.EN => ELanguage.ES, _ => ELanguage.RU };
 		}
 	}
 

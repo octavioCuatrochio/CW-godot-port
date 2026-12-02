@@ -46,8 +46,8 @@ internal class ClanOverview : AbstractClanPage
 		ui.Label(new Rect(130f, 81f, 100f, 25f), Language.CarrTAG, ClanSystemWindow.I.Styles.styleGrayLabel);
 		ui.Label(new Rect(165f, 81f, 100f, 25f), Language.CarrName, ClanSystemWindow.I.Styles.styleGrayLabel);
 		ui.Label(new Rect(348f, 81f, 100f, 25f), Language.ClansLead, ClanSystemWindow.I.Styles.styleGrayLabel);
-		ui.Label(new Rect(445f, 81f, 100f, 25f), Language.CarrPlayers, ClanSystemWindow.I.Styles.styleGrayLabel);
-		ui.Label(new Rect(510f, 81f, 150f, 25f), Language.CarrEXP, ClanSystemWindow.I.Styles.styleGrayLabel);
+		ui.Label(new Rect(445f, 81f, 100f, 25f), (SpanishText.Active ? "Miembros" : Language.CarrPlayers), ClanSystemWindow.I.Styles.styleGrayLabel);
+		ui.Label(new Rect(510f, 81f, 150f, 25f), (SpanishText.Active ? "Puntos" : Language.CarrEXP), ClanSystemWindow.I.Styles.styleGrayLabel);
 		ClanSystemWindow.I.Lists.ClanList.Draw(ui);
 	}
 

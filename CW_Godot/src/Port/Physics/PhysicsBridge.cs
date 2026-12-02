@@ -37,7 +37,30 @@ namespace CW.Port
 		static readonly Dictionary<ulong, Collider> s_ByBody = new();
 		static readonly HashSet<Collider> s_Colliders = new();
 		static G.World3D World => UnityRuntime.WorldRoot?.GetWorld3D();
-		static G.PhysicsDirectSpaceState3D Space => World?.DirectSpaceState;
+		// HOTSPOTS S10: the direct space state fetched once per frame (it was two engine calls and a wrapper lookup per
+		// query); fetched again when the world root changes. Main thread (job threads get SpaceForJobs).
+		static G.Node3D s_SpaceRoot; static G.PhysicsDirectSpaceState3D s_Space; static int s_SpaceFrame = -1;
+		static G.PhysicsDirectSpaceState3D Space
+		{
+			get
+			{
+				var root = UnityRuntime.WorldRoot; int f = CW.Port.GameTime.frameCount;
+				if (!ReferenceEquals(root, s_SpaceRoot) || f != s_SpaceFrame || s_Space == null || !G.GodotObject.IsInstanceValid(s_Space))
+				{ s_SpaceRoot = root; s_SpaceFrame = f; s_Space = root?.GetWorld3D()?.DirectSpaceState; }
+				return s_Space;
+			}
+		}
+		// HOTSPOTS S10: result keys as Variants built once (a string key was converted on every read)
+		static readonly G.Variant k_Position = "position", k_Normal = "normal", k_ColliderId = "collider_id", k_Point = "point";
+		/// a reusable ray query per thread (PhysicsRayQueryParameters3D.Create made and freed a Godot object per ray). The
+		/// fields Create set (from, to, mask, empty exclude) plus the two the callers set; the others keep their defaults.
+		[ThreadStatic] static G.PhysicsRayQueryParameters3D t_Ray;
+		static G.PhysicsRayQueryParameters3D RayQuery(G.Vector3 from, G.Vector3 to, uint mask, bool areas, bool backFaces)
+		{
+			var q = t_Ray ??= new G.PhysicsRayQueryParameters3D();
+			q.From = from; q.To = to; q.CollisionMask = mask; q.CollideWithAreas = areas; q.HitBackFaces = backFaces;
+			return q;
+		}
 
 		// ------------------------------------------------------------ bodies
 		internal static void Attach(Collider c)
@@ -232,11 +255,10 @@ namespace CW.Port
 		static RaycastHit ToHit(G.Collections.Dictionary r, Vector3 origin)
 		{
 			var h = new RaycastHit();
-			h.m_Point = Transform.FromGodot((G.Vector3)r["position"]);
-			h.m_Normal = Transform.FromGodot((G.Vector3)r["normal"]);
+			h.m_Point = Transform.FromGodot((G.Vector3)r[k_Position]);
+			h.m_Normal = Transform.FromGodot((G.Vector3)r[k_Normal]);
 			h.m_Distance = Vector3.Distance(origin, h.m_Point);
-			var obj = (G.GodotObject)r["collider"];
-			s_ByBody.TryGetValue(obj?.GetInstanceId() ?? 0, out h.m_Collider);
+			s_ByBody.TryGetValue((ulong)(long)r[k_ColliderId], out h.m_Collider);   // HOTSPOTS S10: by id (no wrapper for the collider object)
 			return h;
 		}
 		internal static bool Raycast(Vector3 origin, Vector3 dir, out RaycastHit hit, float distance, int mask)
@@ -244,14 +266,27 @@ namespace CW.Port
 			if (CW.Port.Px.PxEngine.Active) return CW.Port.Px.PxQuery.Raycast(origin, dir, out hit, distance, mask);
 			return RaycastJolt(origin, dir, out hit, distance, mask);
 		}
+		/// REWRITE.md (4 cores): Physics.Linecast for job threads, given the direct space state fetched on the main thread
+		/// (SpaceForJobs). Same arithmetic and query as Linecast -> Raycast -> RaycastJolt, without the hit conversion (no
+		/// port caches touched). Safe while the main thread waits in Jobs.Run: physics steps only on the main thread, and
+		/// Jolt's narrow-phase queries may run concurrently. Null when the PhysX-style engine (PxEngine) answers queries.
+		internal static G.PhysicsDirectSpaceState3D SpaceForJobs => CW.Port.Px.PxEngine.Active ? null : Space;
+		internal static bool LinecastForJobs(G.PhysicsDirectSpaceState3D space, Vector3 start, Vector3 end, int mask)
+		{
+			Vector3 dir = end - start; float distance = dir.magnitude;
+			Vector3 d = dir.normalized; if (d.sqrMagnitude < 1e-12f) return false;
+			float dist = float.IsInfinity(distance) || distance > 1e5f ? 1e5f : distance;
+			var q = RayQuery(Transform.ToGodot(start), Transform.ToGodot(start + d * dist), (uint)mask, Physics.raycastsHitTriggers, false);
+			using var r = space.IntersectRay(q);
+			return r.Count > 0;
+		}
 		internal static bool RaycastJolt(Vector3 origin, Vector3 dir, out RaycastHit hit, float distance, int mask, bool hitBackFaces = false)
 		{
 			hit = default;
 			var space = Space; if (space == null) return false;
 			Vector3 d = dir.normalized; if (d.sqrMagnitude < 1e-12f) return false;
 			float dist = float.IsInfinity(distance) || distance > 1e5f ? 1e5f : distance;
-			using var q = G.PhysicsRayQueryParameters3D.Create(Transform.ToGodot(origin), Transform.ToGodot(origin + d * dist), (uint)mask);   // perf: disposed now (finalizer churn)
-			q.CollideWithAreas = Physics.raycastsHitTriggers; q.HitBackFaces = hitBackFaces;
+			var q = RayQuery(Transform.ToGodot(origin), Transform.ToGodot(origin + d * dist), (uint)mask, Physics.raycastsHitTriggers, hitBackFaces);
 			using var r = space.IntersectRay(q);
 			if (r.Count == 0) return false;
 			hit = ToHit(r, origin); return hit.m_Collider != null || true;
@@ -275,9 +310,23 @@ namespace CW.Port
 		{
 			if (CW.Port.Px.PxEngine.Active) return CW.Port.Px.PxQuery.OverlapSphere(pos, radius, mask);
 			var space = Space; if (space == null) return Array.Empty<Collider>();
-			var p = new G.PhysicsShapeQueryParameters3D { Shape = new G.SphereShape3D { Radius = radius }, Transform = new G.Transform3D(G.Basis.Identity, Transform.ToGodot(pos)), CollisionMask = (uint)mask, CollideWithAreas = true };
-			return space.IntersectShape(p, 256).Select(r => s_ByBody.TryGetValue(((G.GodotObject)r["collider"]).GetInstanceId(), out var c) ? c : null).Where(c => c != null).Distinct().ToArray();
+			// perf (HOTSPOTS H06): called per player per movement tick. The query objects are reused per thread, results are
+			// read by collider id (no wrapper object per hit) and disposed at once; same colliders in the same order as the
+			// Select/Where/Distinct chain (first occurrence kept).
+			var sh = t_OvShape ??= new G.SphereShape3D(); var p = t_OvParams ??= new G.PhysicsShapeQueryParameters3D { CollideWithAreas = true };
+			sh.Radius = radius; p.Shape = sh; p.Transform = new G.Transform3D(G.Basis.Identity, Transform.ToGodot(pos)); p.CollisionMask = (uint)mask;
+			var res = t_OvList ??= new List<Collider>(); res.Clear();
+			var hits = space.IntersectShape(p, 256);
+				for (int i = 0; i < hits.Count; i++)
+				{
+					using var d = hits[i];
+					if (s_ByBody.TryGetValue((ulong)(long)d["collider_id"], out var c) && c != null && !res.Contains(c)) res.Add(c);
+				}
+			return res.Count == 0 ? Array.Empty<Collider>() : res.ToArray();
 		}
+		[ThreadStatic] static G.SphereShape3D t_OvShape;
+		[ThreadStatic] static G.PhysicsShapeQueryParameters3D t_OvParams;
+		[ThreadStatic] static List<Collider> t_OvList;
 		internal static bool CapsuleCast(Vector3 p1, Vector3 p2, float radius, Vector3 dir, out RaycastHit hit, float distance, int mask, bool overlapOnly = false)
 		{
 			if (CW.Port.Px.PxEngine.Active)
@@ -514,18 +563,45 @@ namespace CW.Port
 			// always depenetrates, which made the host's client and server capsules of the same player (layers 28/30, not
 			// ignored in the matrix) shove each other every tick. Other controllers overlapping at the start are excluded for
 			// this move; ones it runs into during the move still block it.
-			var overlapping = new List<G.PhysicsBody3D>();
-			s_SweepExclude = new G.Collections.Array<G.Rid> { body.GetRid() };
-			if (cc.m_Shape?.Shape != null && Space != null)
+			// HOTSPOTS S09: the lists, exclude arrays and the overlap query are reused (a move started from inside a move's
+			// OnControllerColliderHit gets its own); overlapping controllers are found by collider id, results disposed.
+			bool outer = s_MoveDepth++ == 0;
+			var overlapping = outer ? s_Overlapping : new List<G.PhysicsBody3D>();
+			overlapping.Clear();
+			var rid = body.GetRid();
+			s_SweepExclude = outer ? s_SweepExcludeOuter : new G.Collections.Array<G.Rid>();
+			s_SweepExclude.Clear(); s_SweepExclude.Add(rid);
+			var space = Space; var shape = cc.m_Shape?.Shape;
+			if (shape != null && space != null)
 			{
-				var q = new G.PhysicsShapeQueryParameters3D { Shape = cc.m_Shape.Shape, Transform = cc.m_Shape.GlobalTransform, CollisionMask = body.CollisionMask, CollideWithAreas = false };
-				q.Exclude = new Godot.Collections.Array<G.Rid> { body.GetRid() };
-				foreach (var r in Space.IntersectShape(q, 8))
-					if (r["collider"].AsGodotObject() is G.CharacterBody3D other && other != body) { body.AddCollisionExceptionWith(other); overlapping.Add(other); s_SweepExclude.Add(other.GetRid()); }
+				var q = outer ? (s_OverlapQ ??= new G.PhysicsShapeQueryParameters3D { CollideWithAreas = false }) : new G.PhysicsShapeQueryParameters3D { CollideWithAreas = false };
+				var ex = outer ? s_OverlapExclude : new G.Collections.Array<G.Rid>();
+				ex.Clear(); ex.Add(rid);
+				q.Shape = shape; q.Transform = cc.m_Shape.GlobalTransform; q.CollisionMask = body.CollisionMask; q.Exclude = ex;
+				var found = space.IntersectShape(q, 8);
+				for (int i = 0; i < found.Count; i++)
+				{
+					using var r = found[i];
+					if (s_ByBody.TryGetValue((ulong)(long)r[k_ColliderId], out var oc) && oc is CharacterController occ && occ.m_Body is G.CharacterBody3D other && other != body && G.GodotObject.IsInstanceValid(other))
+					{ body.AddCollisionExceptionWith(other); overlapping.Add(other); s_SweepExclude.Add(other.GetRid()); }
+				}
 			}
+			var sq = s_SweepQ ??= new G.PhysicsShapeQueryParameters3D { CollideWithAreas = false, Margin = 0f };   // the sweeps' exclude list, set once per move
+			var sr = s_SweepR ??= new G.PhysicsShapeQueryParameters3D { CollideWithAreas = false, Margin = 0.01f };
+			sq.Exclude = s_SweepExclude; sr.Exclude = s_SweepExclude;
 			try { return MoveControllerInner(cc, body, motion, start); }
-			finally { foreach (var o in overlapping) if (G.GodotObject.IsInstanceValid(o)) body.RemoveCollisionExceptionWith(o); }
+			finally
+			{
+				foreach (var o in overlapping) if (G.GodotObject.IsInstanceValid(o)) body.RemoveCollisionExceptionWith(o);
+				overlapping.Clear();
+				if (--s_MoveDepth > 0) { sq.Exclude = s_SweepExcludeOuter; sr.Exclude = s_SweepExcludeOuter; s_SweepExclude = s_SweepExcludeOuter; }   // back to the outer move's list
+			}
 		}
+		static int s_MoveDepth;
+		static readonly List<G.PhysicsBody3D> s_Overlapping = new();
+		static readonly G.Collections.Array<G.Rid> s_SweepExcludeOuter = new(), s_OverlapExclude = new();
+		static G.PhysicsShapeQueryParameters3D s_OverlapQ;
+		static readonly Stack<List<ControllerColliderHit>> s_HitLists = new();
 		// ---- Unity's CharacterController.Move is PhysX 2.8's NxController::move. Ported from CWClient.exe (Ghidra: _reference/unity_player_decomp/cct/NOTES.md):
 		// Controller::move FUN_00851d80 -> SweepTest::moveCharacter FUN_00851330 (up / side / down passes) -> SweepTest::doSweepTest FUN_00850c90 (the slide loop).
 		static G.Collections.Array<G.Rid> s_SweepExclude = new();
@@ -533,7 +609,12 @@ namespace CW.Port
 
 		static CollisionFlags MoveControllerInner(CharacterController cc, G.CharacterBody3D body, Vector3 motion, Vector3 start)
 		{
-			var hits = new List<ControllerColliderHit>();
+			var hits = s_HitLists.Count > 0 ? s_HitLists.Pop() : new List<ControllerColliderHit>();   // HOTSPOTS S09: pooled
+			try { return MoveControllerInnerHits(cc, body, motion, start, hits); }
+			finally { hits.Clear(); s_HitLists.Push(hits); }
+		}
+		static CollisionFlags MoveControllerInnerHits(CharacterController cc, G.CharacterBody3D body, Vector3 motion, Vector3 start, List<ControllerColliderHit> hits)
+		{
 			// Controller::move: moveCharacter; ending on a non-walkable slope makes it restore the position and re-run in "constrained climbing" mode
 			bool nonWalkable = MoveCharacter(cc, body, motion, false, hits, out var flags);
 			if (nonWalkable)
@@ -613,13 +694,13 @@ namespace CW.Port
 				dir /= length;
 				if (Vector3.Dot(disp, dir) <= 0f) break;                      // never slide back against the original displacement
 				swept = true;
-				if (!SweepCapsule(cc, body, dir, length + offset, out float t, out Vector3 n, out var other, out Vector3 point))
+				if (!SweepCapsule(cc, body, dir, length + offset, out float t, out Vector3 n, out ulong otherId, out Vector3 point))
 				{
 					SetControllerPosition(cc, body, target);                  // free: the whole displacement
 					break;
 				}
 				if (t > offset) { pos += dir * (t - offset); SetControllerPosition(cc, body, pos); }   // stops contactOffset short; never pushes out
-				s_ByBody.TryGetValue(other?.GetInstanceId() ?? 0, out var oc);
+				s_ByBody.TryGetValue(otherId, out var oc);
 				hits.Add(new ControllerColliderHit { controller = cc, collider = oc, point = point, normal = n, moveDirection = disp.normalized, moveLength = disp.magnitude });
 				if (extraOnFirstHit && collisions == 0) iters = itersAtStart + 8;
 				collisions++; lastNormal = n;
@@ -642,25 +723,25 @@ namespace CW.Port
 		}
 
 		/// the capsule swept along dir for dist (a pure shape cast: unlike MoveAndCollide it never depenetrates, like the original). t = distance to the first contact.
-		static bool SweepCapsule(CharacterController cc, G.CharacterBody3D body, Vector3 dir, float dist, out float t, out Vector3 normal, out G.GodotObject collider, out Vector3 point)
+		static bool SweepCapsule(CharacterController cc, G.CharacterBody3D body, Vector3 dir, float dist, out float t, out Vector3 normal, out ulong colliderId, out Vector3 point)
 		{
-			t = dist; normal = Vector3.zero; collider = null; point = Vector3.zero;
-			var space = Space; if (space == null || cc.m_Shape?.Shape == null) return false;
+			t = dist; normal = Vector3.zero; colliderId = 0; point = Vector3.zero;
+			var space = Space; var shape = cc.m_Shape?.Shape; if (space == null || shape == null) return false;
 			var xf = cc.m_Shape.GlobalTransform;
-			var q = s_SweepQ ??= new G.PhysicsShapeQueryParameters3D { CollideWithAreas = false, Margin = 0f };   // reused: the controller sweeps several times per tick per player
-			q.Shape = cc.m_Shape.Shape; q.Transform = xf; q.Motion = Transform.ToGodot(dir * dist); q.CollisionMask = body.CollisionMask; q.Exclude = s_SweepExclude;
+			var q = s_SweepQ;   // reused: the controller sweeps several times per tick per player (exclude list set by MoveController)
+			q.Shape = shape; q.Transform = xf; q.Motion = Transform.ToGodot(dir * dist); q.CollisionMask = body.CollisionMask;
 			var frac = space.CastMotion(q);
 			if (frac.Length < 2 || frac[0] >= 1f) return false;
 			t = dist * frac[0];
 			var at = new G.Transform3D(xf.Basis, xf.Origin + Transform.ToGodot(dir * (dist * frac[1])));
-			var r = s_SweepR ??= new G.PhysicsShapeQueryParameters3D { CollideWithAreas = false, Margin = 0.01f };
-			r.Shape = cc.m_Shape.Shape; r.Transform = at; r.Motion = G.Vector3.Zero; r.CollisionMask = body.CollisionMask; r.Exclude = s_SweepExclude;
-			var info = space.GetRestInfo(r);
+			var r = s_SweepR;
+			r.Shape = shape; r.Transform = at; r.Motion = G.Vector3.Zero; r.CollisionMask = body.CollisionMask;
+			using var info = space.GetRestInfo(r);
 			if (info.Count > 0)
 			{
-				var gp = (G.Vector3)info["point"];
-				normal = Transform.FromGodot((G.Vector3)info["normal"]); point = Transform.FromGodot(gp);
-				collider = G.GodotObject.InstanceFromId((ulong)(long)info["collider_id"]);
+				var gp = (G.Vector3)info[k_Point];
+				normal = Transform.FromGodot((G.Vector3)info[k_Normal]); point = Transform.FromGodot(gp);
+				colliderId = (ulong)(long)info[k_ColliderId];   // HOTSPOTS S09: the id (InstanceFromId made a wrapper per contact)
 			}
 			else normal = -dir;
 			return true;

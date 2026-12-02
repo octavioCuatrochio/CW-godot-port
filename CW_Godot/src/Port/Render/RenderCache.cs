@@ -10,12 +10,23 @@ namespace CW.Port
 	internal static class RenderCache
 	{
 		// ---- global shader parameters: every writer in the shim goes through Global, so the cache is the server's value
-		static readonly Dictionary<string, object> s_Globals = new();
+		// perf (HOTSPOTS H31): values are cached per value type (no boxing per call); the type each name was last written
+		// with is kept, so a name written with another type is always written (as the object comparison did)
+		static readonly Dictionary<string, System.Type> s_GlobalType = new();
+		static class Typed<T> { internal static readonly Dictionary<string, T> Last = new(); }
 		internal static void Global<[G.MustBeVariant] T>(string name, T value)
 		{
-			if (s_Globals.TryGetValue(name, out var old) && Equals(old, value)) return;
-			s_Globals[name] = value;
+			if (s_GlobalType.TryGetValue(name, out var t) && t == typeof(T) && Typed<T>.Last.TryGetValue(name, out var old)
+				&& EqualityComparer<T>.Default.Equals(old, value)) return;
+			s_GlobalType[name] = typeof(T); Typed<T>.Last[name] = value;
 			G.RenderingServer.GlobalShaderParameterSet(SN.Of(name), G.Variant.From(value));
+		}
+		/// prefix + i, built once per pair (HOTSPOTS H31: per-cascade / per-face names were concatenated every frame)
+		static readonly Dictionary<(string, int), string> s_Indexed = new();
+		internal static string Indexed(string prefix, int i)
+		{
+			if (!s_Indexed.TryGetValue((prefix, i), out var n)) s_Indexed[(prefix, i)] = n = prefix + i;
+			return n;
 		}
 
 		// ---- the scene's Light components shared by the light/shadow bridges: the live, active ones of a registry kept by the

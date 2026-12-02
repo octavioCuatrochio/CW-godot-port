@@ -8,6 +8,9 @@ namespace CW.Port
 	{
 		/// headless runs have a 64x64 dummy window: CWBoot sets the --resolution value here so IMGUI layout matches a real run
 		internal static Godot.Vector2I? HeadlessSize;
+		/// no display (dedicated servers): nothing is rendered, so render-only work (camera sync and callbacks, LOD, lights,
+		/// terrain grass) is skipped, as on the original game's graphics-less server build where cameras never render
+		internal static readonly bool Headless = Godot.DisplayServer.GetName() == "headless";
 		// perf: read from Godot once per frame (Unity's Screen size also only changes between frames)
 		// perf: the visible rect only changes with the viewport's size_changed signal (Viewport::_set_size emits it for the
 		// size and the 2D override); without one there is no engine call per read (the game reads Screen.width ~320 places).

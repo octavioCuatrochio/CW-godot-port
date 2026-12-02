@@ -125,7 +125,7 @@ namespace CW.Port
 				case Texture2D t:   // Unity: an independent copy (pixel edits on the clone don't touch the original)
 				{
 					var img = t.m_Image != null ? (Godot.Image)t.m_Image.Duplicate() : null;
-					var n = img != null ? new Texture2D(Godot.ImageTexture.CreateFromImage(img), t.name + "(Clone)") { m_Image = img } : new Texture2D(t.m_Godot, t.name + "(Clone)");
+					var n = img != null ? new Texture2D(Godot.ImageTexture.CreateFromImage(RenderThread.Snap(img)), t.name + "(Clone)") { m_Image = img } : new Texture2D(t.m_Godot, t.name + "(Clone)");
 					n.filterMode = t.filterMode; n.wrapMode = t.wrapMode; n.anisoLevel = t.anisoLevel; return n;
 				}
 				case Mesh me: { var n = new Mesh(); CopyFields(me, n, new()); n.name = me.name + "(Clone)"; if (!me.m_FromGlb) n.m_Godot = null; return n; }   // a script mesh gets its own Godot copy

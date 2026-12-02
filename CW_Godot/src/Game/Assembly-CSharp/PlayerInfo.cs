@@ -88,11 +88,8 @@ internal class PlayerInfo : cwNetworkSerializable, Convertible, ReusableClass<Pl
 	{
 		get
 		{
-			Assembly callingAssembly = Assembly.GetCallingAssembly();
-			if (!callingAssembly.Equals(Assembly.GetExecutingAssembly()))
-			{
-				CW.Port.Routine.Start(SingletoneComponent<Main>.Instance, SingletoneComponent<Main>.Instance.TakeAndSendScreenshot("gayCheck4", Main.UserInfo.userID));
-			}
+			// port (REWRITE.md): the original anti-cheat check here ("gayCheck4": screenshot when called from another assembly)
+			// walked the stack on every call. Game and engine are one assembly in the port, so it never fired.
 			return _health;
 		}
 		set

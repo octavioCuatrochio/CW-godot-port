@@ -1,0 +1,158 @@
+1120|Mata de un disparo a la cabeza a 35 enemigos de nivel 10 o superior
+1121|Gana 2 partidas de DeathMatch - DM
+1122|Haz 80 bajas con fusiles de asalto
+1123|Mata de un disparo a la cabeza a 5 enemigos de nivel 40 o superior
+1124|Mata con disparo lejano a 30 enemigos de nivel 10 o superior
+1125|Haz 2 Stormkills
+1126|Mata a 250 enemigos con ametralladoras ligeras
+1127|Haz 4 bajas dobles en Target Designation - TDS
+1128|Haz 30 disparos lejanos con pistolas
+1129|Haz 1 baja doble con cuchillo
+1130|Haz 30 disparos a la cabeza a enemigos de nivel 30 o superior
+1131|Haz 50 disparos a la cabeza con pistolas
+1132|Haz 40 bajas con cuchillo
+1133|Mata a un VIP de nivel 50 o superior
+1134|Gana 20000 de experiencia en TDS
+1135|Haz 1 Stormkill en DM con pistolas
+1136|Mata con disparo lejano a 50 enemigos de nivel 15 con fusiles de francotirador
+1137|Haz 7 bajas dobles con fusiles de francotirador
+1138|Gana 10 partidas de TE - Team Elimination
+1139|Haz 60 disparos a la cabeza con escopetas
+1140|Haz 40 disparos a la cabeza con pistolas
+1141|Mata a 10 VIP
+1142|Haz 2 Stormkills con fusiles de francotirador
+1143|Haz 7 ragekills en DM - Deathmatch
+1144|Haz 20 bajas dobles con subfusiles
+1145|Haz 100 disparos a la cabeza con fusiles de asalto
+1146|Gana 4 partidas de DM - Deathmatch
+1147|Haz 6 bajas dobles con subfusiles
+1148|Mata a 200 enemigos con ametralladoras ligeras
+1149|Haz 2 bajas triples con pistolas
+1150|Haz 25 disparos lejanos en TC
+1151|Haz 5 bajas triples con ametralladoras ligeras
+1152|Haz 120 bajas con escopetas en TE - Team Elimination
+1153|Mata a 50 enemigos con fusiles de francotirador en DM
+1154|Mata a 4 VIP con pistolas
+1155|Haz 40 disparos lejanos con ametralladoras ligeras
+1156|Mata a 15 enemigos con granadas
+1157|Haz 2 stormkills con fusiles de asalto
+1158|Mata con cuchillo a 10 enemigos de nivel 60 o superior
+1159|Mata a 100 enemigos con pistolas
+1160|Haz 10 disparos a la cabeza con la Desert Eagle
+1161|Mata con disparo lejano a 50 enemigos de nivel 50 o superior
+1162|Mata a 20 enemigos de nivel 60 o superior
+1163|Haz 2 bajas dobles con granadas
+1164|Haz 1 stormkill con pistolas
+1165|Haz 1 stormkill a enemigos de nivel 57+ con fusiles de francotirador
+1166|Haz 3 stormkills con escopetas
+1167|Haz 1 stormkill con cuchillo
+1168|Haz una baja doble con cuchillo
+1169|Haz 1 baja triple con escopetas
+1170|Haz 2 stormkills con subfusiles
+1171|Mata a 7 VIP de nivel 60 o superior
+1172|Mata con disparo lejano a 30 enemigos de nivel 60
+1173|Mata con cuchillo a 3 VIP de nivel 60
+1174|Mata a 40 enemigos de nivel 60 con subfusiles
+1175|Mata con cuchillo a 30 enemigos
+1176|Haz 4 bajas triples con subfusiles
+1177|Gana 5 partidas de TDS - Target Designation
+1178|Haz 1 ragekill en TC - Tactical Conquest
+1179|Haz 14 dobles disparos a la cabeza con escopetas
+1180|Haz 1 Ragekill en TDS - Target Designation
+1181|Mata a 500 enemigos con el Colt IAR
+1182|Haz 1 prokill con fusiles de asalto
+1183|Haz 2 stormkills con cuchillo
+1184|Haz 1 stormkill con escopetas en TC
+1185|Haz 16 bajas triples con el AK12
+1186|Mata a 1000 enemigos
+1187|Mata a 100 enemigos con subfusiles en TC
+1188|Haz 1 stormkill con pistolas en TC
+1189|Contrato de bloqueo
+1190|Mata a 35 enemigos de nivel 7 o superior
+1191|Mata a 50 enemigos con el MP5SD6 premium
+1192|Gana 1 partida de Team Elimination - TE
+1193|Mata a 150 enemigos con el AKMS
+1194|Mata a 4 VIP en TE - Team Elimination
+1195|Mata a 50 enemigos de nivel 20 con pistolas
+1196|Haz 10 Ragekills con la Glock18
+1197|Haz 2 bajas triples en Team Elimination - TE
+1198|Gana 8000 de experiencia
+1199|Mata a 200 enemigos con el SR3M Vikhr
+1200|Haz 60 bajas dobles con fusiles de francotirador
+1201|Gana 9000 de experiencia en TDS - Target Designation
+1202|Mata de un disparo a la cabeza a 125 enemigos de nivel 10
+1203|Mata a 175 enemigos con el EBR Sniper
+1204|Mata a 100 enemigos en TDS - Target Designation
+1205|Haz 2 Stormkills con pistolas
+1206|Haz 10 stormkills con escopetas
+1207|Mata de un disparo a la cabeza a 35 enemigos de nivel 50 con pistolas
+1208|Gana 3800 de experiencia en una partida
+1209|Haz 10 dobles disparos a la cabeza en TE
+1210|Haz 22 dobles disparos a la cabeza
+1211|Mata a 30 VIP de nivel 30+
+1212|Gana 4500 de experiencia en una partida
+1213|Haz 3 bajas dobles en TDS con pistolas
+1214|Haz 100 disparos lejanos con fusiles de asalto
+1215|Haz 1 Stormkill con subfusiles
+1216|Haz 50 Ragekills con pistolas a jugadores de nivel 30
+1217|Haz 1 prokill con pistolas
+1218|Haz 30 disparos a la cabeza con escopetas en DM
+1219|Haz 5 stormkills con la Desert Eagle
+1220|Haz un prokill
+1221|Haz 5 bajas dobles con granadas
+1222|Haz 75 disparos lejanos con fusiles de francotirador
+1223|Haz 80 disparos lejanos a jugadores de nivel 35+ con fusiles de francotirador en TDS
+1224|Haz 1 stormkill con pistolas en TE
+1225|Haz 1 stormkill con pistolas en TC
+1226|Haz 1 prokill con fusiles de francotirador
+1227|Haz 10 bajas dobles con granadas
+1228|Haz 10 dobles disparos a la cabeza en TE - Team Elimination
+1229|Haz 2 bajas triples con el AKMS
+1230|Haz 10 stormkills con subfusiles
+1231|Haz 5 bajas triples con escopetas
+1232|Haz 2 prokills con fusiles de francotirador
+1233|Gana 10000 de experiencia en una partida
+1234|Haz 5 bajas triples
+1235|Haz 1 PRO con pistolas en DM
+1236|Haz 10 Stormkills en Tactical Conquest
+1237|Haz 1 baja triple con pistolas
+1238|Haz 4 bajas triples con subfusiles
+1239|Mata a 20 enemigos de nivel 64 o superior
+1240|Mata con cuchillo a 3 enemigos de nivel 65
+1241|Haz 6 stormkills con el AEK 971
+1242|Gana 6000 de experiencia en una partida TDS
+1243|Haz 2 prokills con subfusiles
+1244|Gana 15000 de experiencia en una partida
+1245|Mata a 750 enemigos con la SKS
+1246|Mata a 150 enemigos con pistolas
+1247|Haz 10 bajas triples con ametralladoras ligeras
+1248|Haz 1 prokill con el AK12
+1249|Haz 20 Stormkills
+1250|Mata de un disparo a la cabeza a 100 enemigos de nivel 60 con pistolas
+1251|Haz un prokill en TC - Tactical Conquest
+1252|Haz 10 bajas triples en TE - Team Elimination
+1253|Haz 50 ragekills con pistolas
+1254|Haz 15 dobles disparos a la cabeza con el Noveske
+1255|Gana 20000 de experiencia en una partida de TC
+1256|Haz 20 stormkills en TC - Tactical Conquest
+1257|Puedes cambiar el nombre del personaje con el botón AJUSTES del menú principal
+1258|SP son los puntos de habilidad. Los consigues al subir de nivel y al completar contratos. Gástalos en la pestaña de habilidades de CARRERA
+1259|Cuantos más disparos haces, antes se rompe el arma
+1260|Para que tu arma sea indestructible, puedes comprar la opción ARMA INDESTRUCTIBLE en la ventana de reparación
+1261|Puedes activar la pantalla completa con la tecla F12
+1262|El servidor se reinicia cada 10 partidas para mejorar la estabilidad del juego
+1263|Para cambiar de equipo en los modos Target Designation, Team Elimination o Tactical Conquest, pulsa la tecla M
+1264|¡Participa en el desarrollo de Contract Wars! Escribe tus informes de errores, sugerencias y opiniones en la comunidad oficial
+1265|Pulsa la tecla Z para cambiar el modo de fuego
+1266|El LongShot es una baja con disparo a la cabeza desde 20 metros de distancia
+1267|Pulsa la tecla 3 para activar el dispositivo de apoyo (cuando lo tengas)
+1268|Puedes cambiar los ajustes de gráficos y sonido en la ventana AJUSTES (pestaña VÍDEO/AUDIO)
+1269|Para mejorar el rendimiento del juego, juega en el navegador Google Chrome, actualiza los controladores de la tarjeta gráfica y no sobrecargues tu conexión a internet
+1270|Puedes comprar contenido PREMIUM con GP, que puedes añadir pulsando AÑADIR RECURSOS en el menú principal
+1271|Puedes conseguir GP con dinero real. Pulsa el botón AÑADIR RECURSOS del menú principal para ver las opciones de conversión.
+1272|¡Cuidado! Algunos objetos se pueden atravesar a tiros según el arma. Escóndete bien tras una cobertura
+1273|Tras hacer una serie de bajas sin morir, puedes usar una racha de armas: apoyo (sonar, ataque de mortero)
+1274|Para activar la modificación de una w-task completada, pulsa el icono de la estrella en la esquina inferior izquierda de la imagen del arma en la pantalla principal.
+1275|La W-TASK es la tarea de arma para conseguir mejoras únicas del arma: miras colimadoras y visores, silenciadores, frenos de boca, etc.
+1276|Cada jugador tiene una autoridad en el juego: la reputación. No olvides votar a los jugadores después de la partida o en la ventana de clasificación de CARRERA
+1277|En combate solo puedes elegir entre los equipos de armas preparados. No puedes elegir cualquier arma desbloqueada, así que no olvides guardar tu equipo antes de la partida

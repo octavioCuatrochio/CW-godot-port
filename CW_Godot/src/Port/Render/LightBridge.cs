@@ -38,14 +38,14 @@ namespace CW.Port
 			int i = s_CookieRect.Count + 1;   // 0 = the built-in default cookie
 			if (i >= CookieGrid * CookieGrid) return new Vector4(0, 0, 64f / (CookieCell * CookieGrid), 64f / (CookieCell * CookieGrid));
 			var gt = t.GodotTexture;
-			var img = gt?.GetImage();
+			var img = RenderThread.Snap(gt?.GetImage());
 			if (img == null) { s_CookieRect[t] = Vector4.zero; return Vector4.zero; }
 			if (img.IsCompressed()) img.Decompress();
 			img.Resize(CookieCell, CookieCell, G.Image.Interpolation.Bilinear);
 			img.Convert(G.Image.Format.Rgba8);
 			int cx = (i % CookieGrid) * CookieCell, cy = (i / CookieGrid) * CookieCell;
 			s_CookieAtlas.BlitRect(img, new G.Rect2I(0, 0, CookieCell, CookieCell), new G.Vector2I(cx, cy));
-			s_CookieAtlasTex.Update(s_CookieAtlas);
+			s_CookieAtlasTex.Update(RenderThread.Snap(s_CookieAtlas));
 			s_CookieRect[t] = r = new Vector4((float)cx / (CookieCell * CookieGrid), (float)cy / (CookieCell * CookieGrid),
 				(float)(cx + CookieCell) / (CookieCell * CookieGrid), (float)(cy + CookieCell) / (CookieCell * CookieGrid));
 			return r;
@@ -55,7 +55,7 @@ namespace CW.Port
 		{
 			s_Init = true;
 			s_Image = G.Image.CreateEmpty(8, MaxLights, false, G.Image.Format.Rgbaf);
-			s_Tex = G.ImageTexture.CreateFromImage(s_Image);
+			s_Tex = G.ImageTexture.CreateFromImage(RenderThread.Snap(s_Image));
 			CW.Port.RenderCache.Global("cw_lights", s_Tex);
 			// 1024x1 GL_ALPHA16 (uint16 LE) -> R16 image; 64x64 GL_ALPHA (uint8) -> L8 image
 			var at = G.FileAccess.GetFileAsBytes("res://data/unity/builtin_textures/LightTextureB0_atten_1024x1_alpha16.bin");
@@ -67,7 +67,7 @@ namespace CW.Port
 			s_CookieAtlas.Fill(new G.Color(1, 1, 1, 1));
 			ci.Convert(G.Image.Format.Rgba8);
 			s_CookieAtlas.BlitRect(ci, new G.Rect2I(0, 0, 64, 64), new G.Vector2I(0, 0));
-			s_CookieAtlasTex = G.ImageTexture.CreateFromImage(s_CookieAtlas);
+			s_CookieAtlasTex = G.ImageTexture.CreateFromImage(RenderThread.Snap(s_CookieAtlas));
 			CW.Port.RenderCache.Global("cw_spot_cookie", s_CookieAtlasTex);
 		}
 
@@ -88,12 +88,14 @@ namespace CW.Port
 		static float[] s_Last;
 		static readonly float[] s_Buf = new float[8 * MaxLights * 4];   // 8 x MaxLights RGBAF, row-major like the image
 		static void Px(int x, int y, float r, float g, float b, float a) { int o = (y * 8 + x) * 4; s_Buf[o] = r; s_Buf[o + 1] = g; s_Buf[o + 2] = b; s_Buf[o + 3] = a; }
+		static readonly List<Light> s_Lights = new();
 		internal static void Sync()
 		{
 			if (!s_Init) Init();
 			ShadowBridge.Light = ShadowBridge.PickLight();
 			ShadowBridge.UpdateSpotList();
-			var lights = CW.Port.RenderCache.Lights.Where(l => l.isActiveAndEnabled && l.intensity > 0f).Take(MaxLights).ToList();
+			var lights = s_Lights; lights.Clear();   // perf (HOTSPOTS H04): reused list (was Where/Take/ToList per frame)
+			foreach (var l in CW.Port.RenderCache.Lights) { if (lights.Count >= MaxLights) break; if (l.isActiveAndEnabled && l.intensity > 0f) lights.Add(l); }
 			// perf: the table is built in a C# buffer (was 6 native Image.SetPixel calls per light plus a GetData copy per frame);
 			// rows past the light count keep their old values, as the image did
 			for (int i = 0; i < lights.Count; i++)
@@ -116,7 +118,7 @@ namespace CW.Port
 			{
 				s_Last = (float[])s_Buf.Clone();
 				s_Image.SetData(8, MaxLights, false, G.Image.Format.Rgbaf, System.Runtime.InteropServices.MemoryMarshal.AsBytes<float>(s_Buf).ToArray());
-				s_Tex.Update(s_Image);
+				s_Tex.Update(RenderThread.Snap(s_Image));
 			}
 			CW.Port.RenderCache.Global("cw_light_count", lights.Count); LastCount = lights.Count;
 			// ForwardAdd pixel lights (Unity: QualitySettings.pixelLightCount per-pixel lights including the base one)

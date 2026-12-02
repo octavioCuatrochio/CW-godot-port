@@ -120,7 +120,9 @@ namespace CW.UI
 			var wrapMode = wordWrap ? G.TextServer.AutowrapMode.Word : G.TextServer.AutowrapMode.Off;
 			// perf: wrap/alignment/grow kept C#-side (read from the node once); UiText is their only writer
 			st.Wrap ??= l.AutowrapMode; st.HAlign ??= l.HorizontalAlignment; st.Grow ??= l.GrowHorizontal;
-			if (st.Wrap != wrapMode) { l.AutowrapMode = wrapMode; st.Wrap = wrapMode; }
+			// a wrap change updates the label's minimum size only later: a Size set now is grown to the old (one-line) width,
+			// so the size is applied again on the next frames
+			if (st.Wrap != wrapMode) { l.AutowrapMode = wrapMode; st.Wrap = wrapMode; st.Resize = 2; }
 			if ((int)st.HAlign.Value != hA) { l.HorizontalAlignment = (G.HorizontalAlignment)hA; st.HAlign = (G.HorizontalAlignment)hA; }
 			var grow = hA == 0 ? G.Control.GrowDirection.End : hA == 1 ? G.Control.GrowDirection.Both : G.Control.GrowDirection.Begin;
 			if (st.Grow != grow) { l.GrowHorizontal = grow; st.Grow = grow; }
@@ -128,7 +130,9 @@ namespace CW.UI
 			if (!wordWrap && hA != 0 && size.X > iw) pos = new G.Vector2(hA == 1 ? ix + (iw - size.X) * 0.5f : ix + iw - size.X, top);
 			var sz = new G.Vector2(iw, size.Y);
 			// Godot order kept: Position, then Size (a Size change re-applies the grow direction from the new position)
-			if (st.Pos != pos || st.Sz != sz || !st.PosSet) { l.Position = new G.Vector2(ix, top); l.Size = sz; if (pos.X != ix) l.Position = pos; st.Pos = pos; st.Sz = sz; st.PosSet = true; }
+			bool again = st.Resize > 0;
+			if (again) st.Resize--;
+			if (st.Pos != pos || st.Sz != sz || !st.PosSet || again) { l.Position = new G.Vector2(ix, top); l.Size = sz; if (pos.X != ix) l.Position = pos; st.Pos = pos; st.Sz = sz; st.PosSet = true; }
 		}
 		/// font/size/colour overrides written only when they change (each write re-themes the label)
 		internal static void Style(G.Label l, G.Font font, int size, G.Color color)
@@ -142,6 +146,7 @@ namespace CW.UI
 		/// Label's text in the UI goes through here
 		internal static void SetText(G.Label l, string text)
 		{
+			text = SpanishText.Ui(text);   // Spanish: literals the game draws without Language
 			var st = State(l);
 			if (!st.TextKnown) { st.Text = l.Text; st.TextKnown = true; }
 			if (st.Text != text) { l.Text = text; st.Text = text; }
@@ -154,6 +159,7 @@ namespace CW.UI
 		sealed class LabelState
 		{
 			public string Text; public bool TextKnown;
+			public int Resize;
 			public G.TextServer.AutowrapMode? Wrap; public G.HorizontalAlignment? HAlign; public G.Control.GrowDirection? Grow;
 			public G.Font Font; public int Size = -1; public G.Color Color; public bool ColorSet;
 			public bool Placed, PosSet; public G.Vector2 Pos, Sz;
@@ -177,6 +183,7 @@ namespace CW.UI
 		/// the IMGUI path drew a rich-text label entirely in its first <color=…> (GUIRoot.DrawTextCmd)
 		public static G.Color? FirstColorTag(string t)
 		{
+			if (t == null || t.IndexOf('<') < 0) return null;   // perf (HOTSPOTS H11): the pattern needs a '<'
 			var m = System.Text.RegularExpressions.Regex.Match(t ?? "", @"<color=([^>]*)>", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 			if (!m.Success) return null;
 			var v = m.Groups[1].Value.Trim('"', '\'');
@@ -185,7 +192,7 @@ namespace CW.UI
 		}
 
 		/// a richText style measures without its tags (GUIRoot.Strip)
-		public static string Strip(string t) => s_Tags.Replace(t ?? "", "");
+		public static string Strip(string t) => t == null ? "" : t.IndexOf('<') < 0 ? t : s_Tags.Replace(t, "");   // perf (H11): no '<', no tag
 
 		/// Unity rich text (<b> <i> <color=…> <size=…>) as RichTextLabel BBCode
 		public static string ToBBCode(string t)

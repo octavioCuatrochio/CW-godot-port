@@ -94,7 +94,7 @@ void fragment() {
 			if (m_Caption == null) { m_PendingCaption = (title, kind); return; }
 			m_CaptionShown = true;
 			m_CapTitle.Text = title;
-			m_CapKind.Text = string.Join(" ", kind.ToCharArray()) is { Length: > 0 } spaced ? spaced : "";   // letter-spaced
+			m_CapKind.Text = string.Join(" ", SpanishText.L(kind).ToCharArray()) is { Length: > 0 } spaced ? spaced : "";   // letter-spaced
 			m_CapTween?.Kill();
 			m_Caption.Modulate = new G.Color(1, 1, 1, 0);
 			m_CapTween = CreateTween();
@@ -132,10 +132,19 @@ void fragment() {
 		G.CheckBox m_Remember;
 		G.LinkButton m_SignUp;
 
+		/// the language picker (top right, every stage) and its "restart to apply" dialog. The launcher and the game read the
+		/// Language preference once at start, so a new choice is saved and applied by restarting (now, or at the next start).
+		G.OptionButton m_LangPick;
+		G.Control m_RestartDialog;
+		ELanguage m_StartLanguage;
+		static readonly (ELanguage lang, string name)[] Languages = { (ELanguage.EN, "English"), (ELanguage.ES, "Español"), (ELanguage.RU, "Русский") };
+
 		public override void _Ready()
 		{
 			Instance = this;
 			Layer = 200;   // above the game's GUI layer (UnityGUI, 100)
+			m_StartLanguage = (ELanguage)CW.Port.Prefs.GetInt("Language");
+			SpanishText.ApplyLocale(m_StartLanguage);   // Spanish: Godot auto-translates the texts below
 			LoadConfig();
 			BuildUi();
 			ShowWelcome();
@@ -365,6 +374,81 @@ void fragment() {
 			statusBox.AddChild(m_SignUp);
 			m_ShowGame = Btn(loginButtons, "Show game", Leave);
 			m_LoginButton = Btn(loginButtons, "Log in", OnLogin, primary: true);
+
+			// language picker, top right (over the letterbox bar on the welcome screen)
+			m_LangPick = new G.OptionButton { CustomMinimumSize = new G.Vector2(150, 30), AutoTranslateMode = G.Node.AutoTranslateModeEnum.Disabled };
+			foreach (var (_, name) in Languages) m_LangPick.AddItem(name);
+			m_LangPick.Selected = Math.Max(0, Array.FindIndex(Languages, l => l.lang == m_StartLanguage));
+			m_LangPick.ItemSelected += i => OnLanguagePicked(Languages[i].lang);
+			StyleField(m_LangPick);
+			m_LangPick.GetPopup().AddThemeStyleboxOverride("panel", Tex("dropdown_back.png", 10, 10, 8, 6, fallback: new G.Color(0.12f, 0.14f, 0.16f)));
+			m_LangPick.GetPopup().AddThemeFontSizeOverride("font_size", 16);
+			m_Root.AddChild(m_LangPick);
+			m_LangPick.SetAnchorsAndOffsetsPreset(G.Control.LayoutPreset.TopRight, G.Control.LayoutPresetMode.KeepSize, 24);
+			m_LangPick.GrowHorizontal = G.Control.GrowDirection.Begin;
+		}
+
+		// ------------------------------------------------------------------ language
+
+		/// the dialog's texts, in the language just picked (the launcher's own texts change only after the restart)
+		static (string title, string body, string busy, string now, string later) RestartTexts(ELanguage l) => l switch
+		{
+			ELanguage.ES => ("¿Reiniciar para cambiar el idioma?", "El juego se reiniciará en español. Si eliges «Más tarde», el cambio se aplicará la próxima vez que lo abras.",
+				"Se interrumpirá la operación con los archivos del juego en curso.", "Reiniciar ahora", "Más tarde"),
+			ELanguage.RU => ("Перезапустить, чтобы сменить язык?", "Игра перезапустится на русском. Если выбрать «Позже», язык сменится при следующем запуске.",
+				"Текущая операция с файлами игры будет прервана.", "Перезапустить", "Позже"),
+			_ => ("Restart to change the language?", "The game restarts in English. If you choose Later, the change applies the next time you start it.",
+				"The game files operation in progress will be interrupted.", "Restart now", "Later"),
+		};
+
+		/// a language picked: save it, then ask to restart (nothing to ask if it is the language this run started with)
+		void OnLanguagePicked(ELanguage lang)
+		{
+			CW.Port.Prefs.SetInt("Language", (int)lang);
+			CW.Port.Prefs.Save();
+			if (m_RestartDialog != null) { m_RestartDialog.QueueFree(); m_RestartDialog = null; }
+			if (lang == m_StartLanguage) return;
+
+			var t = RestartTexts(lang);
+			var shade = FullRect(new G.ColorRect { Color = new G.Color(0, 0, 0, 0.6f), MouseFilter = G.Control.MouseFilterEnum.Stop, AutoTranslateMode = G.Node.AutoTranslateModeEnum.Disabled });
+			var center = FullRect(new G.CenterContainer());
+			shade.AddChild(center);
+			var panel = new G.PanelContainer { CustomMinimumSize = new G.Vector2(520, 0) };
+			panel.AddThemeStyleboxOverride("panel", Box(new G.Color(0.05f, 0.055f, 0.065f, 0.97f), new G.Color(Gold.R, Gold.G, Gold.B, 0.5f), 22));
+			center.AddChild(panel);
+			var col = new G.VBoxContainer();
+			col.AddThemeConstantOverride("separation", 12);
+			panel.AddChild(col);
+			var title = Text(t.title, 19);
+			title.AddThemeColorOverride("font_color", Gold);
+			col.AddChild(title);
+			col.AddChild(Text(t.body, 15));
+			if (m_CheckRunning || m_DownloadRunning || m_ConvRunning)
+			{
+				var busy = Text(t.busy, 13);
+				busy.AddThemeColorOverride("font_color", Gold);
+				col.AddChild(busy);
+			}
+			var buttons = new G.HBoxContainer();
+			buttons.AddThemeConstantOverride("separation", 10);
+			col.AddChild(buttons);
+			var now = Btn(buttons, t.now, Restart, primary: true);
+			Btn(buttons, t.later, () => { m_RestartDialog?.QueueFree(); m_RestartDialog = null; });
+			now.Text = t.now.ToUpperInvariant();   // as given (Btn passes English through the Spanish table)
+			m_RestartDialog = shade;
+			m_Root.AddChild(shade);
+			now.GrabFocus();
+		}
+
+		/// quit and start again with the same arguments (the new language is already saved)
+		void Restart()
+		{
+			m_Files.Cancel();
+			// Godot's own arguments, then the game's (after "--": GetCmdlineArgs leaves them out)
+			var user = G.OS.GetCmdlineUserArgs();
+			string[] args = user.Length > 0 ? G.OS.GetCmdlineArgs().Concat(new[] { "--" }).Concat(user).ToArray() : G.OS.GetCmdlineArgs();
+			G.OS.SetRestartOnExit(true, args);
+			GetTree().Quit();
 		}
 
 		static T FullRect<T>(T c) where T : G.Control { c.SetAnchorsPreset(G.Control.LayoutPreset.FullRect); return c; }
@@ -448,7 +532,7 @@ void fragment() {
 
 		static G.Label Caption(string text)
 		{
-			var l = new G.Label { Text = text.ToUpperInvariant() };
+			var l = new G.Label { Text = SpanishText.L(text).ToUpperInvariant() };
 			l.AddThemeFontSizeOverride("font_size", 13);
 			l.AddThemeColorOverride("font_color", Grey);
 			return l;
@@ -466,8 +550,8 @@ void fragment() {
 		static G.Button Btn(G.Container parent, string text, Action onPress, bool primary = false, bool fill = true)
 		{
 			var b = fill
-				? new G.Button { Text = text.ToUpperInvariant(), CustomMinimumSize = new G.Vector2(90, 32), SizeFlagsHorizontal = G.Control.SizeFlags.ExpandFill, ClipText = true }
-				: new G.Button { Text = text.ToUpperInvariant(), CustomMinimumSize = new G.Vector2(primary ? 170 : 140, 32) };
+				? new G.Button { Text = SpanishText.L(text).ToUpperInvariant(), CustomMinimumSize = new G.Vector2(90, 32), SizeFlagsHorizontal = G.Control.SizeFlags.ExpandFill, ClipText = true }
+				: new G.Button { Text = SpanishText.L(text).ToUpperInvariant(), CustomMinimumSize = new G.Vector2(primary ? 170 : 140, 32) };
 			b.AddThemeFontSizeOverride("font_size", 15);
 			string idle = primary ? "button_fastgame_idle.png" : "!new_mainmenubutt_idle.png", over = primary ? "button_fastgame_over.png" : "!new_mainmenubutt_over.png";
 			b.AddThemeStyleboxOverride("normal", Tex(idle, 10, 5, 14, 4, fallback: primary ? new G.Color(0.55f, 0.36f, 0.12f) : new G.Color(0.25f, 0.29f, 0.33f)));
@@ -525,6 +609,9 @@ void fragment() {
 			bool go = e is G.InputEventKey { Pressed: true, Echo: false } k && (k.Keycode is G.Key.Enter or G.Key.KpEnter || k.PhysicalKeycode is G.Key.Enter or G.Key.KpEnter)
 				|| e is G.InputEventMouseButton { Pressed: true, ButtonIndex: G.MouseButton.Left };
 			if (!go) return;
+			// the language picker (and its list / restart dialog) is clicked, not the welcome screen
+			if (m_RestartDialog != null || m_LangPick.GetPopup().Visible) return;
+			if (e is G.InputEventMouseButton mb && m_LangPick.GetGlobalRect().HasPoint(mb.Position)) return;
 			GetViewport().SetInputAsHandled();
 			LeaveWelcome();
 		}
@@ -564,8 +651,8 @@ void fragment() {
 		static string SpaceText(string dir)
 		{
 			long free = InstallDir.FreeBytes(dir);
-			string need = $"needs about {Mb(InstallDir.PeakBytes)} while installing, {Mb(InstallDir.InstalledBytes)} after";
-			return free < 0 ? "Game files: " + need + "." : $"Free on this drive: {Mb(free)}  ·  the game {need}.";
+			string need = SpanishText.F("needs about {0} while installing, {1} after", Mb(InstallDir.PeakBytes), Mb(InstallDir.InstalledBytes));
+			return free < 0 ? SpanishText.L("Game files: ") + need + "." : SpanishText.F("Free on this drive: {0}  ·  the game {1}.", Mb(free), need);
 		}
 
 		void BrowseFolder()
@@ -605,7 +692,7 @@ void fragment() {
 			}
 			catch (Exception e)
 			{
-				SetStatus(m_FilesStatus, "Can't install there: " + e.Message, Red);
+				SetStatus(m_FilesStatus, SpanishText.L("Can't install there: ") + e.Message, Red);
 				return;
 			}
 			m_Folder.Text = InstallDir.Dir;
@@ -642,10 +729,10 @@ void fragment() {
 			if (m_Files.Error != null) SetStatus(m_FilesStatus, m_Files.Error, Red);
 			else if (missing == 0)
 			{
-				SetStatus(m_FilesStatus, $"All {m_Files.Total} game files are installed ({Mb(m_Files.TotalBytes)}).", Green);
+				SetStatus(m_FilesStatus, SpanishText.F("All {0} game files are installed ({1}).", m_Files.Total, Mb(m_Files.TotalBytes)), Green);
 				if (!CW.Port.Bundles.ConvertedMarker.Complete || !CW.Port.Bundles.ConvertRun.ClientFilesPresent()) { StartConvert(); return; }
 			}
-			else SetStatus(m_FilesStatus, $"{missing} of {m_Files.Total} game files are missing ({Mb(m_Files.MissingBytes)} to download).", Gold);
+			else SetStatus(m_FilesStatus, SpanishText.F("{0} of {1} game files are missing ({2} to download).", missing, m_Files.Total, Mb(m_Files.MissingBytes)), Gold);
 			m_FilesDetail.Text = m_Files.Root;
 			UpdateFileButtons();
 		}
@@ -658,7 +745,7 @@ void fragment() {
 			lock (m_Files.FailedFiles) names = m_Files.FailedFiles.Take(3).ToArray();
 			StartCheck();   // recount what's still missing
 			if (failed > 0)
-				m_FilesDetail.Text = $"{failed} file(s) could not be downloaded: " + string.Join(", ", names) + (failed > names.Length ? ", …" : "");
+				m_FilesDetail.Text = SpanishText.F("{0} file(s) could not be downloaded: ", failed) + string.Join(", ", names) + (failed > names.Length ? ", …" : "");
 		}
 
 		/// Converting stage: the downloaded bundles -> the files the game loads (user://converted); once every bundle is
@@ -668,7 +755,7 @@ void fragment() {
 			m_ConvRunning = true;
 			m_Progress.Visible = true; m_Progress.Value = 0;
 			SetStatus(m_FilesStatus, "Converting game files…", G.Colors.White);
-			m_FilesDetail.Text = "into " + CW.Port.Bundles.ConvertedMarker.Root;
+			m_FilesDetail.Text = SpanishText.L("into ") + CW.Port.Bundles.ConvertedMarker.Root;
 			m_Conv.Start(m_Files.Listed, m_Files.Root);
 			UpdateFileButtons();
 		}
@@ -678,13 +765,13 @@ void fragment() {
 			m_ConvRunning = false; m_Progress.Visible = false;
 			UnityLoader.ResetConvertedRoot();   // the game started from this launcher picks up what was just converted
 			if (m_Conv.Error != null) SetStatus(m_FilesStatus, m_Conv.Error, Red);
-			else if (m_Conv.Failed > 0) SetStatus(m_FilesStatus, $"{m_Conv.Failed} file(s) could not be converted; the downloaded files are kept.", Gold);
+			else if (m_Conv.Failed > 0) SetStatus(m_FilesStatus, SpanishText.F("{0} file(s) could not be converted; the downloaded files are kept.", m_Conv.Failed), Gold);
 			else if (m_Conv.Complete)
 			{
 				int n = m_Files.RemoveConverted(out long freed);
-				SetStatus(m_FilesStatus, $"All game files are converted. Removed {n} downloaded files ({Mb(freed)}).", Green);
+				SetStatus(m_FilesStatus, SpanishText.F("All game files are converted. Removed {0} downloaded files ({1}).", n, Mb(freed)), Green);
 			}
-			else SetStatus(m_FilesStatus, $"Converted {m_Conv.Done} files. {m_Conv.NotConverted.Count} downloaded files have no converter yet and are kept.", Green);
+			else SetStatus(m_FilesStatus, SpanishText.F("Converted {0} files. {1} downloaded files have no converter yet and are kept.", m_Conv.Done, m_Conv.NotConverted.Count), Green);
 			UpdateFileButtons();
 		}
 
@@ -709,7 +796,7 @@ void fragment() {
 			if (m_ConvRunning)
 			{
 				m_Progress.Value = m_Conv.Progress;
-				SetStatus(m_FilesStatus, $"Converting game files… {m_Conv.Done} of {m_Conv.Total}  ({m_Conv.Current})", G.Colors.White);
+				SetStatus(m_FilesStatus, SpanishText.F("Converting game files… {0} of {1}  ({2})", m_Conv.Done, m_Conv.Total, m_Conv.Current), G.Colors.White);
 				if (!m_Conv.Busy) OnConvertDone();
 			}
 			else if (m_CheckRunning)
@@ -724,8 +811,8 @@ void fragment() {
 				if (m_SpeedClock >= 1.0) { m_Speed = (done - m_SpeedBytes) / m_SpeedClock; m_SpeedBytes = done; m_SpeedClock = 0; }
 				m_Progress.Value = (double)done / total;
 				int files = m_Files.Done + m_Files.Failed, of = m_Files.Missing.Count;
-				SetStatus(m_FilesStatus, $"Downloading… {Mb(done)} of {Mb(total)}  ({files} of {of} files)", G.Colors.White);
-				m_FilesDetail.Text = m_Speed > 0 ? $"{Mb((long)m_Speed)}/s  ·  from the original CDN into {m_Files.Root}" : "from the original CDN into " + m_Files.Root;
+				SetStatus(m_FilesStatus, SpanishText.F("Downloading… {0} of {1}  ({2} of {3} files)", Mb(done), Mb(total), files, of), G.Colors.White);
+				m_FilesDetail.Text = m_Speed > 0 ? SpanishText.F("{0}/s  ·  from the original CDN into {1}", Mb((long)m_Speed), m_Files.Root) : SpanishText.L("from the original CDN into ") + m_Files.Root;
 				if (!m_Files.Busy) OnDownloadDone();
 			}
 		}
@@ -823,9 +910,9 @@ void fragment() {
 			string msg = code switch
 			{
 				1001 => "Wrong email or password.",
-				1006 => $"Too many attempts. Try again in {timeLeft} s.",
+				1006 => SpanishText.F("Too many attempts. Try again in {0} s.", timeLeft),
 				1007 => "Your saved password has expired. Type your password.",
-				_ => IsOfficial ? "Login failed: the official server didn't accept it or couldn't be reached." : $"Login failed: no answer from the Remastered server at {Current.Address}. Is it running?",
+				_ => IsOfficial ? "Login failed: the official server didn't accept it or couldn't be reached." : SpanishText.F("Login failed: no answer from the Remastered server at {0}. Is it running?", Current.Address),
 			};
 			if (code == 1007) { m_HasSavedPass = false; m_Password.PlaceholderText = ""; }
 			SetStatus(m_LoginStatus, msg, Red);

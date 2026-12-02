@@ -1,0 +1,679 @@
+{
+ "achievements": [
+  {
+   "name": "VIEJA ESCUELA",
+   "description": "Haz 600 bajas con pistolas",
+   "type": "kill",
+   "count": 600,
+   "prize": 5500,
+   "target": "any",
+   "killType": "kill",
+   "weaponNature": "pistol"
+  },
+  {
+   "name": "PISTOLERO",
+   "description": "Haz 900 bajas con fusiles de asalto",
+   "type": "kill",
+   "count": 900,
+   "prize": 6000,
+   "target": "any",
+   "killType": "kill",
+   "weaponNature": "assault_rifle"
+  },
+  {
+   "name": "CAZADOR",
+   "description": "Haz 600 bajas con escopetas",
+   "type": "kill",
+   "count": 600,
+   "prize": 7000,
+   "target": "any",
+   "killType": "kill",
+   "weaponNature": "shotgun"
+  },
+  {
+   "name": "JÄGER",
+   "description": "Haz 50 bajas dobles con la Izh-43",
+   "type": "kill",
+   "count": 50,
+   "prize": 10000,
+   "target": "any",
+   "killType": "kill",
+   "difficult": "doubleKill",
+   "weaponNature": "shotgun",
+   "weaponsId": [
+    6
+   ]
+  },
+  {
+   "name": "ÁNGEL DE LA MUERTE",
+   "description": "Haz 700 disparos lejanos con fusiles de francotirador",
+   "type": "kill",
+   "count": 700,
+   "prize": 8000,
+   "target": "any",
+   "killType": "longshot",
+   "weaponNature": "sniper_rifle"
+  },
+  {
+   "name": "FILO CORTANTE",
+   "description": "Haz 300 bajas con cuchillo",
+   "type": "kill",
+   "count": 300,
+   "prize": 5500,
+   "target": "any",
+   "killType": "kill",
+   "weaponNature": "knife"
+  },
+  {
+   "name": "DESTRUCTOR",
+   "description": "Haz 150 bajas con granada",
+   "type": "kill",
+   "count": 150,
+   "prize": 3500,
+   "target": "any",
+   "killType": "kill",
+   "weaponNature": "grenade"
+  },
+  {
+   "name": "OPERADOR",
+   "description": "Gana 75 partidas de Target Designation",
+   "type": "matchResult",
+   "count": 75,
+   "prize": 7000,
+   "GameMode": "TargetDesignation",
+   "MatchResultInfo": "FirstPlace"
+  },
+  {
+   "name": "CORREDOR DE SOMBRAS",
+   "description": "Haz 200 disparos a la cabeza con armas silenciadas",
+   "type": "kill",
+   "count": 200,
+   "prize": 3000,
+   "target": "any",
+   "killType": "headshot",
+   "hasSS": true,
+   "modHasSS": true
+  },
+  {
+   "name": "CONTRATISTA",
+   "description": "Consigue 100 victorias de equipo",
+   "type": "matchResult",
+   "count": 100,
+   "prize": 4000,
+   "MatchResultInfo": "TeamWin"
+  },
+  {
+   "name": "SPETSNAZ",
+   "description": "Haz 100 bajas dobles al borde de la muerte",
+   "type": "kill",
+   "count": 100,
+   "prize": 10000,
+   "target": "any",
+   "killType": "kill",
+   "difficult": "doubleKill",
+   "atDeath": true
+  },
+  {
+   "name": "ARMERO DE 1.ª CLASE",
+   "description": "Completa 20 w-tasks",
+   "type": "wtaskComplete",
+   "count": 20,
+   "prize": 15000
+  },
+  {
+   "name": "ARMERO DE 2.ª CLASE",
+   "description": "Completa 10 w-tasks",
+   "type": "wtaskComplete",
+   "count": 10,
+   "prize": 5000
+  },
+  {
+   "name": "ARMERO DE 3.ª CLASE",
+   "description": "Completa 3 w-tasks",
+   "type": "wtaskComplete",
+   "count": 3,
+   "prize": 1000
+  },
+  {
+   "name": "ASESINO TRIPLE",
+   "description": "Haz 50 bajas triples",
+   "type": "kill",
+   "count": 50,
+   "prize": 15000,
+   "target": "any",
+   "killType": "kill",
+   "difficult": "trippleKill"
+  },
+  {
+   "name": "FRANCOTIRADOR",
+   "description": "Haz 100 bajas dobles con fusiles de francotirador",
+   "type": "kill",
+   "count": 100,
+   "prize": 25000,
+   "target": "any",
+   "killType": "kill",
+   "difficult": "doubleKill",
+   "weaponNature": "sniper_rifle"
+  },
+  {
+   "name": "NÉMESIS",
+   "description": "Haz 75 dobles disparos a la cabeza",
+   "type": "kill",
+   "count": 75,
+   "prize": 23000,
+   "target": "any",
+   "killType": "headshot",
+   "difficult": "doubleHeadshot"
+  },
+  {
+   "name": "VETERANO",
+   "description": "Haz 100 PROKills",
+   "type": "kill",
+   "count": 100,
+   "prize": 30000,
+   "target": "any",
+   "killType": "kill",
+   "difficult": "prokill"
+  },
+  {
+   "name": "SUPRESOR",
+   "description": "Haz 1000 bajas con ametralladoras",
+   "type": "kill",
+   "count": 1000,
+   "prize": 7000,
+   "target": "any",
+   "killType": "kill",
+   "weaponNature": "machinegun"
+  },
+  {
+   "name": "RECONOCIMIENTO",
+   "description": "Haz 450 bajas con subfusiles",
+   "type": "kill",
+   "count": 450,
+   "prize": 4000,
+   "target": "any",
+   "killType": "kill",
+   "weaponNature": "automatic_pistol"
+  },
+  {
+   "name": "EL REY",
+   "description": "Clasificado",
+   "type": "kill",
+   "count": 30,
+   "prize": 37000,
+   "target": "any",
+   "killType": "headshot",
+   "difficult": "storm",
+   "lastClip": true
+  },
+  {
+   "name": "JUGADOR",
+   "description": "Gana una partida",
+   "type": "matchResult",
+   "count": 1,
+   "prize": 300,
+   "MatchResultInfo": "FirstPlace"
+  },
+  {
+   "name": "MERCENARIO",
+   "description": "Mata a 50 enemigos",
+   "type": "kill",
+   "count": 50,
+   "prize": 500,
+   "target": "any",
+   "killType": "kill"
+  },
+  {
+   "name": "ESTRELLA OSCURA",
+   "description": "Clasificado",
+   "type": "kill",
+   "count": 150,
+   "prize": 7500,
+   "target": "any",
+   "killType": "longshot",
+   "weaponNature": "pistol"
+  },
+  {
+   "name": "CRUZ DE PICAS",
+   "description": "Clasificado",
+   "type": "kill",
+   "count": 200,
+   "prize": 10000,
+   "target": "any",
+   "killType": "kill",
+   "lastClip": true
+  },
+  {
+   "name": "EXPERTO DE 3.ª CLASE",
+   "description": "Combate durante 24 horas",
+   "type": "onlineTime",
+   "timeNeeded_Seconds": 86400,
+   "prize": 5000
+  },
+  {
+   "name": "EXPERTO DE 2.ª CLASE",
+   "description": "Combate durante 100 horas",
+   "type": "onlineTime",
+   "timeNeeded_Seconds": 360000,
+   "prize": 10000
+  },
+  {
+   "name": "EXPERTO DE 1.ª CLASE",
+   "description": "Combate durante 300 horas",
+   "type": "onlineTime",
+   "timeNeeded_Seconds": 1080000,
+   "prize": 40000
+  },
+  {
+   "name": "EXPERTO EN GLOCK",
+   "description": "Haz 200 disparos a la cabeza con la Glock 18",
+   "type": "kill",
+   "count": 200,
+   "prize": 7000,
+   "target": "any",
+   "killType": "headshot",
+   "weaponsId": [
+    2
+   ]
+  },
+  {
+   "name": "EXPERTO EN RAGING JUDGE",
+   "description": "Haz 100 disparos a la cabeza con el Raging Judge",
+   "type": "kill",
+   "count": 200,
+   "prize": 7000,
+   "target": "any",
+   "killType": "headshot",
+   "weaponsId": [
+    14
+   ]
+  },
+  {
+   "name": "EXPERTO EN MP5SD6",
+   "description": "Haz 200 disparos a la cabeza con el MP5SD6",
+   "type": "kill",
+   "count": 200,
+   "prize": 8000,
+   "target": "any",
+   "killType": "headshot",
+   "weaponsId": [
+    15
+   ]
+  },
+  {
+   "name": "EXPERTO EN AKMS",
+   "description": "Haz 200 disparos a la cabeza con el AKMS",
+   "type": "kill",
+   "count": 200,
+   "prize": 10000,
+   "target": "any",
+   "killType": "headshot",
+   "weaponsId": [
+    27
+   ]
+  },
+  {
+   "name": "EXPERTO EN TKPD",
+   "description": "Haz 200 disparos a la cabeza con la TKPD",
+   "type": "kill",
+   "count": 200,
+   "prize": 13000,
+   "target": "any",
+   "killType": "headshot",
+   "weaponsId": [
+    13
+   ]
+  },
+  {
+   "name": "EXPERTO EN SR3M VIKHR",
+   "description": "Haz 200 disparos a la cabeza con el SR3M",
+   "type": "kill",
+   "count": 200,
+   "prize": 15000,
+   "target": "any",
+   "killType": "headshot",
+   "weaponsId": [
+    9
+   ]
+  },
+  {
+   "name": "EXPERTO EN TKPD SNIPER",
+   "description": "Haz 200 disparos lejanos con la TKPD-S",
+   "type": "kill",
+   "count": 200,
+   "prize": 19000,
+   "target": "any",
+   "killType": "longshot",
+   "weaponsId": [
+    20
+   ]
+  },
+  {
+   "name": "EXPERTO EN MK14 EBR",
+   "description": "Haz 200 disparos a la cabeza con el MK14 EBR",
+   "type": "kill",
+   "count": 200,
+   "prize": 10000,
+   "target": "any",
+   "killType": "headshot",
+   "weaponsId": [
+    22
+   ]
+  },
+  {
+   "name": "EXPERTO EN PERNACH",
+   "description": "Haz 200 disparos a la cabeza con la Pernach",
+   "type": "kill",
+   "count": 200,
+   "prize": 9000,
+   "target": "any",
+   "killType": "headshot",
+   "weaponsId": [
+    17
+   ]
+  },
+  {
+   "name": "EXPERTO EN EBR SNIPER",
+   "description": "Haz 200 disparos a la cabeza con el EBR Sniper",
+   "type": "kill",
+   "count": 200,
+   "prize": 12500,
+   "target": "any",
+   "killType": "headshot",
+   "weaponsId": [
+    23
+   ]
+  },
+  {
+   "name": "EXPERTO EN AS VAL",
+   "description": "Haz 200 disparos a la cabeza con el AS VAL Kobra",
+   "type": "kill",
+   "count": 200,
+   "prize": 18000,
+   "target": "any",
+   "killType": "headshot",
+   "weaponsId": [
+    24
+   ]
+  },
+  {
+   "name": "EXPERTO EN GSH-18",
+   "description": "Haz 200 disparos a la cabeza con la Gsh-18",
+   "type": "kill",
+   "count": 200,
+   "prize": 10000,
+   "target": "any",
+   "killType": "headshot",
+   "weaponsId": [
+    32
+   ]
+  },
+  {
+   "name": "EXPERTO EN AEK",
+   "description": "Haz 200 disparos a la cabeza",
+   "type": "kill",
+   "count": 400,
+   "prize": 10000,
+   "target": "any",
+   "killType": "headshot",
+   "weaponsId": [
+    45
+   ]
+  },
+  {
+   "name": "EXPERTO EN DESERT EAGLE",
+   "description": "Haz 200 disparos a la cabeza",
+   "type": "kill",
+   "count": 200,
+   "prize": 10000,
+   "target": "any",
+   "killType": "headshot",
+   "weaponsId": [
+    50
+   ]
+  },
+  {
+   "name": "EXPERTO EN DT SRS",
+   "description": "Haz 400 disparos lejanos",
+   "type": "kill",
+   "count": 400,
+   "prize": 10000,
+   "target": "any",
+   "killType": "longshot",
+   "weaponsId": [
+    37
+   ]
+  },
+  {
+   "name": "EXPERTO EN DT SRS mk.2",
+   "description": "Haz 400 disparos a la cabeza",
+   "type": "kill",
+   "count": 400,
+   "prize": 10000,
+   "target": "any",
+   "killType": "headshot",
+   "weaponsId": [
+    40
+   ]
+  },
+  {
+   "name": "EXPERTO EN ENFORCER",
+   "description": "Haz 400 disparos a la cabeza",
+   "type": "kill",
+   "count": 400,
+   "prize": 10000,
+   "target": "any",
+   "killType": "headshot",
+   "weaponsId": [
+    46
+   ]
+  },
+  {
+   "name": "EXPERTO EN G36C",
+   "description": "Haz 400 disparos a la cabeza",
+   "type": "kill",
+   "count": 400,
+   "prize": 10000,
+   "target": "any",
+   "killType": "headshot",
+   "weaponsId": [
+    53
+   ]
+  },
+  {
+   "name": "EXPERTO EN P90 DEVGRU",
+   "description": "Haz 400 disparos a la cabeza",
+   "type": "kill",
+   "count": 400,
+   "prize": 10000,
+   "target": "any",
+   "killType": "headshot",
+   "weaponsId": [
+    52
+   ]
+  },
+  {
+   "name": "EXPERTO EN PMM-12",
+   "description": "Haz 200 disparos a la cabeza",
+   "type": "kill",
+   "count": 200,
+   "prize": 10000,
+   "target": "any",
+   "killType": "headshot",
+   "weaponsId": [
+    43
+   ]
+  },
+  {
+   "name": "EXPERTO EN USP Match",
+   "description": "Haz 300 disparos lejanos",
+   "type": "kill",
+   "count": 300,
+   "prize": 10000,
+   "target": "any",
+   "killType": "longshot",
+   "weaponsId": [
+    42
+   ]
+  },
+  {
+   "name": "EXPERTO EN MP5SD SPEC",
+   "description": "Haz 500 disparos a la cabeza",
+   "type": "kill",
+   "count": 500,
+   "prize": 50000,
+   "target": "any",
+   "killType": "headshot",
+   "weaponsId": [
+    48
+   ]
+  },
+  {
+   "name": "SONARMANÍACO",
+   "description": "Detecta a 2000 enemigos con el sonar",
+   "type": "sonarDetection",
+   "count": 2000,
+   "prize": 15000
+  },
+  {
+   "name": "MORTEROMANÍACO",
+   "description": "Mata a 500 enemigos con ataques de mortero",
+   "type": "kill",
+   "count": 500,
+   "prize": 10000,
+   "killType": "kill",
+   "weaponNature": "mortar"
+  },
+  {
+   "name": "ASESINO CUÁDRUPLE DE I CLASE",
+   "description": "Haz 150 bajas cuádruples",
+   "type": "kill",
+   "count": 150,
+   "prize": 20000,
+   "target": "any",
+   "killType": "kill",
+   "difficult": "quadkill"
+  },
+  {
+   "name": "ASESINO CUÁDRUPLE DE II CLASE",
+   "description": "Haz 750 bajas cuádruples",
+   "type": "kill",
+   "count": 750,
+   "prize": 75000,
+   "target": "any",
+   "killType": "kill",
+   "difficult": "quadkill"
+  },
+  {
+   "name": "MAESTRO DEL CUCHILLO",
+   "description": "Haz 75 bajas dobles con cuchillo",
+   "type": "kill",
+   "count": 75,
+   "prize": 70000,
+   "target": "any",
+   "killType": "kill",
+   "difficult": "doubleKill",
+   "weaponNature": "knife"
+  },
+  {
+   "name": "ASESINO DE VIP",
+   "description": "Haz 400 bajas de VIP",
+   "type": "kill",
+   "count": 400,
+   "prize": 20000,
+   "target": "any",
+   "killType": "kill",
+   "difficult": "vipkill"
+  },
+  {
+   "name": "NÉMESIS II",
+   "description": "Haz 400 dobles disparos a la cabeza",
+   "type": "kill",
+   "count": 400,
+   "prize": 35000,
+   "target": "any",
+   "killType": "kill",
+   "difficult": "doubleHeadshot"
+  },
+  {
+   "name": "ÁNGEL DE LA MUERTE II",
+   "description": "Haz 3500 disparos lejanos con fusiles de francotirador",
+   "type": "kill",
+   "count": 3500,
+   "prize": 35000,
+   "target": "any",
+   "killType": "longshot",
+   "weaponNature": "sniper_rifle"
+  },
+  {
+   "name": "SERPIENTE PLATEADA",
+   "description": "Clasificado",
+   "type": "kill",
+   "count": 40,
+   "prize": 35000,
+   "target": "any",
+   "killType": "kill",
+   "difficult": "trippleKill",
+   "atDeath": true
+  },
+  {
+   "name": "EXPERTO DE VERDAD",
+   "description": "Juega en línea durante 1000 horas",
+   "type": "onlineTime",
+   "timeNeeded_Seconds": 3600000,
+   "prize": 40000
+  },
+  {
+   "name": "NÉMESIS III",
+   "description": "Haz 700 dobles disparos a la cabeza",
+   "type": "kill",
+   "count": 700,
+   "prize": 95000,
+   "target": "any",
+   "killType": "kill",
+   "difficult": "doubleHeadshot"
+  },
+  {
+   "name": "PROKILLER DE I CLASE",
+   "description": "Haz 2000 ProKills",
+   "type": "kill",
+   "count": 2000,
+   "prize": 150000,
+   "target": "any",
+   "killType": "kill",
+   "difficult": "prokill"
+  },
+  {
+   "name": "PROKILLER DE II CLASE",
+   "description": "Haz 1000 PROKills",
+   "type": "kill",
+   "count": 1000,
+   "prize": 75000,
+   "target": "any",
+   "killType": "kill",
+   "difficult": "prokill"
+  },
+  {
+   "name": "PROKILLER DE III CLASE",
+   "description": "Haz 300 PROKills",
+   "type": "kill",
+   "count": 300,
+   "prize": 40000,
+   "target": "any",
+   "killType": "kill",
+   "difficult": "prokill"
+  },
+  {
+   "name": "ESTRELLA DEL DRAGÓN",
+   "description": "Clasificado",
+   "type": "kill",
+   "count": 30,
+   "prize": 100000,
+   "target": "any",
+   "killType": "headshot",
+   "difficult": "storm",
+   "atDeath": true,
+   "lastClip": true
+  }
+ ]
+}

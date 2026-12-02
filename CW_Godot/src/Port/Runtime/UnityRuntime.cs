@@ -32,6 +32,11 @@ namespace CW.Port
 
 		public static IEnumerable<MonoBehaviour> Behaviours => s_Behaviours;
 
+		static readonly Stack<List<Component>> s_SnapPool = new();
+		static readonly Dictionary<MethodInfo, ParameterInfo[]> s_Params = new();
+		/// m.GetParameters(), cached (read-only: callers must not change the array)
+		internal static ParameterInfo[] Params(MethodInfo m) { if (!s_Params.TryGetValue(m, out var p)) s_Params[m] = p = m.GetParameters(); return p; }
+		static int ParamCount(MethodInfo m) => Params(m).Length;
 		internal static MethodInfo Method(Type t, string name)
 		{
 			if (!s_Methods.TryGetValue((t, name), out var m))
@@ -197,6 +202,31 @@ namespace CW.Port
 		public static Object[] FindObjectsOfType(Type type, bool includeInactive = false)
 		{
 			if (!typeof(Component).IsAssignableFrom(type) || type.IsInterface) return FindObjectsOfTypeScan(type, includeInactive);
+			var found = new List<Object>();
+			FindComponentsOfType(type, includeInactive, found);
+			var arr = (Object[])Array.CreateInstance(type, found.Count);
+			for (int i = 0; i < found.Count; i++) arr[i] = found[i];
+			return arr;
+		}
+		/// FindObjectsOfType's result appended to a caller's list (HOTSPOTS H11b: per-frame callers reuse one list instead
+		/// of a new array). Component types only.
+		internal static void FindComponentsOfType(Type type, bool includeInactive, List<Object> found)
+		{
+			var e = TypeList(type);
+			int dead = 0;
+			foreach (var c in e.all)
+			{
+				var g = c.m_GameObject;
+				if (c.m_Destroyed || g == null || g.m_Destroyed) { dead++; continue; }
+				if (g.m_IsPrefabAsset || !(includeInactive || g.activeInHierarchy)) continue;
+				found.Add(c);
+			}
+			if (dead > 64 && dead > e.all.Count / 2) e.all.RemoveAll(c => c.m_Destroyed || c.m_GameObject == null || c.m_GameObject.m_Destroyed);
+		}
+		/// every live component of the type in scene-scan order (s_Objects, then component order), rebuilt only after a
+		/// component of the type (or a subtype) was created; destroyed / inactive entries are filtered by the readers
+		static (long stamp, List<Component> all) TypeList(Type type)
+		{
 			long st = s_TypeStamp.TryGetValue(type, out var v) ? v : 0;
 			if (!s_FindAll.TryGetValue(type, out var e) || e.stamp != st)
 			{
@@ -209,19 +239,7 @@ namespace CW.Port
 				}
 				s_FindAll[type] = e = (st, list);
 			}
-			var found = new List<Object>(e.all.Count);
-			int dead = 0;
-			foreach (var c in e.all)
-			{
-				var g = c.m_GameObject;
-				if (c.m_Destroyed || g == null || g.m_Destroyed) { dead++; continue; }
-				if (g.m_IsPrefabAsset || !(includeInactive || g.activeInHierarchy)) continue;
-				found.Add(c);
-			}
-			if (dead > 64 && dead > e.all.Count / 2) e.all.RemoveAll(c => c.m_Destroyed || c.m_GameObject == null || c.m_GameObject.m_Destroyed);
-			var arr = (Object[])Array.CreateInstance(type, found.Count);
-			for (int i = 0; i < found.Count; i++) arr[i] = found[i];
-			return arr;
+			return e;
 		}
 		static Object[] FindObjectsOfTypeScan(Type type, bool includeInactive)
 		{
@@ -245,11 +263,29 @@ namespace CW.Port
 		// perf: the game polls singletons with FindObjectOfType every frame (SingletoneComponent.Instance); the scan result is
 		// reused while the scene is unchanged (same result as a new scan)
 		static readonly Dictionary<Type, (Object o, long comp, long hier)> s_FindOne = new();
+		/// CW_FIND_CHECK=1: every FindObjectOfType by type list is compared with the full scan (counts in the [cw-churn] line)
+		internal static readonly bool s_FindCheck = System.Environment.GetEnvironmentVariable("CW_FIND_CHECK") == "1";
+		internal static long s_FindChecked, s_FindMismatch;
 		public static Object FindObjectOfType(Type type)
 		{
 			// exact: reused only while no object/component was created and nothing was activated, re-parented or destroyed
 			if (s_FindOne.TryGetValue(type, out var hit) && hit.comp == s_CompStamp && hit.hier == GameObject.s_HierStamp) return hit.o;
-			var r = FindObjectOfTypeScan(type);
+			// HOTSPOTS H30: a component type takes the first active entry of its per-type list (the same object the scene scan
+			// finds first: the list is in scan order and rebuilt when such a component is created), so creating unrelated
+			// objects (bullets, effects) no longer forces a scan of every GameObject
+			Object r;
+			if (typeof(Component).IsAssignableFrom(type) && !type.IsInterface)
+			{
+				r = null;
+				foreach (var c in TypeList(type).all)
+				{
+					var g = c.m_GameObject;
+					if (c.m_Destroyed || g == null || g.m_Destroyed || g.m_IsPrefabAsset || !g.activeInHierarchy) continue;
+					r = c; break;
+				}
+				if (s_FindCheck) { var scan = FindObjectOfTypeScan(type); s_FindChecked++; if (!ReferenceEquals(scan, r)) { s_FindMismatch++; if (s_FindMismatch <= 5) CW.Port.Log.Warning($"[find-check] {type.Name}: list {r} scan {scan}"); } }
+			}
+			else r = FindObjectOfTypeScan(type);
 			s_FindOne[type] = (r, s_CompStamp, GameObject.s_HierStamp);
 			return r;
 		}
@@ -348,7 +384,7 @@ namespace CW.Port
 			CW.Port.Routine.RunAll(false);
 			// Animation updates run next on their AnimationHost nodes (priority 550, REWRITE 3.5b), then FrameParticles
 		}
-		internal static void FrameParticles() => ParticleSystem.TickAll(CW.Port.GameTime.deltaTime);
+		internal static void FrameParticles() { CW.Port.AnimationBatch.Flush(); ParticleSystem.TickAll(CW.Port.GameTime.deltaTime); }
 		internal static void FrameEnd()
 		{
 			CW.Net.GameNet.SendStates();
@@ -386,17 +422,25 @@ namespace CW.Port
 		internal static int SendMessage(GameObject go, string method, object value, bool require)
 		{
 			int hits = 0;
-			foreach (var c in go.m_Components.ToArray())
-				if (c is MonoBehaviour mb && Method(mb.GetType(), method) is MethodInfo m)
-				{
-					hits++;
-					try
+			// perf (HOTSPOTS H06): the component snapshot comes from a pool (receivers may add/remove components or send
+			// messages themselves), and the parameter count is cached per method instead of GetParameters() per call
+			var snap = s_SnapPool.Count > 0 ? s_SnapPool.Pop() : new List<Component>();
+			snap.AddRange(go.m_Components);
+			try
+			{
+				foreach (var c in snap)
+					if (c is MonoBehaviour mb && Method(mb.GetType(), method) is MethodInfo m)
 					{
-						var r = m.Invoke(mb, m.GetParameters().Length == 0 ? null : new[] { value });
-						if (r is CW.Port.Routine rt) CW.Port.Routine.Start(mb, rt, method);
+						hits++;
+						try
+						{
+							var r = m.Invoke(mb, ParamCount(m) == 0 ? null : new[] { value });
+							if (r is CW.Port.Routine rt) CW.Port.Routine.Start(mb, rt, method);
+						}
+						catch (TargetInvocationException ex) { CW.Port.Log.Exception(ex.InnerException ?? ex); }
 					}
-					catch (TargetInvocationException ex) { CW.Port.Log.Exception(ex.InnerException ?? ex); }
-				}
+			}
+			finally { snap.Clear(); s_SnapPool.Push(snap); }
 			if (hits == 0 && require) CW.Port.Log.Error($"SendMessage: object {go.name} doesn't have receiver for message \"{method}\"");
 			return hits;
 		}

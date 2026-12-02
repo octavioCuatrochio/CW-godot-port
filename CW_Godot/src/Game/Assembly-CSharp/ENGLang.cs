@@ -1274,6 +1274,7 @@ internal class ENGLang : BaseLanguage
 		Language = "Language";
 		RusLanguage = "Russian";
 		EngLanguage = "English";
+		EspLanguage = "Spanish";
 		SavePassword = "Save\npassword";
 		AreYouSure = "ARE YOU SURE?";
 		AwardsHints = new string[16]

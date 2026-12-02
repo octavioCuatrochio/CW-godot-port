@@ -98,10 +98,26 @@ namespace CW.Port
 			{
 				var m2 = mesh;
 				s_RuntimeMeshes[mesh] = list = new List<MeshFilter>();
-				mesh.Changed += () => { if (s_RuntimeMeshes.TryGetValue(m2, out var l)) foreach (var f in l.ToArray()) BindRuntimeMesh(f); };
+				mesh.Changed += () => MeshChanged(m2);   // perf (HOTSPOTS H05): rebound once per frame, see FlushChangedMeshes
 			}
 			if (!list.Contains(mf)) list.Add(mf);
 			BindRuntimeMesh(mf);
+		}
+		// perf (HOTSPOTS H05): a script sets several arrays per edit (DecalSystem: vertices, normals, uv, tangents; tracers:
+		// vertices, uv, colors32), and each set fired a full upload + rebind. Now the edits of a frame are collected and each
+		// mesh is uploaded and rebound once, at the end of the frame before the cameras render (CWBoot.AfterFrame), so the
+		// frame shows the same final geometry. Insertion order is kept, so the meshes bind in the order they first changed.
+		static readonly List<Mesh> s_ChangedOrder = new();
+		static readonly HashSet<Mesh> s_ChangedSet = new();
+		static void MeshChanged(Mesh m) { if (s_ChangedSet.Add(m)) s_ChangedOrder.Add(m); }
+		internal static void FlushChangedMeshes()
+		{
+			for (int i = 0; i < s_ChangedOrder.Count; i++)   // a bind cannot edit a mesh, but index-based in case one is added
+			{
+				var m = s_ChangedOrder[i];
+				if (s_RuntimeMeshes.TryGetValue(m, out var l)) for (int j = 0; j < l.Count; j++) { var f = l[j]; BindRuntimeMesh(f); }
+			}
+			s_ChangedOrder.Clear(); s_ChangedSet.Clear();
 		}
 		static void BindRuntimeMesh(MeshFilter mf)
 		{

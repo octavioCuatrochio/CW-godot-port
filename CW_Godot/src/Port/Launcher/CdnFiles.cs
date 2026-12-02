@@ -60,7 +60,7 @@ namespace CW.Port
 			}
 			catch (Exception e)
 			{
-				Error = "File list unreadable: " + e.Message;
+				Error = SpanishText.L("File list unreadable: ") + e.Message;
 				return false;
 			}
 		}
@@ -81,7 +81,7 @@ namespace CW.Port
 						Interlocked.Increment(ref Checked);
 					}
 				}
-				catch (Exception ex) { Error = "Check failed: " + ex.Message; }
+				catch (Exception ex) { Error = SpanishText.L("Check failed: ") + ex.Message; }
 				Missing = missing;
 				Busy = false;
 			});
@@ -116,7 +116,7 @@ namespace CW.Port
 					await Task.WhenAll(workers);
 				}
 				catch (OperationCanceledException) { }
-				catch (Exception ex) { Error = "Download failed: " + ex.Message; }
+				catch (Exception ex) { Error = SpanishText.L("Download failed: ") + ex.Message; }
 				Busy = false;
 			});
 		}

@@ -1199,24 +1199,15 @@ internal class RadarGUI : Form, CW.UI.INativeDraw
 		ui.EndGroup();
 	}
 
+	private static readonly Predicate<EnemyRadarPosition> s_NotVisibleHit = h => !h.Visible;
+	private static readonly Predicate<HotspotRadarState> s_NotVisibleSpot = h => !h.Visible;
+
 	public override void OnUpdate()
 	{
-		for (int i = 0; i < hits.Count; i++)
-		{
-			if (!hits[i].Visible)
-			{
-				hits.RemoveAt(i);
-				i = -1;
-			}
-		}
-		for (int j = 0; j < hotspots.Count; j++)
-		{
-			if (!hotspots[j].Visible)
-			{
-				hotspots.RemoveAt(j);
-				j = -1;
-			}
-		}
+		// perf (HOTSPOTS H18): one pass each; the original restarted its scan after every removal (O(n^2)). Same survivors
+		// in the same order: Visible reads a time curve, constant within the frame.
+		hits.RemoveAll(s_NotVisibleHit);
+		hotspots.RemoveAll(s_NotVisibleSpot);
 	}
 
 	private void DrawRotatePoint(Vector3 position, float rotation, Texture2D icon)

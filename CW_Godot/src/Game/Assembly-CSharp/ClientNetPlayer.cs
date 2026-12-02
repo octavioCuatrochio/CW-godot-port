@@ -178,6 +178,7 @@ internal class ClientNetPlayer : BaseRpcNetPlayer
 			Prediction.AddServer(_entity.lastPacket);
 			if (Prediction.NeedMoveDrop)
 			{
+				CW.Net.GameNet.Stat.MoveDrops++;
 				EventFactory.Call("ShowConnectionProblem");
 			}
 			if (Prediction.NeedFullUpdate)
@@ -188,6 +189,7 @@ internal class ClientNetPlayer : BaseRpcNetPlayer
 		PacketNum++;
 		int v = 0;
 		stream.Serialize(ref v);
+		CW.Net.GameNet.Stat.Update(v, stream.halfPing);
 		if (PacketNum != v && _packetLossTimer < CW.Port.GameTime.time)
 		{
 			_packetLossTimer = CW.Port.GameTime.time + 1f;

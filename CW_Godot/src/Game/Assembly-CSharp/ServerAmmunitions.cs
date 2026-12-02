@@ -38,6 +38,7 @@ internal class ServerAmmunitions : BaseAmmunitions
 	protected override void SingleAttack(WeaponNature nature, BaseWeapon weapon = null)
 	{
 		base.SingleAttack(nature, weapon);
+		CW.Bots.BotManager.OnShot(serverPlayer, nature, weaponEquiped ? CurrentWeapon : null);
 		List<eRaycastHit> list = new List<eRaycastHit>();
 		Ray ray = default;
 		CW.Port.Random.seed = player.Ammo.state.randomSeed;
