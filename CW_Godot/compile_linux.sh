@@ -12,11 +12,17 @@
 #   - Godot's .NET export templates for that version   -> ~/.local/share/godot/export_templates/<ver>.stable.mono
 # Needs curl and unzip (asks the package manager for them with sudo if missing).
 #
-# The game's assets (assets/, data/, levels/) are not in git: compile from a working copy that has them. The export is
+# The game's assets (assets/, data/unity/) are not in git: without them it builds, without the game's own pictures. The export is
 # big (several GB): keep ~15 GB free. The first run imports the whole project, which takes a long time.
+# Everything it prints also goes to compile_logs_linux.txt next to this script (replaced on each run).
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 cd "$here"
+log="$here/compile_logs_linux.txt"
+exec > >(tee "$log") 2>&1
+tee_pid=$!
+echo "[compile] $(date '+%Y-%m-%d %H:%M:%S') compile_linux.sh $*  (log: $log)"
+trap 'rc=$?; [ $rc -ne 0 ] && echo "[compile] failed (exit $rc), see $log"; exec >&- 2>&-; wait $tee_pid 2>/dev/null' EXIT
 
 mode=release
 [ "${1:-}" = debug ] && mode=debug
@@ -24,6 +30,12 @@ ver=$(sed -nE 's/.*Godot\.NET\.Sdk\/([0-9.]+).*/\1/p' CWRecomp.csproj | head -1)
 [ -n "$ver" ] || { echo "can't read the Godot version from CWRecomp.csproj" >&2; exit 1; }
 tools="$here/.tools"
 say() { echo "[compile] $*"; }
+
+# The game's assets are not in git (made from the original client by _tools). The build works without them, but then
+# the game has no original pictures, fonts or levels of its own (the launcher still converts the CDN levels).
+for d in assets data/unity; do
+  [ -d "$d" ] || say "note: $here/$d is missing: the build won't include the game's own pictures/fonts/levels (HISTORY.md, _tools)"
+done
 
 need_pkg() {   # need_pkg <command> : installs the package of the same name with the system's package manager
   command -v "$1" >/dev/null && return
@@ -81,9 +93,10 @@ if [ ! -f "$tpl/linux_release.x86_64" ]; then
 fi
 
 # --- compile ---
-[ -d assets ] && [ -d data/unity ] || say "warning: assets/ or data/unity/ is missing: the build will lack the game's assets"
 say "building the C# code"
-dotnet build CWRecomp.csproj -c "$([ $mode = debug ] && echo Debug || echo ExportRelease)" -v quiet -nologo
+# Debug is the build the Godot editor loads (.godot/mono/temp/bin/Debug); without it the import can't create the CWBoot
+# autoload ("script is not compiling"). The export builds its own ExportDebug/ExportRelease.
+dotnet build CWRecomp.csproj -c Debug -v quiet -nologo
 say "importing the project (slow the first time)"
 "$GODOT" --headless --path "$here" --import
 out="$here/build/linux"

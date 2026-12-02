@@ -46,6 +46,16 @@ namespace CW.Port.Bundles
 
 		internal static void Run(string dir)
 		{
+			// CW_CLIENT_EXPORT=<output root>: the client's data files under <dir> (mainData, sharedassets0.assets) -> project
+			// settings + splash scene (ClientExport), as the launcher does after taking them out of the installer
+			if (Environment.GetEnvironmentVariable("CW_CLIENT_EXPORT") is { Length: > 0 } clientOut)
+			{
+				var ex = new LevelExporter(clientOut);
+				ClientExport.Run(ex, clientOut, dir);
+				ex.SaveIndex();
+				Godot.GD.Print($"[convert] client data -> {clientOut}: scenes {ex.Files}, textures {ex.Textures}, json assets {ex.Json}, skipped {ex.Skipped}");
+				return;
+			}
 			// CW_INNO_EXE=<CWClient_Install.exe>: list the installer and extract the client data files into <dir>
 			if (Environment.GetEnvironmentVariable("CW_INNO_EXE") is { Length: > 0 } exe)
 			{

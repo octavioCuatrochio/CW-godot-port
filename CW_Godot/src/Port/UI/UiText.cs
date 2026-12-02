@@ -13,9 +13,10 @@ namespace CW.UI
 	{
 		// MainGUI serialized fonts (ui_refs.py MainGUI): fontDNC57, fontMicra; fontTahoma is a Unity font asset without a
 		// font file (the IMGUI path draws it with Godot's fallback font); skin font = GUIskin m_Font
-		static readonly G.Font s_DNC57 = G.GD.Load<G.Font>("res://assets/fonts/DNC57_0.otf");
-		static readonly G.Font s_Micra = G.GD.Load<G.Font>("res://assets/fonts/korataki_0.ttf");
-		static readonly G.Font s_Skin = G.GD.Load<G.Font>("res://assets/fonts/DNC57_0.otf");
+		// (res://assets is not in git, UiAssets: DNC57 falls back to the launcher's copy, Micra to Godot's fallback font)
+		static readonly G.Font s_DNC57 = UiAssets.Font("res://assets/fonts/DNC57_0.otf", "res://launcherAssets/fonts/DNC57_0.otf");
+		static readonly G.Font s_Micra = UiAssets.Font("res://assets/fonts/korataki_0.ttf");
+		static readonly G.Font s_Skin = s_DNC57;
 		public static G.Font DNC57 => s_DNC57;
 		public static G.Font Micra => s_Micra;
 		public static G.Font Tahoma => G.ThemeDB.FallbackFont;

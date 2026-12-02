@@ -1,8 +1,8 @@
-[gd_resource type="Theme" load_steps=3 format=3]
+[gd_resource type="Theme" load_steps=2 format=3]
 
 ; GUIskin.guiskin m_label (data/unity/MonoBehaviour/GUIskin.guiskin.json): font DNC57_0, fontSize 14, padding
 ; left 0 right 0 top 3 bottom 3, wordWrap 1. Line spacing 0: the IMGUI path lays lines out at the font height.
-[ext_resource type="FontFile" path="res://assets/fonts/DNC57_0.otf" id="1_dnc"]
+; The label font (DNC57_0) is set by UiAssets.ApplyTheme: res://assets is not in git.
 
 [sub_resource type="StyleBoxEmpty" id="label_pad"]
 content_margin_left = 0.0
@@ -13,5 +13,4 @@ content_margin_bottom = 3.0
 [resource]
 Label/constants/line_spacing = 0
 Label/font_sizes/font_size = 14
-Label/fonts/font = ExtResource("1_dnc")
 Label/styles/normal = SubResource("label_pad")

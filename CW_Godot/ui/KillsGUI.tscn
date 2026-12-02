@@ -1,112 +1,7 @@
-[gd_scene load_steps=108 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://src/Port/UI/KillsView.cs" id="1"]
 [ext_resource type="Theme" path="res://ui/cw_theme.tres" id="2"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_pm.png" id="3"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_aps.png" id="4"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_glock.png" id="5"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_kedr.png" id="6"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_mp5.png" id="7"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_kac.png" id="8"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_ij.png" id="9"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_usp.png" id="10"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_p226.png" id="11"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_vihr.png" id="12"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_bizon.png" id="13"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_scar.png" id="14"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_rpk74.png" id="15"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_tkpd.png" id="16"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_RJ.png" id="17"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_mp5sd6.png" id="18"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_wilson.png" id="19"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_pernach.png" id="20"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_sr2m.png" id="21"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_hk416c.png" id="22"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_tkpds.png" id="23"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_sv98.png" id="24"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_m14cqb.png" id="25"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_m14s.png" id="26"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_val.png" id="27"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_benelli.png" id="28"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_mr133.png" id="29"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_akms.png" id="30"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_beretta.png" id="31"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_python.png" id="32"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_scorpion.png" id="33"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_saiga.png" id="34"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_gsh.png" id="35"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_rfb.png" id="36"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_vltor.png" id="37"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_ksg.png" id="38"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_pdr.png" id="39"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_dtsrs.png" id="40"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_akms_gold.png" id="41"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_ak105.png" id="42"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_dtsrs2.png" id="43"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_vss.png" id="44"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_uspm.png" id="45"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_pmm.png" id="46"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_rpkp.png" id="47"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_aek.png" id="48"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_enf.png" id="49"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_m40.png" id="50"]
-[ext_resource type="Texture2D" path="res://assets/textures/spec_mp5sd.png" id="51"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_p90.png" id="52"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_de.png" id="53"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_sphinx.png" id="54"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_p90prem.png" id="55"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_g36.png" id="56"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_9a.png" id="57"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_ak12.png" id="58"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_iar.png" id="59"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_mp7.png" id="60"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_sks.png" id="61"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_kriss.png" id="62"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_mosin.png" id="63"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_pph.png" id="64"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_tt.png" id="65"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_svu.png" id="66"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_t5000.png" id="67"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_spas.png" id="68"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_noveske.png" id="69"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_glock17.png" id="70"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_val2.png" id="71"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_sw.png" id="72"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_scarh.png" id="73"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_aug.png" id="74"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_rpd.png" id="75"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_vihlop.png" id="76"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_saigafa.png" id="77"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_ak74.png" id="78"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_acr.png" id="79"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_417.png" id="80"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_fnp.png" id="81"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_x95.png" id="82"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_pechen.png" id="83"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_vityaz.png" id="84"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_grach.png" id="85"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_svd.png" id="86"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_ump45.png" id="87"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_mdr.png" id="88"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_an94.png" id="89"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_awm.png" id="90"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_1911.png" id="91"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_uzi.png" id="92"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_sa58.png" id="93"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_ij43c.png" id="94"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_thor.png" id="95"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_mpx.png" id="96"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_fseven.png" id="97"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_hk243.png" id="98"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_qbu.png" id="99"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_mdrc.png" id="100"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_aksu.png" id="101"]
-[ext_resource type="Texture2D" path="res://assets/textures/self_baka.png" id="102"]
-[ext_resource type="Texture2D" path="res://assets/textures/support_mortar.png" id="103"]
-[ext_resource type="Texture2D" path="res://assets/textures/knife_1.png" id="104"]
-[ext_resource type="Texture2D" path="res://assets/textures/headshot.png" id="105"]
-[ext_resource type="Texture2D" path="res://assets/textures/weap_grenade.png" id="106"]
-[ext_resource type="Texture2D" path="res://assets/textures/killer_back.png" id="107"]
 
 [node name="KillsGUI" type="Control"]
 layout_mode = 3
@@ -118,8 +13,10 @@ grow_vertical = 2
 mouse_filter = 2
 theme = ExtResource("2")
 script = ExtResource("1")
-Background = ExtResource("107")
-KillMethods = Array[Texture2D]([ExtResource("3"), ExtResource("4"), ExtResource("5"), ExtResource("6"), ExtResource("7"), ExtResource("8"), ExtResource("9"), ExtResource("10"), ExtResource("11"), ExtResource("12"), ExtResource("13"), ExtResource("14"), ExtResource("15"), ExtResource("16"), ExtResource("17"), ExtResource("18"), ExtResource("19"), ExtResource("20"), ExtResource("21"), ExtResource("22"), ExtResource("23"), ExtResource("24"), ExtResource("25"), ExtResource("26"), ExtResource("27"), ExtResource("28"), ExtResource("29"), ExtResource("30"), ExtResource("31"), ExtResource("32"), ExtResource("33"), ExtResource("34"), ExtResource("35"), ExtResource("36"), ExtResource("37"), ExtResource("38"), ExtResource("39"), ExtResource("40"), ExtResource("41"), ExtResource("42"), ExtResource("43"), ExtResource("44"), ExtResource("45"), ExtResource("46"), ExtResource("47"), ExtResource("48"), ExtResource("49"), ExtResource("50"), ExtResource("51"), ExtResource("52"), ExtResource("53"), ExtResource("54"), ExtResource("55"), ExtResource("56"), ExtResource("57"), ExtResource("58"), ExtResource("59"), ExtResource("60"), ExtResource("61"), ExtResource("62"), ExtResource("63"), ExtResource("64"), ExtResource("65"), ExtResource("66"), ExtResource("67"), ExtResource("68"), ExtResource("69"), ExtResource("70"), ExtResource("71"), ExtResource("72"), ExtResource("73"), ExtResource("74"), ExtResource("75"), ExtResource("76"), ExtResource("77"), ExtResource("78"), ExtResource("79"), ExtResource("80"), ExtResource("81"), ExtResource("82"), ExtResource("83"), ExtResource("84"), ExtResource("85"), ExtResource("86"), ExtResource("87"), ExtResource("88"), ExtResource("89"), ExtResource("90"), ExtResource("91"), ExtResource("92"), ExtResource("93"), ExtResource("94"), ExtResource("95"), ExtResource("96"), ExtResource("97"), ExtResource("98"), ExtResource("99"), ExtResource("100"), ExtResource("101"), ExtResource("102"), ExtResource("102"), ExtResource("102"), ExtResource("102"), ExtResource("102"), ExtResource("102"), ExtResource("102"), ExtResource("102"), ExtResource("102"), ExtResource("102"), ExtResource("102"), ExtResource("102"), ExtResource("102"), ExtResource("102"), ExtResource("102"), ExtResource("102"), ExtResource("102"), ExtResource("102"), ExtResource("102"), ExtResource("102"), ExtResource("102"), ExtResource("102"), ExtResource("102"), ExtResource("103"), ExtResource("102"), ExtResource("104"), ExtResource("105"), ExtResource("106"), ExtResource("102")])
+metadata/cw_assets = {
+"Background": "res://assets/textures/killer_back.png",
+"KillMethods": ["res://assets/textures/weap_pm.png", "res://assets/textures/weap_aps.png", "res://assets/textures/weap_glock.png", "res://assets/textures/weap_kedr.png", "res://assets/textures/weap_mp5.png", "res://assets/textures/weap_kac.png", "res://assets/textures/weap_ij.png", "res://assets/textures/weap_usp.png", "res://assets/textures/weap_p226.png", "res://assets/textures/weap_vihr.png", "res://assets/textures/weap_bizon.png", "res://assets/textures/weap_scar.png", "res://assets/textures/weap_rpk74.png", "res://assets/textures/weap_tkpd.png", "res://assets/textures/weap_RJ.png", "res://assets/textures/weap_mp5sd6.png", "res://assets/textures/weap_wilson.png", "res://assets/textures/weap_pernach.png", "res://assets/textures/weap_sr2m.png", "res://assets/textures/weap_hk416c.png", "res://assets/textures/weap_tkpds.png", "res://assets/textures/weap_sv98.png", "res://assets/textures/weap_m14cqb.png", "res://assets/textures/weap_m14s.png", "res://assets/textures/weap_val.png", "res://assets/textures/weap_benelli.png", "res://assets/textures/weap_mr133.png", "res://assets/textures/weap_akms.png", "res://assets/textures/weap_beretta.png", "res://assets/textures/weap_python.png", "res://assets/textures/weap_scorpion.png", "res://assets/textures/weap_saiga.png", "res://assets/textures/weap_gsh.png", "res://assets/textures/weap_rfb.png", "res://assets/textures/weap_vltor.png", "res://assets/textures/weap_ksg.png", "res://assets/textures/weap_pdr.png", "res://assets/textures/weap_dtsrs.png", "res://assets/textures/weap_akms_gold.png", "res://assets/textures/weap_ak105.png", "res://assets/textures/weap_dtsrs2.png", "res://assets/textures/weap_vss.png", "res://assets/textures/weap_uspm.png", "res://assets/textures/weap_pmm.png", "res://assets/textures/weap_rpkp.png", "res://assets/textures/weap_aek.png", "res://assets/textures/weap_enf.png", "res://assets/textures/weap_m40.png", "res://assets/textures/spec_mp5sd.png", "res://assets/textures/weap_p90.png", "res://assets/textures/weap_de.png", "res://assets/textures/weap_sphinx.png", "res://assets/textures/weap_p90prem.png", "res://assets/textures/weap_g36.png", "res://assets/textures/weap_9a.png", "res://assets/textures/weap_ak12.png", "res://assets/textures/weap_iar.png", "res://assets/textures/weap_mp7.png", "res://assets/textures/weap_sks.png", "res://assets/textures/weap_kriss.png", "res://assets/textures/weap_mosin.png", "res://assets/textures/weap_pph.png", "res://assets/textures/weap_tt.png", "res://assets/textures/weap_svu.png", "res://assets/textures/weap_t5000.png", "res://assets/textures/weap_spas.png", "res://assets/textures/weap_noveske.png", "res://assets/textures/weap_glock17.png", "res://assets/textures/weap_val2.png", "res://assets/textures/weap_sw.png", "res://assets/textures/weap_scarh.png", "res://assets/textures/weap_aug.png", "res://assets/textures/weap_rpd.png", "res://assets/textures/weap_vihlop.png", "res://assets/textures/weap_saigafa.png", "res://assets/textures/weap_ak74.png", "res://assets/textures/weap_acr.png", "res://assets/textures/weap_417.png", "res://assets/textures/weap_fnp.png", "res://assets/textures/weap_x95.png", "res://assets/textures/weap_pechen.png", "res://assets/textures/weap_vityaz.png", "res://assets/textures/weap_grach.png", "res://assets/textures/weap_svd.png", "res://assets/textures/weap_ump45.png", "res://assets/textures/weap_mdr.png", "res://assets/textures/weap_an94.png", "res://assets/textures/weap_awm.png", "res://assets/textures/weap_1911.png", "res://assets/textures/weap_uzi.png", "res://assets/textures/weap_sa58.png", "res://assets/textures/weap_ij43c.png", "res://assets/textures/weap_thor.png", "res://assets/textures/weap_mpx.png", "res://assets/textures/weap_fseven.png", "res://assets/textures/weap_hk243.png", "res://assets/textures/weap_qbu.png", "res://assets/textures/weap_mdrc.png", "res://assets/textures/weap_aksu.png", "res://assets/textures/self_baka.png", "res://assets/textures/self_baka.png", "res://assets/textures/self_baka.png", "res://assets/textures/self_baka.png", "res://assets/textures/self_baka.png", "res://assets/textures/self_baka.png", "res://assets/textures/self_baka.png", "res://assets/textures/self_baka.png", "res://assets/textures/self_baka.png", "res://assets/textures/self_baka.png", "res://assets/textures/self_baka.png", "res://assets/textures/self_baka.png", "res://assets/textures/self_baka.png", "res://assets/textures/self_baka.png", "res://assets/textures/self_baka.png", "res://assets/textures/self_baka.png", "res://assets/textures/self_baka.png", "res://assets/textures/self_baka.png", "res://assets/textures/self_baka.png", "res://assets/textures/self_baka.png", "res://assets/textures/self_baka.png", "res://assets/textures/self_baka.png", "res://assets/textures/self_baka.png", "res://assets/textures/support_mortar.png", "res://assets/textures/self_baka.png", "res://assets/textures/knife_1.png", "res://assets/textures/headshot.png", "res://assets/textures/weap_grenade.png", "res://assets/textures/self_baka.png"]
+}
 
 [node name="Row" type="Control" parent="."]
 layout_mode = 0
@@ -137,9 +34,11 @@ offset_left = 260
 offset_top = 16
 offset_right = 520
 offset_bottom = 32
-texture = ExtResource("107")
 expand_mode = 1
 mouse_filter = 2
+metadata/cw_assets = {
+"texture": "res://assets/textures/killer_back.png"
+}
 
 [node name="Headshot" type="TextureRect" parent="Row"]
 layout_mode = 0
@@ -147,9 +46,11 @@ offset_left = 355
 offset_top = 14
 offset_right = 373
 offset_bottom = 34
-texture = ExtResource("105")
 expand_mode = 1
 mouse_filter = 2
+metadata/cw_assets = {
+"texture": "res://assets/textures/headshot.png"
+}
 
 [node name="Weapon" type="TextureRect" parent="Row"]
 layout_mode = 0

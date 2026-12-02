@@ -61,8 +61,10 @@ namespace CW.Port
 			{
 				string json = name switch { "splash" => "Levels/splash.unity.json", _ => $"Scenes/buildplayer-{name}.unity.json" };
 				// a level the in-game converter wrote (HISTORY.md (CONVERTER)) wins over the shipped data
-				// used only when asked for (CW_CONVERTED_ROOT) or when every bundle is converted (UnityLoader.UseConverted)
-				string conv = !UnityLoader.UseConverted ? null : $"data/unity/maps/{name}/Scenes/buildplayer-{name}.unity.json";
+				// used when asked for (CW_CONVERTED_ROOT), when every bundle is converted (UnityLoader.UseConverted), or when the
+				// build has no copy of its own (a build without data/unity: the splash scene comes from the client's mainData)
+				bool shipped = G.FileAccess.FileExists("res://data/unity/" + json) || WebScene(name) != null;
+				string conv = UnityLoader.ConvertedRoot == null || (!UnityLoader.UseConverted && shipped) ? null : $"data/unity/maps/{name}/Scenes/buildplayer-{name}.unity.json";
 				if (conv != null && System.IO.File.Exists(System.IO.Path.Combine(UnityLoader.ConvertedRoot, conv)))
 				{
 					CW.Port.App.isLoadingLevel = true;

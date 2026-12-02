@@ -730,7 +730,7 @@ void fragment() {
 			else if (missing == 0)
 			{
 				SetStatus(m_FilesStatus, SpanishText.F("All {0} game files are installed ({1}).", m_Files.Total, Mb(m_Files.TotalBytes)), Green);
-				if (!CW.Port.Bundles.ConvertedMarker.Complete || !CW.Port.Bundles.ConvertRun.ClientFilesPresent()) { StartConvert(); return; }
+				if (!CW.Port.Bundles.ConvertedMarker.Complete || !CW.Port.Bundles.ConvertRun.ClientDataReady()) { StartConvert(); return; }
 			}
 			else SetStatus(m_FilesStatus, SpanishText.F("{0} of {1} game files are missing ({2} to download).", missing, m_Files.Total, Mb(m_Files.MissingBytes)), Gold);
 			m_FilesDetail.Text = m_Files.Root;

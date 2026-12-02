@@ -95,6 +95,8 @@ namespace CW.Port.Bundles
 		public readonly Dictionary<int, TypeNode> Types = new();   // by type id (= class id in format 9)
 		public readonly List<ObjectInfo> Objects = new();
 		public readonly List<External> Externals = new();
+		/// per-object trees that replace the type's (stripped files: a MonoBehaviour's tree depends on its script, ClientTypes)
+		public readonly Dictionary<long, TypeNode> ObjectTypes = new();
 		public byte[] Buf; public int DataOffset;
 
 		public static SerializedFile Read(string name, byte[] buf)
@@ -142,7 +144,7 @@ namespace CW.Port.Bundles
 			return n;
 		}
 
-		public TypeNode TypeOf(ObjectInfo o) => Types.TryGetValue(o.TypeID, out var t) ? t : null;
+		public TypeNode TypeOf(ObjectInfo o) => ObjectTypes.TryGetValue(o.PathID, out var ot) ? ot : Types.TryGetValue(o.TypeID, out var t) ? t : null;
 		public BinReader ObjectReader(ObjectInfo o) => new BinReader(Buf, DataOffset + o.ByteStart, BigEndian);
 	}
 }

@@ -11,13 +11,15 @@ namespace CW.UI
 	/// Style backgrounds: the built-in textures the styles point to (data/unity/builtin_gameskin/<pathID>.png, same tool).
 	public static class BuiltinSkin
 	{
-		const string Path = "res://data/unity/builtin_gameskin.json";
+		/// shipped (res://data/unity/...) or made by the launcher's converter (ClientExport)
+		static string Path => CW.Port.Bundles.ClientExport.Resolve(CW.Port.Bundles.ClientExport.GameSkinPath);
 
 		public static UiSkin Load()
 		{
 			var skin = new UiSkin();
-			if (!G.FileAccess.FileExists(Path)) { G.GD.PushError($"[ui] {Path} missing: run _tools/extract_builtin_gameskin.py"); return skin; }
-			using var doc = JsonDocument.Parse(G.FileAccess.GetFileAsString(Path));
+			string path = Path;
+			if (path == null) { G.GD.PushError("[ui] builtin_gameskin.json missing: the launcher makes it from the client's files"); return skin; }
+			using var doc = JsonDocument.Parse(G.FileAccess.GetFileAsString(path));
 			foreach (var p in typeof(UiSkin).GetProperties())
 				if (p.PropertyType == typeof(UiStyle) && p.CanWrite && doc.RootElement.TryGetProperty(p.Name, out var js))
 					p.SetValue(skin, Style(js));
@@ -59,14 +61,14 @@ namespace CW.UI
 		static Texture2D Background(int pathId)
 		{
 			if (s_Textures.TryGetValue(pathId, out var t)) return t;
-			string path = $"res://data/unity/builtin_gameskin/{pathId}.png";
+			string path = CW.Port.Bundles.ClientExport.Resolve($"{CW.Port.Bundles.ClientExport.GameSkinTexDir}/{pathId}.png");
 			t = null;
-			if (G.FileAccess.FileExists(path))
+			if (path != null)
 			{
 				t = new Texture2D(2, 2);
 				if (!t.LoadImage(G.FileAccess.GetFileAsBytes(path))) t = null;
 			}
-			else G.GD.PushError($"[ui] {path} missing: run _tools/extract_builtin_gameskin.py");
+			else G.GD.PushError($"[ui] built-in skin texture {pathId} missing");
 			return s_Textures[pathId] = t;
 		}
 

@@ -11,16 +11,33 @@ rem   - Godot .NET editor, the version in CWRecomp.csproj  -> CW_Godot\.tools\ (
 rem   - Godot's .NET export templates for that version    -> %APPDATA%\Godot\export_templates\<ver>.stable.mono
 rem Needs Windows 10 1803 or later (curl.exe and tar.exe come with it).
 rem
-rem The game's assets (assets\, data\, levels\) are not in git: compile from a working copy that has them. The export
+rem The game's assets (assets\, data\unity\) are not in git: without them it builds, without the game's own pictures. The export
 rem is big (several GB): keep ~15 GB free. The first run imports the whole project, which takes a long time.
+rem Everything it prints also goes to compile_logs_win.txt next to this script (replaced on each run).
+
+rem Batch has no tee: run this script again with its output piped through PowerShell, which shows each line and
+rem writes it to the log (UTF-8). The exit code is read back from the log's last line.
+if not defined CW_COMPILE_LOGGED (
+  set "CW_COMPILE_LOGGED=1"
+  call "%~f0" %* 2>&1 | powershell -NoProfile -Command "$w = New-Object IO.StreamWriter('%~dp0compile_logs_win.txt', $false, (New-Object Text.UTF8Encoding $false)); try { $input | ForEach-Object { $_; $w.WriteLine($_); $w.Flush() } } finally { $w.Close() }"
+  set "CW_COMPILE_LOGGED="
+  findstr /b /c:"[compile] done:" "%~dp0compile_logs_win.txt" >nul && exit /b 0
+  echo [compile] see %~dp0compile_logs_win.txt
+  exit /b 1
+)
 setlocal EnableExtensions EnableDelayedExpansion
+echo [compile] %DATE% %TIME% compile_windows.bat %*  (log: %~dp0compile_logs_win.txt)
 cd /d "%~dp0"
 set "HERE=%CD%"
 set "TOOLS=%HERE%\.tools"
 
 set "MODE=release"
-set "CONF=ExportRelease"
-if /i "%~1"=="debug" ( set "MODE=debug" & set "CONF=Debug" )
+if /i "%~1"=="debug" set "MODE=debug"
+
+rem The game's assets are not in git (made from the original client by _tools). The build works without them, but
+rem then the game has no original pictures, fonts or levels of its own (the launcher still converts the CDN levels).
+if not exist "assets\" echo [compile] note: %HERE%\assets is missing: the build won't include the game's own pictures/fonts/levels
+if not exist "data\unity\" echo [compile] note: %HERE%\data\unity is missing: the build won't include the game's own pictures/fonts/levels
 
 rem Godot version from CWRecomp.csproj (Sdk="Godot.NET.Sdk/4.7.2")
 set "VER="
@@ -72,10 +89,10 @@ if not exist "%TPL%\windows_release_x86_64.exe" (
 )
 
 rem --- compile ---
-if not exist "assets" echo [compile] warning: assets\ is missing: the build will lack the game's assets
-if not exist "data\unity" echo [compile] warning: data\unity\ is missing: the build will lack the game's assets
 echo [compile] building the C# code
-dotnet build CWRecomp.csproj -c %CONF% -v quiet -nologo || goto :fail
+rem Debug is the build the Godot editor loads (.godot\mono\temp\bin\Debug); without it the import can't create the
+rem CWBoot autoload ("script is not compiling"). The export builds its own ExportDebug/ExportRelease.
+dotnet build CWRecomp.csproj -c Debug -v quiet -nologo || goto :fail
 echo [compile] importing the project (slow the first time)
 "%GODOT%" --headless --path "%HERE%" --import || goto :fail
 set "OUT=%HERE%\build\windows"

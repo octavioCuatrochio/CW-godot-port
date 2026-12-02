@@ -26,8 +26,8 @@ namespace CW.Port.Bundles
 		public LevelExporter(string root)
 		{
 			m_Root = root;
-			// the project's custom tags (TagManager); the dev build ships them in data/project_settings.json
-			try { var ps = JsonNode.Parse(Godot.FileAccess.GetFileAsString("res://data/project_settings.json")); JsonExporter.CustomTags = ps?["tags"]?.AsArray().Select(x => (string)x).ToList() ?? new(); } catch { }
+			// the project's custom tags (TagManager): data/project_settings.json, shipped by the dev build or made by ClientExport
+			try { var ps = JsonNode.Parse(CW.Port.ProjectSettingsData.ReadText() ?? "{}"); JsonExporter.CustomTags = ps?["tags"]?.AsArray().Select(x => (string)x).ToList() ?? new(); } catch { }
 			string ip = Path.Combine(root, "data/unity/guid_index.json");
 			m_Index = new(File.Exists(ip) ? JsonNode.Parse(File.ReadAllText(ip))!.AsObject().ToDictionary(kv => kv.Key, kv => kv.Value!.AsObject().DeepClone().AsObject()) : new());
 			string np = Path.Combine(root, "data/webbundles/names.json");
@@ -52,7 +52,16 @@ namespace CW.Port.Bundles
 		public void ExportLevel(string map, UnityWebBundle b, Action<string, double> progress = null)
 		{
 			var files = b.Files.Select(e => SerializedFile.Read(e.Name, b.FileBytes(e))).ToList();
-			var scene = files.FirstOrDefault(f => !f.Name.EndsWith(".sharedAssets", StringComparison.OrdinalIgnoreCase));
+			ExportLevel(map, files, files.FirstOrDefault(f => !f.Name.EndsWith(".sharedAssets", StringComparison.OrdinalIgnoreCase)), progress);
+		}
+
+		/// Unity's global managers (PlayerSettings, InputManager, TagManager, ...): in the client's mainData beside level 0's
+		/// objects, not part of the scene
+		static readonly HashSet<int> s_GlobalManagers = new() { 5, 6, 11, 13, 30, 47, 55, 71, 78, 94, 98, 116, 126, 129, 141, 142, 147, 149, 155 };
+
+		/// a level from its scene file and the files of its assets (a level bundle's, or the client's mainData + sharedassets0)
+		public void ExportLevel(string map, List<SerializedFile> files, SerializedFile scene, Action<string, double> progress = null)
+		{
 			NoteExternals(map, files);
 			string area = "maps/" + map;
 			string dataDir = Path.Combine(m_Root, "data/unity", area), assetDir = Path.Combine(m_Root, "assets", area);
@@ -74,7 +83,7 @@ namespace CW.Port.Bundles
 						foreach (var o in f.Objects)
 						{
 							progress?.Invoke(map, (double)++done / total);
-							if (split.Contains(o.PathID)) continue;
+							if (split.Contains(o.PathID) || s_GlobalManagers.Contains(o.ClassID)) continue;
 							var n = TypeTreeReader.Read(f, o);
 							JsonExporter.WriteObject(w, f, o, n, (file, pid) => string.Equals(file, f.Name, StringComparison.OrdinalIgnoreCase) && !split.Contains(pid));
 						}

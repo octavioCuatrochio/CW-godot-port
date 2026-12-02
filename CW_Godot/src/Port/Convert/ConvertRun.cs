@@ -71,6 +71,8 @@ namespace CW.Port.Bundles
 		internal static string ClientDir => Path.Combine(ConvertedMarker.Root, "client");
 		internal static string ClientPath(string dest) => Path.Combine(ClientDir, dest.Replace(@"{app}\", "").Replace('\\', '/'));
 		internal static bool ClientFilesPresent() => ConvertTest.ClientFiles.All(f => File.Exists(ClientPath(f)));
+		/// the client's files are extracted and converted (ClientExport: project settings, splash scene)
+		internal static bool ClientDataReady() => ClientFilesPresent() && ClientExport.Done(ConvertedMarker.Root);
 		static void ExtractClientFiles(string exe)
 		{
 			var setup = InnoSetup.Read(File.ReadAllBytes(exe));
@@ -102,17 +104,40 @@ namespace CW.Port.Bundles
 				foreach (var z in all.Where(b => b.size == 0)) converted[z.path] = 0;
 				try
 				{
+					// the client's own data first (the installer's files -> project settings + splash scene): the levels and
+					// bundles below need its custom tags. Converted before there were tags, their objects lost theirs: again.
+					bool hadSettings = CW.Port.ProjectSettingsData.ReadText() != null;
 					var ex = new LevelExporter(ConvertedMarker.Root);
+					foreach (var (path, size) in installer)
+					{
+						Current = path;
+						bool done = ConvertedMarker.Has(path, size) && ClientFilesPresent() && ClientExport.Done(ConvertedMarker.Root);
+						if (!done)
+							try
+							{
+								if (!ClientFilesPresent() || !ConvertedMarker.Has(path, size)) ExtractClientFiles(Path.Combine(root, path));
+								ClientExport.Run(ex, ConvertedMarker.Root, Path.Combine(ClientDir, "CWClient_Data"));
+								done = true;
+							}
+							catch (Exception e) { Interlocked.Increment(ref Failed); CW.Port.Log.Warning($"[convert] {path}: {e.GetType().Name}: {e.Message}"); }
+						if (done) converted[path] = size; else converted.TryRemove(path, out _);
+						Progress = (double)Interlocked.Increment(ref Done) / Total;
+					}
+					bool retag = !hadSettings && CW.Port.ProjectSettingsData.ReadText() != null;
+					if (retag) CW.Port.Log.Info("[convert] project settings made now: levels and bundles are converted again with their tags");
 					// one job per file, converted in parallel (LevelExporter is thread-safe; files do not reference each other),
 					// largest first so a big level does not end up alone on one thread at the end
 					var jobs = levels.Select(b => (b.path, b.size, kind: 'L')).Concat(assetBundles.Select(b => (b.path, b.size, kind: 'A')))
-						.Concat(webBundles.Select(b => (b.path, b.size, kind: 'W'))).Concat(installer.Select(b => (b.path, b.size, kind: 'I')))
+						.Concat(webBundles.Select(b => (b.path, b.size, kind: 'W')))
 						.OrderByDescending(j => j.size).ToList();
 					Parallel.ForEach(jobs, new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount }, job =>
 					{
 						var (path, size, kind) = job;
 						Current = path;
-						bool done = ConvertedMarker.Has(path, size) && (kind != 'I' || ClientFilesPresent());
+						bool done = ConvertedMarker.Has(path, size) && !(retag && kind != 'W');
+						// converted without tags and since deleted (CdnFiles.RemoveConverted): no longer converted, so the
+						// file check lists it as missing and the launcher downloads and converts it again
+						if (!done && retag && !File.Exists(Path.Combine(root, path))) { converted.TryRemove(path, out _); Progress = (double)Interlocked.Increment(ref Done) / Total; return; }
 						if (!done)
 							try
 							{
@@ -122,7 +147,6 @@ namespace CW.Port.Bundles
 									case 'L': ex.ExportLevel(name, UnityWebBundle.Read(file)); break;
 									case 'A': ex.ExportBundle(name, UnityWebBundle.Read(file)); break;
 									case 'W': ex.ExportWebBundle(name, file); break;
-									case 'I': ExtractClientFiles(file); break;
 								}
 								done = true;
 							}

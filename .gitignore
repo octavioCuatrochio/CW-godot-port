@@ -39,3 +39,5 @@ perf.data*
 # compile_linux.sh / compile_windows.bat: downloaded tools and the exported game
 /CW_Godot/.tools/
 /CW_Godot/build/
+# compile_linux.sh / compile_windows.bat logs
+/CW_Godot/compile_logs_*.txt

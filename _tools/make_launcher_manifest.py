@@ -26,7 +26,7 @@ if mf.exists():
 files = []
 skipped = 0
 for p in sorted(ROOT.rglob("*")):
-    if not p.is_file() or p.name == "missing.txt" or p.name.endswith(".part"):
+    if not p.is_file() or p.name in ("missing.txt", "entities_urls.txt") or p.name.endswith(".part"):
         continue
     rel = p.relative_to(ROOT).as_posix()
     if rel in missing:

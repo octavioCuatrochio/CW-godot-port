@@ -185,8 +185,9 @@ namespace CW.Port
 			get
 			{
 				if (s_Levels != null) return s_Levels;
+				var txt = ProjectSettingsData.ReadText();
+				if (txt == null) return new();   // not converted yet: no levels (asked again later)
 				s_Levels = new();
-				var txt = G.FileAccess.GetFileAsString("res://data/project_settings.json");
 				var d = G.Json.ParseString(txt).AsGodotDictionary();
 				if (d.TryGetValue("quality", out var q))
 				{

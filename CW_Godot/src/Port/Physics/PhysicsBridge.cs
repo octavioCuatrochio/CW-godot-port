@@ -7,9 +7,21 @@ using G = Godot;
 
 namespace CW.Port
 {
-	/// Unity ProjectSettings exported by _tools/export_project_settings.py (res://data/project_settings.json).
+	/// Unity ProjectSettings: res://data/project_settings.json (dev build: _tools/export_project_settings.py), else
+	/// <converted root>/data/project_settings.json (made by the launcher's converter from the client's mainData, ClientExport).
 	internal static class ProjectSettingsData
 	{
+		/// the settings json, shipped or converted; null while neither exists (first start, before the launcher converted)
+		internal static string ReadText()
+		{
+			const string shipped = "res://data/project_settings.json";
+			if (G.FileAccess.FileExists(shipped)) return G.FileAccess.GetFileAsString(shipped);
+			string root = CW.Port.Bundles.ConvertedMarker.Root;
+			string conv = root == null ? null : System.IO.Path.Combine(root, CW.Port.Bundles.ClientExport.SettingsPath);
+			return conv != null && System.IO.File.Exists(conv) ? System.IO.File.ReadAllText(conv) : null;
+		}
+		/// loaded (Load found a settings file)
+		internal static bool Loaded => s_Loaded;
 		public static string[] Layers = new string[32];
 		public static string[] Tags = Array.Empty<string>();
 		/// Unity m_LayerCollisionMatrix: bit j of row i set = layers i and j collide
@@ -18,9 +30,13 @@ namespace CW.Port
 		static bool s_Loaded;
 		public static void Load()
 		{
-			if (s_Loaded) return; s_Loaded = true;
-			var txt = G.FileAccess.GetFileAsString("res://data/project_settings.json");
+			if (s_Loaded) return;
+			// none yet: Unity's defaults stay until the launcher has converted the client's data (CWBoot loads again on boot)
+			var txt = ReadText();
+			if (txt == null) { CW.Port.Log.Warning("[settings] no project_settings.json yet (the launcher makes it from the client's files)"); return; }
+			s_Loaded = true;
 			var d = G.Json.ParseString(txt).AsGodotDictionary();
+			InputAxes.Clear();
 			var layers = d["layers"].AsGodotArray(); for (int i = 0; i < 32; i++) Layers[i] = (string)layers[i];
 			Tags = d["tags"].AsGodotArray().Select(v => (string)v).ToArray();
 			var t = d["time"].AsGodotDictionary(); CW.Port.GameTime.fixedDeltaTime = (float)t["fixedDeltaTime"]; CW.Port.GameTime.maximumDeltaTime = (float)t["maximumDeltaTime"];

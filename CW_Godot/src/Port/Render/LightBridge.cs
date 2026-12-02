@@ -59,9 +59,11 @@ namespace CW.Port
 			CW.Port.RenderCache.Global("cw_lights", s_Tex);
 			// 1024x1 GL_ALPHA16 (uint16 LE) -> R16 image; 64x64 GL_ALPHA (uint8) -> L8 image
 			var at = G.FileAccess.GetFileAsBytes("res://data/unity/builtin_textures/LightTextureB0_atten_1024x1_alpha16.bin");
+			if (at.Length != 2048) at = AttenuationTable();
 			var ai = G.Image.CreateFromData(1024, 1, false, G.Image.Format.Rh, ToHalf(at));
 			CW.Port.RenderCache.Global("cw_atten", G.ImageTexture.CreateFromImage(ai));
 			var ck = G.FileAccess.GetFileAsBytes("res://data/unity/builtin_textures/LightTexture0_spotcookie_64x64_alpha8.bin");
+			if (ck.Length != 4096) ck = SpotCookie();
 			var ci = G.Image.CreateFromData(64, 64, false, G.Image.Format.L8, ck);
 			s_CookieAtlas = G.Image.CreateEmpty(CookieCell * CookieGrid, CookieCell * CookieGrid, false, G.Image.Format.Rgba8);
 			s_CookieAtlas.Fill(new G.Color(1, 1, 1, 1));
@@ -69,6 +71,34 @@ namespace CW.Port
 			s_CookieAtlas.BlitRect(ci, new G.Rect2I(0, 0, 64, 64), new G.Vector2I(0, 0));
 			s_CookieAtlasTex = G.ImageTexture.CreateFromImage(RenderThread.Snap(s_CookieAtlas));
 			CW.Port.RenderCache.Global("cw_spot_cookie", s_CookieAtlasTex);
+		}
+
+		/// Without the captured textures (a build without data/unity/builtin_textures; they came from an apitrace of the
+		/// original client, HISTORY.md 5c): APPROXIMATIONS. Attenuation: Unity 4's light falloff by squared distance d2
+		/// (0..1 over the range): 1 / (1 + 25 d2), faded linearly to 0 from d2 = 0.64 (80% of the range), as uint16.
+		static byte[] AttenuationTable()
+		{
+			var o = new byte[2048];
+			for (int i = 0; i < 1024; i++)
+			{
+				float d2 = i / 1023f, a = 1f / (1f + 25f * d2);
+				if (d2 >= 0.64f) a *= 1f - (d2 - 0.64f) / 0.36f;
+				ushort v = (ushort)Math.Round(Math.Clamp(a, 0f, 1f) * 65535f);
+				o[2 * i] = (byte)v; o[2 * i + 1] = (byte)(v >> 8);
+			}
+			return o;
+		}
+		/// APPROXIMATION of the default spot cookie: a round spot, 1 at the centre falling to 0 at the edge circle
+		static byte[] SpotCookie()
+		{
+			var o = new byte[4096];
+			for (int y = 0; y < 64; y++)
+				for (int x = 0; x < 64; x++)
+				{
+					float dx = (x + 0.5f) / 32f - 1f, dy = (y + 0.5f) / 32f - 1f, d = MathF.Sqrt(dx * dx + dy * dy);
+					o[y * 64 + x] = (byte)Math.Round(Math.Clamp((1f - d) * 2f, 0f, 1f) * 255f);
+				}
+			return o;
 		}
 
 		/// uint16 normalized -> half floats (Godot has no 16-bit UNORM single-channel image format)

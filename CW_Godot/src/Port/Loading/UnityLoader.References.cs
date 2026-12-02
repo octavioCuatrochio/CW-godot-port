@@ -208,7 +208,10 @@ namespace CW.Port
 			if (s_BuiltinShaders == null)
 			{
 				s_BuiltinShaders = new();
-				using var doc = JsonDocument.Parse(G.FileAccess.GetFileAsString("res://data/unity/builtin_shaders.json"));
+				// shipped, or made by the launcher's converter from the client's unity default resources (ClientExport)
+				string path = CW.Port.Bundles.ClientExport.Resolve(CW.Port.Bundles.ClientExport.BuiltinShadersPath);
+				if (path == null) { CW.Port.Log.Warning("[shaders] no builtin_shaders.json: built-in shaders by path ID"); return "builtin:" + fileID; }
+				using var doc = JsonDocument.Parse(G.FileAccess.GetFileAsString(path));
 				foreach (var p in doc.RootElement.EnumerateObject()) s_BuiltinShaders[p.Name] = p.Value.GetProperty("name").GetString();
 			}
 			return s_BuiltinShaders.TryGetValue(fileID, out var n) ? n : "builtin:" + fileID;

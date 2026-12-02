@@ -156,6 +156,7 @@ namespace CW.UI
 			Top.SetAnchorsPreset(G.Control.LayoutPreset.FullRect);
 			layer.AddChild(Top);   // after Root
 			Root.AddChild(new InputTracker { Name = "InputTracker" });
+			UiAssets.ApplyTheme();
 			Add(Root, s_Scenes);
 			Add(Top, s_TopScenes);
 		}
@@ -210,7 +211,9 @@ namespace CW.UI
 			{
 				var scene = G.GD.Load<G.PackedScene>(path);
 				if (scene == null) { G.GD.PushError($"[ui] missing {path}"); continue; }
-				parent.AddChild(scene.Instantiate());
+				var node = scene.Instantiate();
+				UiAssets.Apply(node);   // the res://assets pictures/fonts the scene lists by path
+				parent.AddChild(node);
 			}
 		}
 
