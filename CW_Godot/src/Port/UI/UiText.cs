@@ -15,8 +15,10 @@ namespace CW.UI
 		// font file (the IMGUI path draws it with Godot's fallback font); skin font = GUIskin m_Font
 		// (res://assets is not in git, UiAssets: DNC57 falls back to the launcher's copy, Micra to Godot's fallback font)
 		static readonly G.Font s_DNC57 = UiAssets.Font("res://assets/fonts/DNC57_0.otf", "res://launcherAssets/fonts/DNC57_0.otf");
-		static readonly G.Font s_Micra = UiAssets.Font("res://assets/fonts/korataki_0.ttf");
+		static G.Font s_Micra = UiAssets.Font("res://assets/fonts/korataki_0.ttf");
 		static readonly G.Font s_Skin = s_DNC57;
+		/// Micra again once the launcher converted the data (UiAssets.Retry): at boot on a first start it isn't there yet
+		internal static void Reload() { if (s_Micra == G.ThemeDB.FallbackFont) { s_Micra = UiAssets.Font("res://assets/fonts/korataki_0.ttf"); s_Settings.Clear(); } }
 		public static G.Font DNC57 => s_DNC57;
 		public static G.Font Micra => s_Micra;
 		public static G.Font Tahoma => G.ThemeDB.FallbackFont;

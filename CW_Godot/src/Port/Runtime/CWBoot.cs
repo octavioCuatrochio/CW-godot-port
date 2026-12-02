@@ -132,7 +132,7 @@ namespace CW
 			string level = i >= 0 && i + 1 < args.Length ? args[i + 1] : "splash";
 			// a player's start: the launcher (file check / download, server choice, login) boots the game when they log in
 			if (CW.Port.Launcher.Wanted(args, s_Dedicated, s_LoginPass != null))
-				AddChild(new CW.Port.Launcher { Name = "Launcher", Boot = () => { ProjectSettingsData.Load(); SceneManagerShim.LoadLevel(level, false); } });   // settings: converted by now
+				AddChild(new CW.Port.Launcher { Name = "Launcher", Boot = () => { ProjectSettingsData.Load(); CW.UI.UiAssets.Retry(); SceneManagerShim.LoadLevel(level, false); } });   // settings, UI pictures: converted by now
 			else
 				SceneManagerShim.LoadLevel(level, false);
 			CW.Dev.DevHarness.Instance?.Parse(args);

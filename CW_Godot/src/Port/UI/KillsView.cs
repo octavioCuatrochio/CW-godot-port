@@ -43,7 +43,7 @@ namespace CW.UI
 			m_Form ??= UiRoot.Find<KillsGUI>();
 			OrderKey = Key(1, m_Form);
 			var f = m_Form;
-			bool show = f != null && UiRoot.HudVisible && f.isRendering && !Main.UserInfo.settings.graphics.HideInterface;
+			bool show = f != null && Background != null && KillMethods != null && UiRoot.HudVisible && f.isRendering && !Main.UserInfo.settings.graphics.HideInterface;
 			Visible = show;
 			if (!show) return;
 
