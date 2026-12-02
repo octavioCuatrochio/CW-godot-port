@@ -156,7 +156,7 @@ namespace CW.Port
 		{
 			string h = Hash(bytes);
 			if (s_Unknown.Contains(h)) return WebBundles.Load(h, bytes);
-			if (!s_ByContent.TryGetValue(h, out var name))
+			if (!s_ByContent.TryGetValue(h, out var name) && Directory.Exists(CacheDir))   // no original install (Wine) on this machine: nothing to match
 				foreach (var f in Directory.GetFiles(CacheDir, "*.unity3d")) { if (CacheFileHash(f) == h) { name = Path.GetFileNameWithoutExtension(f); s_ByContent[h] = name; break; } }
 			if (name == null) { s_Unknown.Add(h); return WebBundles.Load(h, bytes); }
 			return LoadBundle(name + ".unity3d");

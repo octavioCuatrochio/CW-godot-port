@@ -13,7 +13,7 @@ config/features=PackedStringArray("4.7", "Forward Plus")
 [rendering]
 
 textures/vram_compression/import_s3tc_bptc=true
-textures/vram_compression/import_etc2_astc=false
+textures/vram_compression/import_etc2_astc=true
 textures/canvas_textures/default_texture_filter=1
 
 [autoload]

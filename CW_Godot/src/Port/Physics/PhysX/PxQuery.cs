@@ -18,7 +18,7 @@ namespace CW.Port.Px
 		static Mode Parse()
 		{
 			string v = Environment.GetEnvironmentVariable("CW_PHYSICS");
-			var args = Godot.OS.GetCmdlineUserArgs();
+			var args = CW.Port.CmdLine.UserArgs;
 			int i = Array.IndexOf(args, "--cw-physics");
 			if (i >= 0 && i + 1 < args.Length) v = args[i + 1];
 			var m = v?.ToLowerInvariant() switch { "physx" => Mode.PhysX, "jolt" or "off" or "godot" => Mode.Jolt, _ => Mode.Auto };

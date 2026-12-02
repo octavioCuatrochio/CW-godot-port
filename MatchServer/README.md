@@ -76,3 +76,51 @@ User=cw
 [Install]
 WantedBy=multi-user.target
 ```
+
+## Android (work in progress: not running yet)
+A match server as an Android app, on the X96 X6 box (Android 11, 4x Cortex-A55, 8 GB) that also runs the master server
+(`../MasterServer/README.md`, Android). State on 2026-12-02: it boots, loads the game data and the `build` level, and
+stops before logging in (open items below). Nothing is started at boot.
+
+**Build** (from `CW_Godot/`, Godot 4.7.2 .NET export templates in `~/.local/share/godot/export_templates/4.7.2.stable.mono`):
+```sh
+export GODOT_ANDROID_KEYSTORE_RELEASE_PATH=~/.local/share/godot/keystores/debug.keystore \
+       GODOT_ANDROID_KEYSTORE_RELEASE_USER=androiddebugkey GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=android
+godot-mono --headless --export-release "Match Server (Android app)" ../MatchServer/build/CWMatchServer.apk   # 105 MB
+godot-mono --headless --export-pack    "Match Server (Android)"     ../MatchServer/build/CWMatchServer.pck   # 5.2 GB
+```
+- The APK holds the engine, the .NET runtime, the game's assemblies and only `main.tscn` + `CWBoot.cs`. Its built-in
+  arguments (preset option `command_line/extra_args`) are `--headless -- --cw-resource-pack <folder>/CWMatchServer.pck
+  --cw-args-file <folder>/server.args`. Code changes need only the APK; the pack only when resources change.
+- Why the split: an APK can't hold 5 GB, and Godot's official templates (release and debug) refuse `--main-pack` from
+  outside the app ("compiled without support for path overrides"), so CWBoot loads the pack itself
+  (`ProjectSettings.LoadResourcePack`) before anything else.
+- Why `server.args`: Android does not hand `am start --esa command_line_params` to Godot (the activity sees no extras),
+  so the game reads its switches from that file (`CW.Port.CmdLine`), including `--cw-env KEY=VALUE` for the account and
+  paths (Android prints the command line to its log; the file stays in the app folder).
+- .NET 9 for this export only (`CWRecomp.csproj`): Godot's prebuilt Android template supports net9.0, not net10.0
+  (the other route is a Gradle build). The game compiles on 9 unchanged. Godot's export also needs `CWRecomp.sln` and
+  `import_etc2_astc=true` (no texture uses VRAM compression, so nothing is re-encoded).
+
+**On the device** (`/storage/emulated/0/Android/data/org.cwremaster.matchserver/files`, the app's own folder):
+`CWMatchServer.pck`, `game/converted` + `game/cdn` (the launcher's install), `game/cdn/Levels/build.unity3d` (the Wine
+cache's `build.unity3d` without its 4-byte version prefix: the box has no original install), `server/archive.jsonl` +
+`server/profile_local.json` (`CW_ARCHIVE_DIR`), `server.args` (written by `android_run.sh`). Copy files there with a
+stream, not `adb push`, which fails in Android/data ("remote fchown failed") and can leave nothing behind:
+`adb exec-in "cat > <path>" < file`, or `tar -cf - dir | adb shell "tar -xf - -C <folder>"`.
+Reinstalling the APK (`adb install -r`) keeps the folder.
+
+**Run:** `./android_run.sh [android.env]` (settings as in `match.env`; `android.env` is private, holds the server
+account `matchserver@local`, listed in the box master's `matchServerAccounts`), `./android_run.sh --stop`. Log:
+`adb logcat -s godot`. The app must stay in the foreground: the box's screensaver and sleep were turned off
+(`settings put secure screensaver_enabled 0`, `svc power stayon true`).
+
+**Measured so far:** archive load ~40 s, the `build` level ~100 s (one frame), then idle at 20 fps with ~1 GB heap.
+
+**Open items** (in order):
+1. Not tested: `LocalContent` listed the Wine cache folder without checking it exists (`/.wine/...` on Android, no
+   HOME) and threw during the login; a `Directory.Exists` guard is in the source, not yet in the installed APK.
+2. Then: login as `matchserver@local`, loading bay7, registering with the master (`/v1/servers`), a client joining
+   over the LAN, frame time with players and bots on the A55 cores.
+3. Rebuilding/deploying is by hand (commands above); a script like `../MasterServer/android_deploy.sh` would help.
+

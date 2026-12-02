@@ -25,9 +25,8 @@ sealed class Config
 	public static Config Load(string dataDir)
 	{
 		string path = Path.Combine(dataDir, "config.json");
-		var opts = new JsonSerializerOptions { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
-		var c = File.Exists(path) ? JsonSerializer.Deserialize<Config>(File.ReadAllText(path), opts) ?? new Config() : new Config();
-		File.WriteAllText(path, JsonSerializer.Serialize(c, opts));   // adds settings new in this version, keeps the rest
+		var c = File.Exists(path) ? JsonSerializer.Deserialize(File.ReadAllText(path), MasterJson.Default.Config) ?? new Config() : new Config();
+		File.WriteAllText(path, JsonSerializer.Serialize(c, MasterJson.Default.Config));   // adds settings new in this version, keeps the rest
 		return c;
 	}
 

@@ -831,7 +831,7 @@ void fragment() {
 			m_ShowGame.Visible = false;
 			if (string.IsNullOrEmpty(m_Email.Text)) m_Email.Text = CW.Port.Prefs.GetString("Login") ?? "";
 			// dev runs only (--cw-launcher, driven by --cw-click / --cw-shot): CW_FILL_EMAIL / CW_FILL_PASS fill the fields
-			if (G.OS.GetCmdlineUserArgs().Contains("--cw-launcher") && System.Environment.GetEnvironmentVariable("CW_FILL_EMAIL") is { Length: > 0 } fe)
+			if (CW.Port.CmdLine.UserArgs.Contains("--cw-launcher") && System.Environment.GetEnvironmentVariable("CW_FILL_EMAIL") is { Length: > 0 } fe)
 			{ m_Email.Text = fe; m_Password.Text = System.Environment.GetEnvironmentVariable("CW_FILL_PASS") ?? ""; }
 			m_HasSavedPass = CW.Port.Prefs.GetInt("SavePass") != 0 && !string.IsNullOrEmpty(CW.Port.Prefs.GetString("Password"));
 			m_Remember.ButtonPressed = CW.Port.Prefs.GetInt("SavePass") != 0;

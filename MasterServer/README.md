@@ -25,6 +25,15 @@ Plain .NET (no ASP.NET runtime needed). `--root` = the repo, for the game data r
 Point the launcher's "Remastered" server (`user://launcher.json`, `address`) at `host:port`. For the internet, put TLS in front (Caddy/nginx reverse proxy): passwords and
 tokens travel in the request bodies/headers.
 
+## On an Android device (ADB)
+`./android_deploy.sh [adb serial]` builds this server for Android (arm64, NativeAOT with the Android NDK in
+`~/Android/Sdk/ndk`) and installs it in `/data/local/tmp/cwmaster` over ADB (no root): the server binary, OpenSSL 3
+(Termux's aarch64 build, hash-checked: Android's own libssl lacks what .NET's crypto needs), the game data
+(`archive.jsonl`, `profile_local.json`, pushed only when changed) and `start.sh`/`stop.sh` (port 8080, all interfaces,
+log `server.log`). `data/` (accounts) is kept across deploys. It is not started at boot: `adb shell
+/data/local/tmp/cwmaster/start.sh`. The files it writes use System.Text.Json source generation (`MasterJson`), which
+NativeAOT needs; keep new JSON code on `JsonNode` or add the type to `MasterJson`.
+
 ## Data (`data/`, private, not in git)
 | file | what |
 |---|---|

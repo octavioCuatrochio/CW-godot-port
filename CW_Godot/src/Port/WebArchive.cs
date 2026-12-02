@@ -26,7 +26,9 @@ namespace CW.Port
 		internal enum Mode { Replay, Record, Server }
 		internal static Mode Current = Mode.Replay;
 		internal static bool Offline => Current != Mode.Record;   // replay and server mode never reach the live servers
-		static readonly string Dir = Godot.ProjectSettings.GlobalizePath("res://data/server");
+		/// data/server of the project (archive.jsonl, profile_local.json); CW_ARCHIVE_DIR elsewhere: an exported build has no
+		/// project folder (the Android match server keeps them in its app folder, MatchServer/README.md, Android)
+		internal static readonly string Dir = System.Environment.GetEnvironmentVariable("CW_ARCHIVE_DIR") is { Length: > 0 } d ? d : Godot.ProjectSettings.GlobalizePath("res://data/server");
 		static string FilePath => Path.Combine(Dir, "archive.jsonl");
 		static readonly string[] Volatile = { "expire", "sig" };
 
@@ -340,7 +342,7 @@ namespace CW.Port
 		/// `?action=idsave` (server, after a match: UserInfo.ToJSON(WPAK:true) = data + stats + class) and `?action=save`
 		/// (client: WPAK:false = data + class) are merged into it per top-level key and written to
 		/// data/server/profile_local.json; `load` and `idload` then return it. (Same reader both ways: UserInfo.Read/Convert.)
-		static readonly string ProfilePath = Godot.ProjectSettings.GlobalizePath("res://data/server/profile_local.json");
+		static readonly string ProfilePath = Path.Combine(WebArchive.Dir, "profile_local.json");
 		static System.Text.Json.Nodes.JsonObject s_Profile;
 		static System.Text.Json.Nodes.JsonObject Profile(string baseUrl)
 		{

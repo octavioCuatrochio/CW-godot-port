@@ -210,7 +210,7 @@ sealed class Rules(Profile profile, GameData g)
 				int? repa = g.RecordedRepa(target);
 				if (repa == null) return Fail("unknown player");
 				d["votes"] = I(d, "votes") - 1;
-				if (d["voteInfo"] is JsonArray vi && int.TryParse(target, out int tid)) vi.Add(tid);
+				if (d["voteInfo"] is JsonArray vi && int.TryParse(target, out int tid)) vi.Add((JsonNode)tid);
 				return Ok(("message", ""), ("new_votes", I(d, "votes")), ("new_repa", repa.Value + Q(q, "vote", 1)));
 			}
 			// SkipContract + PopupGUI: cost (2 / 5 / 25 GP for easy / normal / hard) * max(id, 1); next task of that tier
@@ -324,7 +324,7 @@ sealed class Rules(Profile profile, GameData g)
 				string uid = q.TryGetValue("user_id", out var u) ? u : "";
 				var wl = d["wl_list"] as JsonArray ?? new JsonArray(); d["wl_list"] = wl;
 				var existing = wl.FirstOrDefault(x => x?.ToString() == uid);
-				if (action == "wl_add" && existing == null && uid.Length > 0) wl.Add(uid);
+				if (action == "wl_add" && existing == null && uid.Length > 0) wl.Add((JsonNode)uid);
 				if (action == "wl_remove" && existing != null) wl.Remove(existing);
 				return Ok();
 			}

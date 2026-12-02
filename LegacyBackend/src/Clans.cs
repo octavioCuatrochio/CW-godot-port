@@ -68,7 +68,7 @@ sealed class Clans(IAccounts accounts, GameData g, Archive archive, string world
 						row[k] = info2[k]?.DeepClone();
 					row["did_request"] = requests.Any(r => r?.ToString() == info2["clan_id"]?.ToString());
 					row["order"] = list.Count + 1; row["banned"] = false;
-					list.Add(row);
+					list.Add((JsonNode)row);
 				}
 				j["list"] = list;
 				return j;
@@ -125,7 +125,7 @@ sealed class Clans(IAccounts accounts, GameData g, Archive archive, string world
 				};
 				LocalClans[id.ToString()] = own = new JsonObject { ["claninfo"] = ci, ["members"] = new JsonArray(), ["requests"] = new JsonArray(), ["transactions"] = new JsonArray() };
 				ClanSkills(own, d);
-				own["members"].AsArray().Add(Member(d, me, Leader));
+				own["members"].AsArray().Add((JsonNode)Member(d, me, Leader));
 				Refresh(d, own);
 				return Ok(("new_cr", I(d, "cr")), ("new_gp", I(d, "gp")));
 			}
@@ -234,7 +234,7 @@ sealed class Clans(IAccounts accounts, GameData g, Archive archive, string world
 				var officers = staff["officers"].AsArray();
 				switch (action)
 				{
-					case "assign_officer": if (!officers.Any(o => o?.ToString() == uid)) officers.Add(uid); m["clan_role"] = Officer; break;
+					case "assign_officer": if (!officers.Any(o => o?.ToString() == uid)) officers.Add((JsonNode)uid); m["clan_role"] = Officer; break;
 					case "dismiss_officer": officers.Remove(officers.FirstOrDefault(o => o?.ToString() == uid)); m["clan_role"] = Contractor; break;
 					case "assign_alt_leader": staff["alt_leader"] = uid; m["clan_role"] = Lt; break;
 					case "dismiss_alt_leader": staff["alt_leader"] = null; m["clan_role"] = Contractor; break;
@@ -263,7 +263,7 @@ sealed class Clans(IAccounts accounts, GameData g, Archive archive, string world
 				if (action == "accept_request")
 				{
 					if (ClanOf(ruid) != null) return Fail("already in a clan");
-					var m = r.DeepClone().AsObject(); m["clan_role"] = Contractor; own["members"].AsArray().Add(m); Refresh(d, own);
+					var m = r.DeepClone().AsObject(); m["clan_role"] = Contractor; own["members"].AsArray().Add((JsonNode)m); Refresh(d, own);
 					RequestsOf(ruid).Clear();
 					WithProfile(ruid, od => { Refresh(od, own, ruid); od["clan_requests"] = 0; });
 				}
@@ -279,8 +279,8 @@ sealed class Clans(IAccounts accounts, GameData g, Archive archive, string world
 				var ci = target?["claninfo"] ?? RecordedJson("clan_info", clanId)?["claninfo"] ?? (RecordedJson("list_clans")?["list"] as JsonArray)?.FirstOrDefault(c => c?["clan_id"]?.ToString() == clanId);
 				if (ci == null) return Fail("no such clan");
 				if (ci["max_users"] != null && I(ci, "members_count") >= I(ci, "max_users")) return Fail("no vacancy", 102);
-				requests.Add(clanId); d["clan_requests"] = requests.Count;
-				target?["requests"].AsArray().Add(Member(d, me, Contractor));
+				requests.Add((JsonNode)clanId); d["clan_requests"] = requests.Count;
+				target?["requests"].AsArray().Add((JsonNode)Member(d, me, Contractor));
 				return Ok();
 			}
 			case "revoke_request":
@@ -349,7 +349,7 @@ sealed class Clans(IAccounts accounts, GameData g, Archive archive, string world
 	{
 		if (own["skills"] is JsonArray a) return a;
 		var locked = new JsonArray();
-		if (d["clan_skills"] is JsonArray ps) foreach (var _ in ps) locked.Add(new JsonObject { ["unlocked"] = false, ["rentEnd"] = 0 });
+		if (d["clan_skills"] is JsonArray ps) foreach (var _ in ps) locked.Add((JsonNode)new JsonObject { ["unlocked"] = false, ["rentEnd"] = 0 });
 		own["skills"] = locked;
 		return locked;
 	}

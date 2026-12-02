@@ -14,9 +14,15 @@ namespace CW
 		public override void _EnterTree()
 		{
 			Instance = this;
+			// numbers as the game was written for (1.5, not 1,5): the game and the port parse and print with the current
+			// culture in places. Desktop .NET runs here with the invariant culture; on Android, .NET takes the device's locale
+			System.Globalization.CultureInfo.DefaultThreadCurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
+			System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
+			LoadResourcePacks(CW.Port.CmdLine.UserArgs);   // before anything loads a resource
+			ApplyEnvArgs(CW.Port.CmdLine.UserArgs);   // before anything reads the environment
 			ProjectSettingsData.Load();
 			CW.Port.Texture2D.PixelsSelfTest();   // CW_PIXELS_CHECK=1 only (HOTSPOTS H32)
-			CW.Port.Jobs.Init(G.OS.GetCmdlineUserArgs());   // REWRITE.md: job threads for the frame's parallel stages
+			CW.Port.Jobs.Init(CW.Port.CmdLine.UserArgs);   // REWRITE.md: job threads for the frame's parallel stages
 			UnityRuntime.GodotRoot = this;
 			var world = new G.Node3D { Name = "UnityWorld" };
 			AddChild(world);
@@ -40,13 +46,50 @@ namespace CW
 			LevelLoader.Init();
 			CW.Port.LocalContent.Install();
 			CW.Port.WinePlayerPrefs.Import();
-			CW.Port.WebArchive.Install(G.OS.GetCmdlineUserArgs());
+			CW.Port.WebArchive.Install(CW.Port.CmdLine.UserArgs);
 		}
+		/// `--cw-env KEY=VALUE` and `--cw-env-file PATH` (KEY=VALUE lines, # comments): environment variables for platforms
+		/// that start the game without an environment: the Android match server (MatchServer/android_run.sh starts it with
+		/// `am start ... --esa command_line_params`), which needs CW_LOGIN_EMAIL/PASS, CW_CONVERTED_ROOT, CW_CDN_DIR...
+		/// Secrets go in the file: Android prints the command line to its log.
+		static void ApplyEnvArgs(string[] args)
+		{
+			static void Set(string kv)
+			{
+				int eq = kv.IndexOf('=');
+				if (eq > 0) System.Environment.SetEnvironmentVariable(kv.Substring(0, eq).Trim(), kv.Substring(eq + 1).Trim());
+			}
+			for (int k = 0; k + 1 < args.Length; k++)
+			{
+				if (args[k] == "--cw-env") Set(args[++k]);
+				else if (args[k] == "--cw-env-file")
+				{
+					string path = args[++k];
+					try { foreach (var line in System.IO.File.ReadAllLines(path)) if (!line.TrimStart().StartsWith('#')) Set(line); }
+					catch (Exception e) { G.GD.PrintErr("[boot] --cw-env-file " + path + ": " + e.Message); }
+				}
+			}
+		}
+
+		/// `--cw-resource-pack PATH`: the game's resources from a .pck outside the executable. The Android match server's
+		/// APK holds only main.tscn and this script (export preset "Match Server (Android app)"): the 5 GB of maps can't go
+		/// in an APK, and Godot's official templates refuse `--main-pack` from outside the app (built without path overrides)
+		static void LoadResourcePacks(string[] args)
+		{
+			for (int k = 0; k + 1 < args.Length; k++)
+			{
+				if (args[k] != "--cw-resource-pack") continue;
+				string path = args[++k];
+				bool ok = G.ProjectSettings.LoadResourcePack(path, true);
+				G.GD.Print("[boot] resource pack " + path + (ok ? " loaded" : " could NOT be loaded"));
+			}
+		}
+
 		public override void _Ready()
 		{
 			StartAudioRec();
 			// dev switch: --cw-scene <name> loads one converted scene directly; default = the game's own boot (splash)
-			var args = G.OS.GetCmdlineUserArgs();
+			var args = CW.Port.CmdLine.UserArgs;
 			if (G.DisplayServer.GetName() == "headless")
 			{
 				var eargs = G.OS.GetCmdlineArgs(); int ri = System.Array.IndexOf(eargs, "--resolution");
@@ -105,8 +148,9 @@ namespace CW
 		internal static bool Dedicated => s_Dedicated;
 		static readonly System.Reflection.FieldInfo s_FormsField = typeof(Forms).GetField("forms", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
 		static string s_GameArgs;
-		static readonly string s_LoginEmail = System.Environment.GetEnvironmentVariable("CW_LOGIN_EMAIL") is { Length: > 0 } le ? le : null;
-		static readonly string s_LoginPass = System.Environment.GetEnvironmentVariable("CW_LOGIN_PASS") is { Length: > 0 } lp ? lp : null;
+		// read when first used, not when the class loads: --cw-env / --cw-args-file set them in _EnterTree (Android server)
+		static string s_LoginEmail => System.Environment.GetEnvironmentVariable("CW_LOGIN_EMAIL") is { Length: > 0 } le ? le : null;
+		static string s_LoginPass => System.Environment.GetEnvironmentVariable("CW_LOGIN_PASS") is { Length: > 0 } lp ? lp : null;
 		static readonly System.Reflection.FieldInfo s_PassField = typeof(PopupGUI).GetField("_pass", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
 		static readonly System.Reflection.FieldInfo s_UseHashed = typeof(PopupGUI).GetField("_useHashedPass", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
 		readonly System.Collections.Generic.HashSet<object> m_SeenLog = new();
@@ -149,7 +193,7 @@ namespace CW
 				G.GD.Print($"[cw] dedicated: login sent as {Main.StandaloneMail}");
 			// set after the login (Main.Init must still build the GUI for the login popup) and before Login.OnInitUserSuccess,
 			// which then runs LoadProfile.ServerInit instead of the player's menu
-			if (s_Dedicated && !s_DedicatedSet && ConsoleSeen.ContainsKey("Login Finished") && CW.Port.Object.FindObjectOfType<Peer>() != null) { Peer.Dedicated = true; s_DedicatedSet = true; Main.AddDatabaseRequest<LoadModInfo>(); Main.AddDatabaseRequest<LoadWeaponModsInfo>(); CW.Port.App.NetPaced = !CW.Net.GameNet.Raknet; CW.Port.App.targetFrameRate = CVars.s_tfr; System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency; G.GD.Print($"[cw] dedicated server mode, {CVars.s_tfr} fps, GC {System.Runtime.GCSettings.LatencyMode}"); }   // mod tables: the client fills them from main_load, which the game skips on a dedicated server; without them the server treated no weapon as modable (no mod effects on spread/recoil, unlike the client) and aiming a modded gun threw in Utility.StringToMods (NRE aborts the rest of the tick's player loop)   // REWRITE.md: GC SustainedLowLatency: no blocking full collections while memory allows (one took 680 ms on a 1.8 GB heap, a server stall every player feels); the original dedicated build had Peer._dedicated set from the start, so Globals' init capped it at s_tfr (20 fps; game ticks stay at g_tickrate); the port sets the flag after login, when that init has already taken the client branch (uncapped)
+			if (s_Dedicated && !s_DedicatedSet && ConsoleSeen.ContainsKey("Login Finished") && CW.Port.Object.FindObjectOfType<Peer>() != null) { Peer.Dedicated = true; s_DedicatedSet = true; Main.AddDatabaseRequest<LoadModInfo>(); Main.AddDatabaseRequest<LoadWeaponModsInfo>(); CW.Port.App.NetPaced = !CW.Net.GameNet.Raknet; CW.Port.App.targetFrameRate = CVars.s_tfr; try { System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency; } catch (PlatformNotSupportedException) { }   /* Mono (Android) */ G.GD.Print($"[cw] dedicated server mode, {CVars.s_tfr} fps, GC {System.Runtime.GCSettings.LatencyMode}"); }   // mod tables: the client fills them from main_load, which the game skips on a dedicated server; without them the server treated no weapon as modable (no mod effects on spread/recoil, unlike the client) and aiming a modded gun threw in Utility.StringToMods (NRE aborts the rest of the tick's player loop)   // REWRITE.md: GC SustainedLowLatency: no blocking full collections while memory allows (one took 680 ms on a 1.8 GB heap, a server stall every player feels); the original dedicated build had Peer._dedicated set from the start, so Globals' init capped it at s_tfr (20 fps; game ticks stay at g_tickrate); the port sets the flag after login, when that init has already taken the client branch (uncapped)
 			// dedicated: no player GUI (MainGUI reads Peer.ClientGame.LocalPlayer, which a dedicated server never has)
 			if (s_DedicatedSet && CW.Port.Object.FindObjectOfType<Forms>() is { } fs && s_FormsField.GetValue(fs) is MonoEvented[] all)
 				foreach (var f in all)

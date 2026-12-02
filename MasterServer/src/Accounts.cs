@@ -31,12 +31,11 @@ sealed class Accounts
 	readonly string _path;
 	readonly object _lock = new();
 	readonly List<Account> _all;
-	static readonly JsonSerializerOptions Json = new() { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
 	public Accounts(string dataDir)
 	{
 		_path = Path.Combine(dataDir, "accounts.json");
-		_all = File.Exists(_path) ? JsonSerializer.Deserialize<List<Account>>(File.ReadAllText(_path), Json) ?? new() : new();
+		_all = File.Exists(_path) ? JsonSerializer.Deserialize(File.ReadAllText(_path), MasterJson.Default.ListAccount) ?? new() : new();
 	}
 
 	public static string NormEmail(string email) => (email ?? "").Trim().ToLowerInvariant();
@@ -159,7 +158,7 @@ sealed class Accounts
 	static byte[] Hash(string password, byte[] salt) => Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(password), salt, Iterations, HashAlgorithmName.SHA256, 32);
 	static string Sha(string s) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(s)));
 
-	void Save() => Store.WriteAtomic(_path, JsonSerializer.Serialize(_all, Json));
+	void Save() => Store.WriteAtomic(_path, JsonSerializer.Serialize(_all, MasterJson.Default.ListAccount));
 }
 
 static class Store

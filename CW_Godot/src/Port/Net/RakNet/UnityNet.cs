@@ -26,7 +26,7 @@ namespace CW.Net
 		internal static bool Raknet = RaknetSwitch;
 		static bool TransportSwitch()
 		{
-			var args = GD.OS.GetCmdlineUserArgs();
+			var args = CW.Port.CmdLine.UserArgs;
 			int i = Array.IndexOf(args, "--cw-transport");
 			return i >= 0 && i + 1 < args.Length && args[i + 1] == "raknet";
 		}

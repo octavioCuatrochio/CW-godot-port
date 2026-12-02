@@ -26,7 +26,7 @@ namespace CW.Bots
 		{
 			if (s_Parsed) return;
 			s_Parsed = true;
-			string[] a = G.OS.GetCmdlineUserArgs();
+			string[] a = CW.Port.CmdLine.UserArgs;
 			for (int i = 0; i + 1 < a.Length; i++)
 			{
 				string v = a[i + 1];

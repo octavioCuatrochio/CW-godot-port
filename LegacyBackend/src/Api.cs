@@ -159,9 +159,9 @@ sealed class Api(Archive archive, IAccounts accounts, GameData g, Clans clans, M
 	void Miss(HttpRequest r, string action)
 	{
 		Log.Line($"MISS {r.Method} http://{r.Host}{r.Target} body={Encoding.UTF8.GetString(r.Body.Take(200).ToArray())}");
-		string line = JsonSerializer.Serialize(new Dictionary<string, object> {
+		string line = new System.Text.Json.Nodes.JsonObject {
 			["time"] = DateTime.UtcNow.ToString("o"), ["method"] = r.Method, ["host"] = r.Host, ["path"] = r.Path,
-			["action"] = action ?? "", ["target"] = r.Target, ["body_len"] = r.Body.Length });
+			["action"] = action ?? "", ["target"] = r.Target, ["body_len"] = r.Body.Length }.ToJsonString();
 		lock (_missLock)
 		{
 			Directory.CreateDirectory(Path.GetDirectoryName(missFile));
