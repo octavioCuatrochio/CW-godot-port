@@ -36,9 +36,9 @@ internal class ClanOverview : AbstractClanPage
 			}, new object[1] { text });
 		}
 		ui.DrawTexture(new Rect(25f, 81f, 660f, 25f), ClanSystemWindow.I.Textures.narrowStripe);
-		if (reupdateTimer < (Godot.Time.GetTicksUsec() / 1e6f) && ui.Button(new Rect(653f, 83f, 28f, 23f), string.Empty, ClanSystemWindow.I.Styles.styleJoinRefreshBtn))
+		if (reupdateTimer < (CW.Port.GameTime.realtimeSinceStartup) && ui.Button(new Rect(653f, 83f, 28f, 23f), string.Empty, ClanSystemWindow.I.Styles.styleJoinRefreshBtn))
 		{
-			reupdateTimer = (Godot.Time.GetTicksUsec() / 1e6f) + 5f;
+			reupdateTimer = (CW.Port.GameTime.realtimeSinceStartup) + 5f;
 			refresh = false;
 		}
 		ui.DrawTexture(new Rect(658f, 85f, ClanSystemWindow.I.Textures.refreshIcon.width, ClanSystemWindow.I.Textures.refreshIcon.height), ClanSystemWindow.I.Textures.refreshIcon);

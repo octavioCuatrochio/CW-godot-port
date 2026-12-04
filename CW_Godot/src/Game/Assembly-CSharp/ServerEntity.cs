@@ -99,7 +99,7 @@ internal class ServerEntity : BaseEntity
 	{
 		player.Stats.armstreaksUsed++;
 		await CW.Port.Routine.Start(this, this.WaitForRealTimeSeconds(3f));
-		float endTime = (Godot.Time.GetTicksUsec() / 1e6f) + 20f;
+		float endTime = (CW.Port.GameTime.realtimeSinceStartup) + 20f;
 		if (player.playerInfo.skillUnlocked(Skills.sonar2))
 		{
 			endTime += 20f;
@@ -109,15 +109,15 @@ internal class ServerEntity : BaseEntity
 			endTime += 10f;
 		}
 		state.marker = true;
-		state.sonarTime = (int)(endTime - (Godot.Time.GetTicksUsec() / 1e6f));
-		while (endTime > (Godot.Time.GetTicksUsec() / 1e6f))
+		state.sonarTime = (int)(endTime - (CW.Port.GameTime.realtimeSinceStartup));
+		while (endTime > (CW.Port.GameTime.realtimeSinceStartup))
 		{
 			await CW.Port.Routine.Start(this, this.WaitForRealTimeSeconds(0.5f));
-			state.sonarTime = (int)(endTime - (Godot.Time.GetTicksUsec() / 1e6f));
+			state.sonarTime = (int)(endTime - (CW.Port.GameTime.realtimeSinceStartup));
 			await CW.Port.Routine.Start(this, this.WaitForRealTimeSeconds(0.5f));
-			state.sonarTime = (int)(endTime - (Godot.Time.GetTicksUsec() / 1e6f));
+			state.sonarTime = (int)(endTime - (CW.Port.GameTime.realtimeSinceStartup));
 			await CW.Port.Routine.Start(this, this.WaitForRealTimeSeconds(0.5f));
-			state.sonarTime = (int)(endTime - (Godot.Time.GetTicksUsec() / 1e6f));
+			state.sonarTime = (int)(endTime - (CW.Port.GameTime.realtimeSinceStartup));
 			Peer.ServerGame.SonarTick(player, this, IDs);
 		}
 		Peer.ServerGame.RemoveEntity(this);

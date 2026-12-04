@@ -43,6 +43,9 @@ internal class BaseMoveController : PoolableBehaviour, cwNetworkSerializable
 		set
 		{
 			controllerTransform.position = value;
+			// Unity moves the CharacterController with its transform; the port's PhysicsBridge.SyncAll skips controllers, so
+			// without this the body (collider.bounds, other players' rays) stayed at its old spot until the next Move
+			if (controller != null) CW.Port.PhysicsBridge.SyncTransform(controller);
 			state.pos = value;
 			proxy.position = state.pos;
 		}
@@ -284,7 +287,11 @@ internal class BaseMoveController : PoolableBehaviour, cwNetworkSerializable
 		{
 			state.wind = Vector3.zero;
 		}
+		CW.Port.PhysicsBridge.s_SweepLog = CW.Dev.Oracle.Clock && player?.playerInfo != null && System.Environment.GetEnvironmentVariable("CW_ORACLE_SWEEPPID") == player.playerInfo.playerID.ToString();   // TEMP-CMDLOG
+		if (CW.Port.PhysicsBridge.s_SweepLog) CW.Port.Log.Info($"[sweep] move {CW.Port.GameTime.fixedTime:R} from {controllerTransform.position.x:R} {controllerTransform.position.y:R} {controllerTransform.position.z:R}");   // TEMP-CMDLOG
 		controller.Move(speed * dt);
+		CW.Port.PhysicsBridge.s_SweepLog = false;   // TEMP-CMDLOG
+		if (CW.Dev.Oracle.Clock && System.Environment.GetEnvironmentVariable("CW_ORACLE_CMDLOG") == "1") CW.Port.Log.Info($"[move] {CW.Port.GameTime.fixedTime:R} in {UInput.GetHashCode()}/{player.UInput.GetHashCode()} up {UInput.GetKey(UKeyCode.up)} left {UInput.GetKey(UKeyCode.left)} {player.GetType().Name} {player.name} keys {num:R} {num2:R} grounded {IsGrounded} moveDir {state.moveDir.x:R} {state.moveDir.y:R} {state.moveDir.z:R} motion {(speed * dt).x:R} {(speed * dt).y:R} {(speed * dt).z:R} pos {controllerTransform.position.x:R} {controllerTransform.position.y:R} {controllerTransform.position.z:R}");   // TEMP-CMDLOG
 		state.pos = controllerTransform.position;
 		state.isGrounded = IsGrounded;
 		state.isFly = !IsGrounded;
@@ -316,7 +323,9 @@ internal class BaseMoveController : PoolableBehaviour, cwNetworkSerializable
 	{
 		Bounds bounds = collider.bounds;
 		Vector3 origin = bounds.center - new Vector3(0f, bounds.extents.y, 0f);
-		if (Physics.Raycast(origin, new Vector3(0f, -1f, 0f), out var raycastHit, float.PositiveInfinity))
+		bool hitAny = Physics.Raycast(origin, new Vector3(0f, -1f, 0f), out var raycastHit, float.PositiveInfinity);
+		if (CW.Dev.Oracle.Clock && System.Environment.GetEnvironmentVariable("CW_ORACLE_CMDLOG") == "1") CW.Port.Log.Info($"[ground] {CW.Port.GameTime.fixedTime:R} origin {origin.x:R} {origin.y:R} {origin.z:R} hit {hitAny} dist {(hitAny ? raycastHit.distance : -1f):R} point {(hitAny ? raycastHit.point.y : 0f):R} col {(hitAny && raycastHit.collider != null ? raycastHit.collider.name : "-")}");   // TEMP-CMDLOG
+		if (hitAny)
 		{
 			bool flag = CW.Port.GameTime.fixedTime - _timeSinceLastJump >= 1f;
 			return (double)raycastHit.distance <= 0.5 && flag;

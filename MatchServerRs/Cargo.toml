@@ -1,0 +1,17 @@
+[workspace]
+resolver = "2"
+members = [
+  "crates/cw-data", "crates/cw-physics", "crates/cw-anim", "crates/cw-backend", "crates/cw-game", "crates/cw-bots",
+  "crates/cw-nav", "crates/cw-server", "crates/cw-net",
+]
+
+[workspace.package]
+edition = "2024"
+version = "0.1.0"
+publish = false
+
+# PLAN.md 2.2: no FMA contraction (never set -C target-cpu=native; never call mul_add).
+[profile.release]
+lto = "fat"
+codegen-units = 1
+panic = "abort"

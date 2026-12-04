@@ -24,7 +24,7 @@ internal class ParticleLight : PoolableBehaviour
 
 	public override void OnPoolSpawn()
 	{
-		time = (Godot.Time.GetTicksUsec() / 1e6f);
+		time = (CW.Port.GameTime.realtimeSinceStartup);
 		base.OnPoolSpawn();
 	}
 
@@ -36,7 +36,7 @@ internal class ParticleLight : PoolableBehaviour
 
 	private void Update()
 	{
-		light.range = range.Evaluate((Godot.Time.GetTicksUsec() / 1e6f) - time) * lightRange;
-		light.intensity = alpha.Evaluate((Godot.Time.GetTicksUsec() / 1e6f) - time) * lightIntensity;
+		light.range = range.Evaluate((CW.Port.GameTime.realtimeSinceStartup) - time) * lightRange;
+		light.intensity = alpha.Evaluate((CW.Port.GameTime.realtimeSinceStartup) - time) * lightIntensity;
 	}
 }

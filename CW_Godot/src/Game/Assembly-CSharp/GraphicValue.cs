@@ -27,7 +27,7 @@ internal class GraphicValue
 
 	public void InitTimer(float maxTime)
 	{
-		startTime = (Godot.Time.GetTicksUsec() / 1e6f);
+		startTime = (CW.Port.GameTime.realtimeSinceStartup);
 		prevValue = -1f;
 		xy = new Vector2[2];
 		ref Vector2 reference = ref xy[0];
@@ -38,7 +38,7 @@ internal class GraphicValue
 
 	public void InitFastTimer(float realTime, float requiredTime)
 	{
-		startTime = (Godot.Time.GetTicksUsec() / 1e6f);
+		startTime = (CW.Port.GameTime.realtimeSinceStartup);
 		prevValue = -1f;
 		xy = new Vector2[2];
 		ref Vector2 reference = ref xy[0];
@@ -49,7 +49,7 @@ internal class GraphicValue
 
 	public void ReInitTimer(float maxTime)
 	{
-		startTime = (Godot.Time.GetTicksUsec() / 1e6f);
+		startTime = (CW.Port.GameTime.realtimeSinceStartup);
 		prevValue = -1f;
 		xy = new Vector2[2];
 		ref Vector2 reference = ref xy[0];
@@ -60,7 +60,7 @@ internal class GraphicValue
 
 	public void Init(Vector2[] v)
 	{
-		startTime = (Godot.Time.GetTicksUsec() / 1e6f);
+		startTime = (CW.Port.GameTime.realtimeSinceStartup);
 		prevValue = -1f;
 		xy = new Vector2[v.Length];
 		v.CopyTo(xy, 0);
@@ -125,7 +125,7 @@ internal class GraphicValue
 
 	public float Get()
 	{
-		float num = (Godot.Time.GetTicksUsec() / 1e6f) - startTime;
+		float num = (CW.Port.GameTime.realtimeSinceStartup) - startTime;
 		if (xy.Length == 0)
 		{
 			return -3f;
@@ -147,7 +147,7 @@ internal class GraphicValue
 
 	public float GetTime()
 	{
-		float num = (Godot.Time.GetTicksUsec() / 1e6f) - startTime;
+		float num = (CW.Port.GameTime.realtimeSinceStartup) - startTime;
 		if (xy[xy.Length - 1].x < num)
 		{
 			return -2f;

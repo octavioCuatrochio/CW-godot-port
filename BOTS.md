@@ -1,7 +1,10 @@
 # BOTS.md: server-side bots
 
 How the remaster's bots work, where the code is, how to run and debug them, and what is still open. Code:
-`CW_Godot/src/Port/Bots/` (~2,350 lines, namespace `CW.Bots`). Server setup for operators: `MatchServer/README.md` (Bots).
+`CW_Godot/src/Port/Bots/` (~2,350 lines, namespace `CW.Bots`), ported line for line to the Rust match server in
+`MatchServerRs/crates/cw-game/src/bots/` + `crates/cw-bots` (the server `MatchServer/run.sh` runs; any change goes into both).
+`--cw-bot-seed N` seeds BotManager's and BotSkill's generators (N, N + 1) in both, for comparing runs.
+Server setup for operators: `MatchServer/README.md` (Bots).
 Dated record of the work: `HISTORY.md`, entry "2026-12-01 Server-side bots".
 
 Goal (user's words): realistic, intelligent bots on the remastered server side; behave like CS:GO bots, but smarter.

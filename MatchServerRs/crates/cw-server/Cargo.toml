@@ -1,0 +1,20 @@
+[package]
+name = "cw-server"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "cw-match-server"
+path = "src/main.rs"
+
+[dependencies]
+cw-math = { path = "../cw-math" }
+cw-dotnet = { path = "../cw-dotnet" }
+cw-wire = { path = "../cw-wire" }
+cw-enet = { path = "../cw-enet" }
+cw-game = { path = "../cw-game" }
+cw-anim = { path = "../cw-anim" }
+cw-data = { path = "../cw-data" }
+cw-net = { path = "../cw-net" }
+cw-backend = { path = "../cw-backend" }

@@ -112,13 +112,18 @@ public class Pool : MonoBehaviour
 
 	public void Despawn(PoolItem obj)
 	{
+if (CW.Dev.Oracle.Clock && System.Environment.GetEnvironmentVariable("CW_ORACLE_CMDLOG") == "1" && obj.transform.FindChild("proxy/model") is { } __m0) CW.Port.Log.Info($"[xf] pool start mlocal {__m0.localRotation.eulerAngles}");   // TEMP-CMDLOG
 		Utility.ChangeParent(obj.transform, transform);
+		if (CW.Dev.Oracle.Clock && System.Environment.GetEnvironmentVariable("CW_ORACLE_CMDLOG") == "1" && obj.transform.FindChild("proxy/model") is { } __m1) CW.Port.Log.Info($"[xf] pool after-changeparent mlocal {__m1.localRotation.eulerAngles}");   // TEMP-CMDLOG
 		if (cachedTransform == null)
 		{
 			cachedTransform = new CachedTransform(objects[0].transform);
 		}
 		cachedTransform.Reset(obj.transform);
+		if (CW.Dev.Oracle.Clock && System.Environment.GetEnvironmentVariable("CW_ORACLE_CMDLOG") == "1" && obj.transform.FindChild("proxy/model") is { } __m2) CW.Port.Log.Info($"[xf] pool after-reset mlocal {__m2.localRotation.eulerAngles}");   // TEMP-CMDLOG
 		obj.OnPoolDespawn();
+		if (CW.Dev.Oracle.Clock && System.Environment.GetEnvironmentVariable("CW_ORACLE_CMDLOG") == "1" && obj.transform.FindChild("proxy/model") is { } __m3) CW.Port.Log.Info($"[xf] pool after-onpooldespawn mlocal {__m3.localRotation.eulerAngles}");   // TEMP-CMDLOG
+		
 		obj.itemActive = false;
 		if (switchActive)
 		{

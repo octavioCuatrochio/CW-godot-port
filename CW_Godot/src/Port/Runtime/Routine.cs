@@ -55,6 +55,7 @@ namespace CW.Port
 			if ((object)o == null || o.m_Destroyed) { done = true; return; }
 			var prev = Current; Current = this;
 			wait = null;
+			if (CW.Dev.Oracle.CallsOn) CW.Dev.Oracle.Call("coroutine", o, name);   // oracle
 			try { machine.MoveNext(); }   // exceptions reach RoutineBuilder.SetException
 			finally { Current = prev; }
 		}

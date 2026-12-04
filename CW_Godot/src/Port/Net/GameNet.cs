@@ -137,6 +137,7 @@ namespace CW.Net
 		public void RPC(string name, int target, params object[] args)
 		{
 			target = GameNet.Norm(target);
+			CW.Dev.Oracle.Rpc("out", name, m_ID.id);   // oracle
 			if (target == GameNet.Player || !GameNet.Active)
 			{
 				if (!GameNet.SendAllowed(Group) || !GameNet.RecvAllowed(Group) || !m_ScopeForLocal) return;
@@ -154,6 +155,7 @@ namespace CW.Net
 		/// an RPC from another peer: every view with this id, receiving group enabled for the sender
 		internal static void DeliverRemote(NetViewId id, string name, object[] args, NetMessageInfo info)
 		{
+			CW.Dev.Oracle.Rpc("in", name, id.id);   // oracle
 			if (CW.Dev.DevHarness.Instance != null) CWBoot.Event("rpc " + name);   // dev switches: "@rpc <name>+<s>" triggers (HOTSPOTS S12: only with the dev harness)
 			var views = Matching(id, false);
 			try
@@ -277,7 +279,7 @@ namespace CW.Net
 		public static bool IsClient => PeerType == NetPeerType.Client;
 		public static int Player => s_Local;
 		public static int[] Connections { get; private set; } = Array.Empty<int>();
-		static double Clock => GD.Time.GetTicksUsec() / 1e6;
+		static double Clock => CW.Dev.Oracle.Clock ? CW.Dev.Oracle.VirtualSeconds : GD.Time.GetTicksUsec() / 1e6;   // --cw-oracle-clock: virtual (MatchServerRs oracle)
 		/// clients: the server's clock (offset from the welcome)
 		/// (RakNet: this machine's RakNet clock in seconds, incoming timestamps are converted to it)
 		public static double Time => Raknet ? RakPeer.NowMs / 1000.0 : Clock + s_TimeOffset;
@@ -446,6 +448,7 @@ namespace CW.Net
 						if (IsServer)
 						{
 							Trace($"accepted client {e.peer}");
+							CW.Dev.Oracle.ClientJoined(e.peer);   // oracle
 							Send(e.peer, Packet(MsgWelcome, w => w.PutDouble(Clock)), true);
 							if (!Connections.Contains(e.peer)) Connections = Connections.Append(e.peer).ToArray();
 							UnityRuntime.BroadcastAll("OnPlayerConnected", e.peer);
@@ -480,6 +483,7 @@ namespace CW.Net
 
 		static void Handle(int from, byte[] data)
 		{
+			if (CW.Dev.Oracle.Dumping) CW.Dev.Oracle.Wire("in", from, true, data);
 			var r = new WireBuffer(data);   // HOTSPOTS S02
 			byte type = r.GetU8();
 			switch (type)
@@ -536,6 +540,7 @@ namespace CW.Net
 		static void Send(int peer, byte[] packet, bool reliable)
 		{
 			if (s_Peer == null || !Live.Contains(peer)) return;
+			if (CW.Dev.Oracle.Dumping) CW.Dev.Oracle.Wire("out", peer, reliable, packet);
 			NetNode.I.Send(peer, packet, reliable);
 		}
 		/// HOTSPOTS S04: a packet sent to several peers is converted to a Godot PackedByteArray once (Dispose after)
@@ -543,6 +548,7 @@ namespace CW.Net
 		static void Send(int peer, GD.Variant packet, bool reliable)
 		{
 			if (s_Peer == null || !Live.Contains(peer)) return;
+			if (CW.Dev.Oracle.Dumping) CW.Dev.Oracle.Wire("out", peer, reliable, packet.AsByteArray());
 			NetNode.I.Send(peer, packet, reliable);
 		}
 
@@ -639,7 +645,7 @@ namespace CW.Net
 		internal static void PaceFrame()
 		{
 			int fps = CW.Port.App.targetFrameRate;
-			if (!CW.Port.App.NetPaced || fps <= 0) return;
+			if (!CW.Port.App.NetPaced || fps <= 0 || CW.Dev.Oracle.Clock) return;   // --cw-oracle-clock: no waiting
 			double period = 1.0 / fps, now = Clock;
 			s_NextFrame += period;
 			if (s_NextFrame < now || s_NextFrame > now + period) s_NextFrame = now;   // late (or first frame): no catch-up burst

@@ -205,7 +205,7 @@ internal class ClanCreate : AbstractClanPage
 
 	private void Krutilka(float x, float y)
 	{
-		float angle = 180f * (Godot.Time.GetTicksUsec() / 1e6f) * 1.5f;
+		float angle = 180f * (CW.Port.GameTime.realtimeSinceStartup) * 1.5f;
 		Vector2 vector = new Vector2(x, y);
 		ui.RotateGUI(angle, new Vector2(vector.x + (float)(ClanSystemWindow.I.Textures.progressRotate.width / 2), vector.y + (float)(ClanSystemWindow.I.Textures.progressRotate.height / 2) + 30f));
 		ui.Picture(new Vector2(vector.x, vector.y + 30f), ClanSystemWindow.I.Textures.progressRotate);

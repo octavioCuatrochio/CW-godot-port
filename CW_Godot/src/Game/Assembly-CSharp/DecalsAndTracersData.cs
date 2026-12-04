@@ -297,10 +297,10 @@ public class DecalsAndTracersData : MonoBehaviour, CW.UI.INativeDraw
 				array[i].Emit(vector, normal);
 			}
 		}
-		if (decal.Clips.Length > 0 && _lastSoundTime < (Godot.Time.GetTicksUsec() / 1e6f))
+		if (decal.Clips.Length > 0 && _lastSoundTime < (CW.Port.GameTime.realtimeSinceStartup))
 		{
 			Audio.Play(vector, decal.Clips[CW.Port.Random.Range(0, decal.Clips.Length - 1)], 5f, 20f);
-			_lastSoundTime = (Godot.Time.GetTicksUsec() / 1e6f) + 0.2f;
+			_lastSoundTime = (CW.Port.GameTime.realtimeSinceStartup) + 0.2f;
 		}
 		if (decal.Drops != null)
 		{
@@ -341,10 +341,10 @@ public class DecalsAndTracersData : MonoBehaviour, CW.UI.INativeDraw
 					array[i].Emit(pos, normal);
 				}
 			}
-			if (_blood.Clips.Length > 0 && _lastSoundTime < (Godot.Time.GetTicksUsec() / 1e6f))
+			if (_blood.Clips.Length > 0 && _lastSoundTime < (CW.Port.GameTime.realtimeSinceStartup))
 			{
 				Audio.Play(pos, _blood.Clips[CW.Port.Random.Range(0, _blood.Clips.Length - 1)], 5f, 20f);
-				_lastSoundTime = (Godot.Time.GetTicksUsec() / 1e6f) + 0.2f;
+				_lastSoundTime = (CW.Port.GameTime.realtimeSinceStartup) + 0.2f;
 			}
 			if (_blood.Drops != null)
 			{
@@ -385,10 +385,10 @@ public class DecalsAndTracersData : MonoBehaviour, CW.UI.INativeDraw
 				array[i].Emit(pos, normal);
 			}
 		}
-		if (_blood.Clips.Length > 0 && _lastSoundTime < (Godot.Time.GetTicksUsec() / 1e6f))
+		if (_blood.Clips.Length > 0 && _lastSoundTime < (CW.Port.GameTime.realtimeSinceStartup))
 		{
 			Audio.Play(pos, _blood.Clips[CW.Port.Random.Range(0, _blood.Clips.Length - 1)], 5f, 20f);
-			_lastSoundTime = (Godot.Time.GetTicksUsec() / 1e6f) + 0.2f;
+			_lastSoundTime = (CW.Port.GameTime.realtimeSinceStartup) + 0.2f;
 		}
 		if (_blood.Drops != null)
 		{

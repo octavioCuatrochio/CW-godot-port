@@ -63,7 +63,7 @@ internal class cwSprite : PoolableBehaviour
 			for (int i = 0; i < 4; i++)
 			{
 				ref Vector3 reference5 = ref vertices[i];
-				reference5 = Quaternion.Euler(0f, (Godot.Time.GetTicksUsec() / 1e6f) * 90f, 0f) * Camera.mainCamera.ScreenToWorldPoint(vertices[i]);
+				reference5 = Quaternion.Euler(0f, (CW.Port.GameTime.realtimeSinceStartup) * 90f, 0f) * Camera.mainCamera.ScreenToWorldPoint(vertices[i]);
 			}
 			mesh.vertices = vertices;
 			filter.mesh = mesh;

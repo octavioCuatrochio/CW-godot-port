@@ -38,6 +38,8 @@ namespace CW.Bots
 					case "--cw-bot-join-after-player": JoinAfterPlayer = v != "0" && !v.Equals("false", StringComparison.OrdinalIgnoreCase); break;
 					case "--cw-bot-chatter": Chatter = v != "0" && !v.Equals("false", StringComparison.OrdinalIgnoreCase); break;
 					case "--cw-bot-debug": Debug = v == "1" || v.Equals("true", StringComparison.OrdinalIgnoreCase); break;
+					// reproducible bots (MatchServerRs's oracle replays): BotManager's generator from N, BotSkill's from N + 1
+					case "--cw-bot-seed": if (int.TryParse(v, out int seed)) { BotManager.Reseed(seed); BotSkill.Reseed(seed + 1); } break;
 				}
 			}
 			if (Quota > 0)
@@ -82,7 +84,8 @@ namespace CW.Bots
 		public float HearingRange;        // multiplier of how far shots/footsteps are heard
 		public float CheckCorners;        // 0..1 pre-aims angles while moving
 
-		static readonly Random s_Rng = new Random();
+		static Random s_Rng = new Random();
+		internal static void Reseed(int seed) => s_Rng = new Random(seed);
 
 		public static BotSkill Make(int level)
 		{

@@ -58,7 +58,7 @@ namespace CW.Port
 	public static class Random
 	{
 		static uint s0, s1, s2, s3;
-		static Random() { InitState(Environment.TickCount); }
+		static Random() { InitState(CW.Dev.Oracle.Clock ? 0 : Environment.TickCount); }   // --cw-oracle-clock: as MatchServerRs (UnityRandom::new(0))
 		public static void InitState(int seed) { s0 = (uint)seed; s1 = s0 * 1812433253u + 1u; s2 = s1 * 1812433253u + 1u; s3 = s2 * 1812433253u + 1u; }
 		public static int seed { get => (int)s0; set => InitState(value); }
 		static uint Next() { uint t = s0 ^ (s0 << 11); s0 = s1; s1 = s2; s2 = s3; s3 = s3 ^ (s3 >> 19) ^ t ^ (t >> 8); return s3; }

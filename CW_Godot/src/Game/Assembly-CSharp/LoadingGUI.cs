@@ -121,7 +121,7 @@ internal class LoadingGUI : Form
 				EventFactory.Call("ShowTeamChoose", 1f);
 				SpectactorGUI.I.teamChoosing = true;
 			}
-			SpectactorGUI.I.timeFirstSpawn = (Godot.Time.GetTicksUsec() / 1e6f) + 0.3f;
+			SpectactorGUI.I.timeFirstSpawn = (CW.Port.GameTime.realtimeSinceStartup) + 0.3f;
 		}
 	}
 

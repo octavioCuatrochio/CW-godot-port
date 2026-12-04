@@ -23,7 +23,7 @@ internal class Bober
 
 	private float delay;
 
-	private bool GroundedDelayed => delay - (Godot.Time.GetTicksUsec() / 1e6f) > 0f;
+	private bool GroundedDelayed => delay - (CW.Port.GameTime.realtimeSinceStartup) > 0f;
 
 	public Bober(float step)
 	{
@@ -46,7 +46,7 @@ internal class Bober
 		k = Mathf.Clamp01(k);
 		if (isGrounded)
 		{
-			delay = (Godot.Time.GetTicksUsec() / 1e6f) + 0.3f;
+			delay = (CW.Port.GameTime.realtimeSinceStartup) + 0.3f;
 		}
 		if (GroundedDelayed)
 		{

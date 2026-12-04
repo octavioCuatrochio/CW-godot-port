@@ -9,6 +9,14 @@ namespace CW.Bots
 		internal enum Mode { Roam, Engage, Seek, Investigate, Hold, Cover, Objective, Dodge }
 		Mode mode = Mode.Roam;
 		internal string ModeName => mode.ToString();
+		/// the oracle's state.jsonl `bot` object (Oracle.State; MatchServerRs/crates/cw-game/src/oracle.rs writes the same)
+		internal (string mode, int target, bool hasGoal, Vector3 goal, int path, int pathIdx, Vector3 lastPos) OracleView() =>
+			(mode.ToString(), target?.P != null ? (int)target.P.playerInfo.playerID : -1, hasGoal, goal, path.Count, pathIdx, target != null ? target.LastPos : Vector3.zero);
+		/// the oracle dump: every contact, in the dictionary's order
+		internal IEnumerable<(int pid, Vector3 lastPos, float lastInfo, float lastSeen, float searched)> OracleContacts()
+		{
+			foreach (var c in contacts.Values) yield return (c.P?.playerInfo != null ? (int)c.P.playerInfo.playerID : -1, c.LastPos, c.LastInfo, c.LastSeen, c.Searched);
+		}
 		float modeSince;
 		Vector3 goal;            // where the legs are going
 		bool hasGoal;
@@ -237,6 +245,7 @@ namespace CW.Bots
 				// teammates already heading somewhere: take another lane
 				foreach (var b in BotManager.Bots)
 					if (b != this && b.Player != null && b.hasGoal && Main.IsTeamGame && b.Player.IsBear == Player.IsBear && (b.goal - p).sqrMagnitude < 400f) s -= 0.8f * Skill.Teamwork;
+				if (CW.Dev.Oracle.Clock && System.Environment.GetEnvironmentVariable("CW_ORACLE_CMDLOG") == "1") Log.Info($"[roam] {Nick} p {p.x:R} {p.y:R} {p.z:R} w {weight:R} s {s:R}");   // TEMP-CMDLOG
 				if (s > bestScore) { bestScore = s; pick = p; }
 			}
 			foreach (var h in BotManager.Hotspots) consider(h.Pos, Math.Min(h.Weight * BotManager.Decay(now - h.Time), 3f) * (0.4f + Skill.Aggression));

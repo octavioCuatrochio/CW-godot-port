@@ -32,7 +32,11 @@ namespace CW.Port
 			{
 				// HISTORY.md (CONVERTER): a glb the in-game converter wrote, read at run time (no editor import)
 				var doc = new G.GltfDocument(); var st = new G.GltfState();
-				if (doc.AppendFromFile(UnityLoader.ConvertedAbs(arGlbRel), st) == G.Error.Ok) convScene = doc.GenerateScene(st);
+				// the dedicated server keeps the glb's exact positions (MeshCollider triangles): Godot's import would otherwise
+				// store them as 16 bits over the surface's AABB (ARRAY_FLAG_COMPRESS_ATTRIBUTES), moving vertices by up to
+				// 1/65535 of the mesh size. The client keeps the compressed (smaller) render meshes.
+				uint flags = CW.CWBoot.Dedicated ? 64u : 0u;   // GltfDocument IMPORT_FLAG_FORCE_DISABLE_MESH_COMPRESSION
+				if (doc.AppendFromFile(UnityLoader.ConvertedAbs(arGlbRel), st, flags) == G.Error.Ok) convScene = doc.GenerateScene(st);
 			}
 			if (convScene != null || G.ResourceLoader.Exists(res))
 			{

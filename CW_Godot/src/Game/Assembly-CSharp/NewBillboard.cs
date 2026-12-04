@@ -105,9 +105,9 @@ public class NewBillboard : PoolableBehaviour
 
 	public override void OnPoolSpawn()
 	{
-		time = (Godot.Time.GetTicksUsec() / 1e6f);
-		startTime = (Godot.Time.GetTicksUsec() / 1e6f);
-		endTime = (Godot.Time.GetTicksUsec() / 1e6f) + alphaKeys[alphaKeys.Length - 1].time;
+		time = (CW.Port.GameTime.realtimeSinceStartup);
+		startTime = (CW.Port.GameTime.realtimeSinceStartup);
+		endTime = (CW.Port.GameTime.realtimeSinceStartup) + alphaKeys[alphaKeys.Length - 1].time;
 		localScale = localScaleCached * (minScale + Random.value * (maxScale - minScale));
 		if (RandomTextureOffset)
 		{
@@ -213,7 +213,7 @@ public class NewBillboard : PoolableBehaviour
 			{
 				if (rotationKeys.Length != 0)
 				{
-					localTransform.localRotation *= localRotation * Quaternion.Euler(0f, 0f, rotation.Evaluate((Godot.Time.GetTicksUsec() / 1e6f) - time));
+					localTransform.localRotation *= localRotation * Quaternion.Euler(0f, 0f, rotation.Evaluate((CW.Port.GameTime.realtimeSinceStartup) - time));
 				}
 				else
 				{
@@ -223,14 +223,14 @@ public class NewBillboard : PoolableBehaviour
 		}
 		if (!RandomTextureOffset && nframes != -1)
 		{
-			cframe = (int)(((Godot.Time.GetTicksUsec() / 1e6f) - startTime) / (endTime - startTime) * (float)nframes);
+			cframe = (int)(((CW.Port.GameTime.realtimeSinceStartup) - startTime) / (endTime - startTime) * (float)nframes);
 			x = cframe % xframes;
 			y = yframes - 1 - cframe / yframes;
 			mat.mainTextureOffset = new Vector2((float)x / (float)xframes, (float)y / (float)yframes);
 		}
 		if (scaleKeys.Length != 0)
 		{
-			localTransform.localScale = localScale * scale.Evaluate((Godot.Time.GetTicksUsec() / 1e6f) - time);
+			localTransform.localScale = localScale * scale.Evaluate((CW.Port.GameTime.realtimeSinceStartup) - time);
 		}
 		else
 		{
@@ -238,16 +238,16 @@ public class NewBillboard : PoolableBehaviour
 		}
 		if (TintShader)
 		{
-			mat.SetColor("_TintColor", new Color(1f, 1f, 1f, alpha.Evaluate((Godot.Time.GetTicksUsec() / 1e6f) - time)));
+			mat.SetColor("_TintColor", new Color(1f, 1f, 1f, alpha.Evaluate((CW.Port.GameTime.realtimeSinceStartup) - time)));
 		}
 		else
 		{
-			mat.color = new Color(1f, 1f, 1f, alpha.Evaluate((Godot.Time.GetTicksUsec() / 1e6f) - time));
+			mat.color = new Color(1f, 1f, 1f, alpha.Evaluate((CW.Port.GameTime.realtimeSinceStartup) - time));
 		}
 		if (hasLight)
 		{
-			light.range = scale.Evaluate((Godot.Time.GetTicksUsec() / 1e6f) - time) * lightRange;
-			light.intensity = alpha.Evaluate((Godot.Time.GetTicksUsec() / 1e6f) - time) * lightIntensity;
+			light.range = scale.Evaluate((CW.Port.GameTime.realtimeSinceStartup) - time) * lightRange;
+			light.intensity = alpha.Evaluate((CW.Port.GameTime.realtimeSinceStartup) - time) * lightIntensity;
 		}
 	}
 }

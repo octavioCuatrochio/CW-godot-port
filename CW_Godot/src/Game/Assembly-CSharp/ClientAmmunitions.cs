@@ -1268,7 +1268,7 @@ internal class ClientAmmunitions : BaseAmmunitions
 			Cancel();
 			G.Invoke("AfterGrenade", 0.85f);
 			OnGrenade();
-			grenadeTime = (Godot.Time.GetTicksUsec() / 1e6f);
+			grenadeTime = (CW.Port.GameTime.realtimeSinceStartup);
 			G.Invoke("DelayedAfterGranadeActions", 0.1f);
 		}
 	}

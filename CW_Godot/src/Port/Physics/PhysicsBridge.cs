@@ -39,7 +39,7 @@ namespace CW.Port
 			InputAxes.Clear();
 			var layers = d["layers"].AsGodotArray(); for (int i = 0; i < 32; i++) Layers[i] = (string)layers[i];
 			Tags = d["tags"].AsGodotArray().Select(v => (string)v).ToArray();
-			var t = d["time"].AsGodotDictionary(); CW.Port.GameTime.fixedDeltaTime = (float)t["fixedDeltaTime"]; CW.Port.GameTime.maximumDeltaTime = (float)t["maximumDeltaTime"];
+			var t = d["time"].AsGodotDictionary(); CW.Port.GameTime.fixedDeltaTime = CW.Dev.Oracle.Clock ? 1f / (float)CVars.g_tickrate : (float)t["fixedDeltaTime"];   // --cw-oracle-clock: the dedicated tick from frame 0, as MatchServerRs CW.Port.GameTime.maximumDeltaTime = (float)t["maximumDeltaTime"];
 			var p = d["physics"].AsGodotDictionary(); var g = p["gravity"].AsGodotArray();
 			Physics.gravity = new Vector3((float)g[0], (float)g[1], (float)g[2]);
 			Physics.raycastsHitTriggers = (int)p["raycastsHitTriggers"] != 0;
@@ -695,6 +695,7 @@ namespace CW.Port
 
 		/// SweepTest::doSweepTest: sweep the capsule along the displacement; on a hit stop contactOffset short of the surface and slide along the tangent
 		/// with the remaining length. Returns true when a sweep was made.
+		internal static bool s_SweepLog;   // TEMP-CMDLOG
 		static bool DoSweep(CharacterController cc, G.CharacterBody3D body, Vector3 disp, int maxIter, float minDist, float offset, bool extraOnFirstHit, bool constrained, bool normalize,
 			List<ControllerColliderHit> hits, out int collisions, out Vector3 lastNormal)
 		{
@@ -710,7 +711,9 @@ namespace CW.Port
 				dir /= length;
 				if (Vector3.Dot(disp, dir) <= 0f) break;                      // never slide back against the original displacement
 				swept = true;
-				if (!SweepCapsule(cc, body, dir, length + offset, out float t, out Vector3 n, out ulong otherId, out Vector3 point))
+				bool __hit = SweepCapsule(cc, body, dir, length + offset, out float t, out Vector3 n, out ulong otherId, out Vector3 point);
+				if (s_SweepLog) CW.Port.Log.Info($"[sweep] pos {pos.x:R} {pos.y:R} {pos.z:R} dir {dir.x:R} {dir.y:R} {dir.z:R} len {length + offset:R} hit {__hit} t {(__hit ? t : -1f):R} n {(__hit ? n.x : 0f):R} {(__hit ? n.y : 0f):R} {(__hit ? n.z : 0f):R} c {constrained} off {offset:R}");   // TEMP-CMDLOG
+				if (!__hit)
 				{
 					SetControllerPosition(cc, body, target);                  // free: the whole displacement
 					break;

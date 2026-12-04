@@ -120,9 +120,9 @@ internal class SplashGUI : Form, CW.UI.INativeDraw
 			ui.TextField(new Rect(8f, num - 4, button[1].width, button[1].height), Language.StartGame, 25, "#FFFFFF", TextAnchor.MiddleCenter);
 			ui.TextField(new Rect(8f, num - 5, button[1].width, button[1].height), Language.StartGame, 25, "#000000", TextAnchor.MiddleCenter);
 		}
-		else if (Main.reloads < 4 && (Godot.Time.GetTicksUsec() / 1e6f) < 120f)
+		else if (Main.reloads < 4 && (CW.Port.GameTime.realtimeSinceStartup) < 120f)
 		{
-			float angle = 180f * (Godot.Time.GetTicksUsec() / 1e6f) * 1.5f;
+			float angle = 180f * (CW.Port.GameTime.realtimeSinceStartup) * 1.5f;
 			Vector2 vector = new Vector2(21f, num + 8);
 			ui.RotateGUI(angle, new Vector2(vector.x + (float)(krutilka_small.width / 2), vector.y + (float)(krutilka_small.height / 2)));
 			ui.Picture(new Vector2(vector.x, vector.y), krutilka_small);

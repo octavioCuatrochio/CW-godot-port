@@ -1,0 +1,5 @@
+[package]
+name = "cw-dotnet"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true

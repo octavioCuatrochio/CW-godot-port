@@ -32,14 +32,14 @@ internal class ShellManager : PoolableBehaviour
 	[Obfuscation(Exclude = true)]
 	private void Collide()
 	{
-		if (lastSoundTime < (Godot.Time.GetTicksUsec() / 1e6f))
+		if (lastSoundTime < (CW.Port.GameTime.realtimeSinceStartup))
 		{
 			if ((CameraListener.Camera.transform.position - transform.position).magnitude < 20f)
 			{
 				int num = Godot.Mathf.RoundToInt(Random.Range(-0.49f, (float)SingletoneForm<SoundFactory>.Instance.groundShellHit[(int)soundIndex].clips.Length - 0.51f));
 				Audio.Play(transform.position, SingletoneForm<SoundFactory>.Instance.groundShellHit[(int)soundIndex].clips[num], -1f, -1f);
 			}
-			lastSoundTime = (Godot.Time.GetTicksUsec() / 1e6f) + 0.2f;
+			lastSoundTime = (CW.Port.GameTime.realtimeSinceStartup) + 0.2f;
 		}
 		SingletoneForm<PoolManager>.Instance[name].Despawn(GetComponent<PoolItem>());
 	}

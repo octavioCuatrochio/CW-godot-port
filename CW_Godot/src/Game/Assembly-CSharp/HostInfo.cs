@@ -414,10 +414,10 @@ internal class HostInfo : HostData, Convertible
 			RealPing = p.time;
 			await CW.Port.Wait.EndOfFrame;
 		}
-		if (_currentTime + 1f < (Godot.Time.GetTicksUsec() / 1e6f))
+		if (_currentTime + 1f < (CW.Port.GameTime.realtimeSinceStartup))
 		{
 			_etr.Reset();
-			_currentTime = (Godot.Time.GetTicksUsec() / 1e6f);
+			_currentTime = (CW.Port.GameTime.realtimeSinceStartup);
 		}
 	}
 }

@@ -228,7 +228,7 @@ namespace CW
 			PhaseClock.Mark(0);
 			CW.Port.GameInput.BeginFrame();
 			UnityRuntime.FrameRunning = true;
-			UnityRuntime.FrameBegin(delta);
+			UnityRuntime.FrameBegin(CW.Dev.Oracle.Clock ? CW.Dev.Oracle.FrameSeconds : delta);   // --cw-oracle-clock: exactly 50 ms per frame
 			PhaseClock.Mark(1);   // Update / Mid / LateUpdate / End follow in Godot's process order (REWRITE 3.6c)
 		}
 		// --cw-debug: frame-time summary every 5 s (perf work: "[cw-fps] n frames, avg/max ms")

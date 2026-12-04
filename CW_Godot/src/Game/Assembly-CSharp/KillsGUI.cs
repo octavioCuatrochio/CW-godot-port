@@ -38,7 +38,7 @@ internal class KillsGUI : Form
 		killData.killerColor = (string)array[1];
 		killData.isBearBeef = (bool)array[7];
 		killData.isBearKiller = (bool)array[6];
-		killData.LifeTime = (Godot.Time.GetTicksUsec() / 1e6f);
+		killData.LifeTime = (CW.Port.GameTime.realtimeSinceStartup);
 		kills.Add(killData);
 		if (kills.Count > 5)
 		{

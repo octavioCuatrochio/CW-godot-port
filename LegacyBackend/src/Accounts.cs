@@ -157,12 +157,16 @@ sealed class MasterServer
 		lock (_lock) _hosts[key] = (host, DateTime.UtcNow);
 	}
 	public void Unregister(string ip, string port) { lock (_lock) _hosts.Remove(ip + ":" + port); }
+	/// more hosts for the list (MasterServer: the servers registered through /v1 with a hostInfo); null = none
+	public Func<JsonArray> Extra;
 	public JsonArray List()
 	{
 		lock (_lock)
 		{
 			foreach (var k in _hosts.Where(kv => DateTime.UtcNow - kv.Value.seen > Ttl).Select(kv => kv.Key).ToList()) _hosts.Remove(k);
-			return new JsonArray(_hosts.Values.Select(h => (JsonNode)h.host.DeepClone()).ToArray());
+			var all = _hosts.Values.Select(h => (JsonNode)h.host.DeepClone()).ToList();
+			if (Extra?.Invoke() is { } extra) all.AddRange(extra.Select(h => h.DeepClone()));
+			return new JsonArray(all.ToArray());
 		}
 	}
 }

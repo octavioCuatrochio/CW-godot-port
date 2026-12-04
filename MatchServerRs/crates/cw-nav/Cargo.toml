@@ -1,0 +1,9 @@
+[package]
+name = "cw-nav"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+build = "build.rs"
+
+[build-dependencies]
+cc = "1"

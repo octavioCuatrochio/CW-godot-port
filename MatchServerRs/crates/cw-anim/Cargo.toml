@@ -1,0 +1,11 @@
+[package]
+name = "cw-anim"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+cw-math = { path = "../cw-math" }
+cw-data = { path = "../cw-data" }
+# Clip JSON (same features as cw-data: file-order objects, correctly rounded doubles like .NET).
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }

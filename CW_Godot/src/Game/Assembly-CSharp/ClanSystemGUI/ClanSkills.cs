@@ -108,7 +108,7 @@ internal class ClanSkills : AbstractClanPage
 				}
 				else if (!Main.UserInfo.ClanSkillsInfos[grid[i, j]].IsUnlocked && isMayUnlock(grid[i, j]))
 				{
-					ui.color = Colors.alpha(Color.white, CarrierGUI.I.visibility * Godot.Mathf.Abs(Godot.Mathf.Sin((Godot.Time.GetTicksUsec() / 1e6f))));
+					ui.color = Colors.alpha(Color.white, CarrierGUI.I.visibility * Godot.Mathf.Abs(Godot.Mathf.Sin((CW.Port.GameTime.realtimeSinceStartup))));
 					ui.DrawTexture(new Rect(num, num2 + 1, CarrierGUI.I.Class_skill_button[7].width, CarrierGUI.I.Class_skill_button[7].height), CarrierGUI.I.Class_skill_button[7]);
 					ui.color = Colors.alpha(Color.white, CarrierGUI.I.visibility);
 				}
@@ -200,9 +200,9 @@ internal class ClanSkills : AbstractClanPage
 	{
 		ui.DrawTexture(new Rect(xPos, yPos, ClanSystemWindow.I.Textures.clanBalanceBack.width, ClanSystemWindow.I.Textures.clanBalanceBack.height), ClanSystemWindow.I.Textures.clanBalanceBack);
 		ui.Label(new Rect(xPos + 40f, yPos + 5f, 200f, 20f), Language.ClansBalance, ClanSystemWindow.I.Styles.styleWhiteLabel14);
-		if (refreshTimer < (Godot.Time.GetTicksUsec() / 1e6f) && ui.Button(new Rect(xPos + 177f, yPos + 3.5f, 28f, 23f), string.Empty, ClanSystemWindow.I.Styles.styleJoinRefreshBtn))
+		if (refreshTimer < (CW.Port.GameTime.realtimeSinceStartup) && ui.Button(new Rect(xPos + 177f, yPos + 3.5f, 28f, 23f), string.Empty, ClanSystemWindow.I.Styles.styleJoinRefreshBtn))
 		{
-			refreshTimer = (Godot.Time.GetTicksUsec() / 1e6f) + 10f;
+			refreshTimer = (CW.Port.GameTime.realtimeSinceStartup) + 10f;
 			requestSended = false;
 		}
 		ui.DrawTexture(new Rect(xPos + 182f, yPos + 5.5f, ClanSystemWindow.I.Textures.refreshIcon.width, ClanSystemWindow.I.Textures.refreshIcon.height), ClanSystemWindow.I.Textures.refreshIcon);

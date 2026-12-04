@@ -133,7 +133,7 @@ internal class ServerTargetDesignationGame : BaseServerGame
 		base.Serialize(stream);
 		int v = (int)state;
 		stream.Serialize(ref v);
-		float v2 = Mathf.Max(nextEventTime - (Godot.Time.GetTicksUsec() / 1e6f), 0f);
+		float v2 = Mathf.Max(nextEventTime - (CW.Port.GameTime.realtimeSinceStartup), 0f);
 		stream.Serialize(ref v2);
 		stream.Serialize(ref usecWinCount);
 		stream.Serialize(ref bearWinCount);
@@ -270,7 +270,7 @@ internal class ServerTargetDesignationGame : BaseServerGame
 			break;
 		}
 		case MatchState.round_pre_ended:
-			if ((Godot.Time.GetTicksUsec() / 1e6f) + 4f > nextEventTime)
+			if ((CW.Port.GameTime.realtimeSinceStartup) + 4f > nextEventTime)
 			{
 				RoundEnd();
 			}
@@ -318,7 +318,7 @@ internal class ServerTargetDesignationGame : BaseServerGame
 		base.MatchStart();
 		usecWinCount = 0;
 		bearWinCount = 0;
-		nextEventTime = (Godot.Time.GetTicksUsec() / 1e6f);
+		nextEventTime = (CW.Port.GameTime.realtimeSinceStartup);
 	}
 
 	public override void RoundStart()
@@ -326,7 +326,7 @@ internal class ServerTargetDesignationGame : BaseServerGame
 		winCountFix = true;
 		AutoTeamBalance();
 		base.RoundStart();
-		nextEventTime = (Godot.Time.GetTicksUsec() / 1e6f) + Main.GameModeInfo.matchRoundTime;
+		nextEventTime = (CW.Port.GameTime.realtimeSinceStartup) + Main.GameModeInfo.matchRoundTime;
 		DespawnPlacement();
 		FindPlacement();
 		SpawnPlacement(placementIndex);
@@ -361,7 +361,7 @@ internal class ServerTargetDesignationGame : BaseServerGame
 			placement.Clear();
 		}
 		base.RoundPreEnd();
-		nextEventTime = (Godot.Time.GetTicksUsec() / 1e6f) + Main.GameModeInfo.roundPreparingTime + 4f;
+		nextEventTime = (CW.Port.GameTime.realtimeSinceStartup) + Main.GameModeInfo.roundPreparingTime + 4f;
 	}
 
 	public override void RoundEnd()
@@ -372,13 +372,13 @@ internal class ServerTargetDesignationGame : BaseServerGame
 			serverNetPlayers[i].DisablePlacement();
 		}
 		base.RoundEnd();
-		nextEventTime = (Godot.Time.GetTicksUsec() / 1e6f);
+		nextEventTime = (CW.Port.GameTime.realtimeSinceStartup);
 	}
 
 	public override void MatchEnd()
 	{
 		base.MatchEnd();
-		nextEventTime = (Godot.Time.GetTicksUsec() / 1e6f) + Main.GameModeInfo.matchResultTime;
+		nextEventTime = (CW.Port.GameTime.realtimeSinceStartup) + Main.GameModeInfo.matchResultTime;
 	}
 
 	public override void BearWins(bool bearWins)

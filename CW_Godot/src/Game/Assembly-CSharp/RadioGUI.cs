@@ -36,7 +36,7 @@ internal class RadioGUI : Form, CW.UI.INativeDraw
 	public void RadioOn()
 	{
 		radioOn = true;
-		currentTime = (Godot.Time.GetTicksUsec() / 1e6f);
+		currentTime = (CW.Port.GameTime.realtimeSinceStartup);
 	}
 
 	public void Draw(CW.UI.UiDraw ui)
@@ -259,7 +259,7 @@ internal class RadioGUI : Form, CW.UI.INativeDraw
 	{
 		if (CVars.g_radio)
 		{
-			if (radioOn && currentTime + delay < (Godot.Time.GetTicksUsec() / 1e6f))
+			if (radioOn && currentTime + delay < (CW.Port.GameTime.realtimeSinceStartup))
 			{
 				radioOn = false;
 			}

@@ -402,7 +402,7 @@ internal class BaseServerGame : BaseGame
 		usecList.Clear();
 		bearWeight = 0;
 		usecWeight = 0;
-		matchStartTime = (Godot.Time.GetTicksUsec() / 1e6f);
+		matchStartTime = (CW.Port.GameTime.realtimeSinceStartup);
 		state = MatchState.match_started;
 		if (!ServerLeagueSystem.Enabled && Main.IsTeamGame && Globals.I.BalanceTeamAtStart && usecList.Count + bearList.Count >= 5)
 		{
@@ -509,7 +509,7 @@ internal class BaseServerGame : BaseGame
 				serverNetPlayers[i].UserInfo.userStats.AddDelta(serverNetPlayers[i].Stats);
 			}
 		}
-		matchResultData.gameTotalTime = (int)((Godot.Time.GetTicksUsec() / 1e6f) - matchStartTime);
+		matchResultData.gameTotalTime = (int)((CW.Port.GameTime.realtimeSinceStartup) - matchStartTime);
 		if (serverNetPlayers.Count != 0)
 		{
 			matchResultData.bestPlayer = Top1InMatch().matchResultData;
@@ -1183,13 +1183,13 @@ internal class BaseServerGame : BaseGame
 	{
 		if (info != ChatInfo.radio_message_at_hit)
 		{
-			if (player.fTalkTime > (Godot.Time.GetTicksUsec() / 1e6f))
+			if (player.fTalkTime > (CW.Port.GameTime.realtimeSinceStartup))
 			{
 				player.iChatMessageCounter++;
 			}
 			else
 			{
-				player.fTalkTime = (Godot.Time.GetTicksUsec() / 1e6f) + CVars.g_floodTimer;
+				player.fTalkTime = (CW.Port.GameTime.realtimeSinceStartup) + CVars.g_floodTimer;
 				player.iChatMessageCounter = 0;
 			}
 		}

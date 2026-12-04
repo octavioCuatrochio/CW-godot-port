@@ -10,7 +10,8 @@ beside it and described where it differs.
 |---|---|---|
 | `CW_Godot/` | The game (Godot 4.7 .NET port). Also the match server when run with `--cw-dedicated`, and the launcher. | works |
 | `MasterServer/` | The remaster's backend: accounts + login, player profiles, the match-server list, join tickets. Serves the game's web API too. | works; not yet behind TLS |
-| `MatchServer/` | How to run a match server (the game headless): config, run and standalone-build scripts. | works over LegacyBackend; `/v1` wiring to MasterServer pending |
+| `MatchServer/` | How to run a match server: config, run and build scripts. Runs `MatchServerRs/` (the Rust server); `ENGINE=godot` the game headless. | runs over MasterServer `/v1` (register, verify, gamedata, official saves) |
+| `MatchServerRs/` | The Rust port of the Godot dedicated server, one native binary that needs only `converted/`. | all phases coded (2026-12-04); oracle replays and a live client match still to run |
 | `LegacyBackend/` | The original game's backend rebuilt, for compatibility with the original client and servers. | works |
 
 The game files (levels, weapons, camos) still come from the **original CDN**: the launcher downloads and converts them,

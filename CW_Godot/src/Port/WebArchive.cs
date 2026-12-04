@@ -75,6 +75,12 @@ namespace CW.Port
 		/// server mode: the request as the game's own client would send it (method, body, Host, session cookies), to server/
 		static Entry ToServer(string method, Uri uri, byte[] body)
 		{
+			if (CW.Dev.Oracle.Replaying)   // oracle: --cw-oracle-replay answers from the recording
+			{
+				CW.Dev.Oracle.TryReplay(method, uri.AbsoluteUri, body, out int rs, out string rm, out var rh, out var rd);
+				CW.Dev.Oracle.Http(method, uri.AbsoluteUri, body, rs, rm, rh, rd);
+				return Make(method, uri.AbsoluteUri, "", rs, rm, rh, rd);
+			}
 			// REWRITE 3.2: Godot's HTTP client (GodotHttp); the Host header names the game's server, the connection goes to server/
 			var hdr = new List<string> { "Host: " + uri.Host };
 			lock (HtmlLayer.Cookies) foreach (var c in HtmlLayer.Cookies) hdr.Add("Cookie: " + c);
@@ -84,16 +90,18 @@ namespace CW.Port
 			// Request.SendCallback: the first Set-Cookie becomes the session cookie
 			var set = headers.Where(h => h[0].Equals("Set-Cookie", StringComparison.OrdinalIgnoreCase)).Select(h => h[1]).ToList();
 			if (set.Count > 0) lock (HtmlLayer.Cookies) if (HtmlLayer.Cookies.Count == 0) HtmlLayer.Cookies = set;
+			if (CW.Dev.Oracle.HttpOn) CW.Dev.Oracle.Http(method, uri.AbsoluteUri, body, resp.Status, resp.Reason, headers, data);   // oracle
 			return Make(method, uri.AbsoluteUri, "", resp.Status, resp.Reason, headers, data);
 		}
 
 		internal static bool Intercept(Request req)
 		{
 			if (req.uri == null) return false;
-			if (Current == Mode.Server && !IsCdn(req.uri))
+			if ((Current == Mode.Server || CW.Dev.Oracle.Replaying) && !IsCdn(req.uri))
 			{
 				// own thread: the synchronous Send would otherwise hold thread-pool threads that HttpClient itself needs
 				// (the game starts ~20 setting requests at once; with two instances on the CPU they timed out)
+				if (CW.Dev.Oracle.Replaying) { try { req.response = new Response(new MemoryStream(Serialize(ToServer(req.method, req.uri, req.bytes != null && req.bytes.Length > 0 && !(req.bytes.Length == 1 && req.bytes[0] == 0) ? req.bytes : null))), string.Empty); } catch (Exception ex) { req.exception = ex; } req.isDone = true; return true; }   // oracle: inline, deterministic
 				new Thread(() =>
 				{
 					try
@@ -190,14 +198,14 @@ namespace CW.Port
 
 		// ------------------------------------------------------------------ Unity CW.Port.WebRequest
 		/// a CW.Port.WebRequest whose answer comes over the network (server mode web API, record mode): Unity completes those asynchronously
-		internal static bool IsRemote(string url) => (url.StartsWith("http://") || url.StartsWith("https://")) && (Current == Mode.Record || (Current == Mode.Server && !IsCdn(new Uri(url))));
+		internal static bool IsRemote(string url) => (url.StartsWith("http://") || url.StartsWith("https://")) && (Current == Mode.Record || ((Current == Mode.Server || CW.Dev.Oracle.Replaying) && !IsCdn(new Uri(url))));
 		static bool ResolveWWW(string url, byte[] post, out byte[] data, out string error)
 		{
 			data = null; error = null;
 			if (!url.StartsWith("http://") && !url.StartsWith("https://")) return false;
 			string method = post != null ? "POST" : "GET";
 			string body = post != null ? Encoding.UTF8.GetString(post) : string.Empty;
-			if (Current == Mode.Server && !IsCdn(new Uri(url)))
+			if ((Current == Mode.Server || CW.Dev.Oracle.Replaying) && !IsCdn(new Uri(url)))
 			{
 				try
 				{

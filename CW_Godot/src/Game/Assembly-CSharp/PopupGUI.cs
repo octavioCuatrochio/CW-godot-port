@@ -700,9 +700,9 @@ internal class PopupGUI : Form, OnPeerEvent
 			{
 				HostInfo hostInfo = null;
 				hostInfo = SmartFindGame(gameModes[DropDowntempIndex], GetMapsByMode(gameModes[DropDowntempIndex])[MapIndex]);
-				if (hostInfo == null && reloadTimer < (Godot.Time.GetTicksUsec() / 1e6f) && reloadCounter < 5)
+				if (hostInfo == null && reloadTimer < (CW.Port.GameTime.realtimeSinceStartup) && reloadCounter < 5)
 				{
-					reloadTimer = (Godot.Time.GetTicksUsec() / 1e6f) + 5f;
+					reloadTimer = (CW.Port.GameTime.realtimeSinceStartup) + 5f;
 					reloadCounter++;
 					Peer.ForceUpdateServers();
 				}
@@ -717,7 +717,7 @@ internal class PopupGUI : Form, OnPeerEvent
 				UiState.enabled = true;
 				if (hostInfo != null)
 				{
-					ui.color = Colors.alpha(ui.color, byUniquieToShow.popupA.visibility * Godot.Mathf.Abs(Godot.Mathf.Cos((Godot.Time.GetTicksUsec() / 1e6f) * 4f)));
+					ui.color = Colors.alpha(ui.color, byUniquieToShow.popupA.visibility * Godot.Mathf.Abs(Godot.Mathf.Cos((CW.Port.GameTime.realtimeSinceStartup) * 4f)));
 					ui.DrawTexture(new Rect(25f, 160f, gui.YellowGlow.width, gui.YellowGlow.height), gui.YellowGlow);
 				}
 				ui.color = color;
@@ -854,7 +854,7 @@ internal class PopupGUI : Form, OnPeerEvent
 		{
 			ui.TextField(new Rect(12f, 60f, 395f, gui.weapon_info.height), byUniquieToShow.desc, 16, "#FFFFFF", TextAnchor.UpperCenter);
 			ui.EndGroup();
-			float angle = 180f * (Godot.Time.GetTicksUsec() / 1e6f) * 1.5f;
+			float angle = 180f * (CW.Port.GameTime.realtimeSinceStartup) * 1.5f;
 			Vector2 vector = new Vector2(CW.Port.Display.width / 2 - gui.settings_window[9].width / 2, CW.Port.Display.height / 2 - gui.settings_window[9].height / 2 + 15);
 			ui.RotateGUI(angle, new Vector2(vector.x + (float)(gui.settings_window[9].width / 2), vector.y + (float)(gui.settings_window[9].height / 2)));
 			ui.Picture(new Vector2(vector.x, vector.y), gui.settings_window[9]);
@@ -3171,7 +3171,7 @@ internal class PopupGUI : Form, OnPeerEvent
 	{
 		ui.TextField(new Rect(12f, 60f, 395f, gui.weapon_info.height), popup.desc, 16, "#FFFFFF", TextAnchor.UpperCenter);
 		ui.EndGroup();
-		float angle = 180f * (Godot.Time.GetTicksUsec() / 1e6f) * 1.5f;
+		float angle = 180f * (CW.Port.GameTime.realtimeSinceStartup) * 1.5f;
 		Vector2 vector = new Vector2(CW.Port.Display.width / 2 - gui.settings_window[9].width / 2, CW.Port.Display.height / 2 - gui.settings_window[9].height / 2 + 15);
 		ui.RotateGUI(angle, new Vector2(vector.x + (float)(gui.settings_window[9].width / 2), vector.y + (float)(gui.settings_window[9].height / 2)));
 		ui.Picture(new Vector2(vector.x, vector.y), gui.settings_window[9]);
@@ -3627,9 +3627,9 @@ internal class PopupGUI : Form, OnPeerEvent
 			ui.EndGroup();
 			hostInfo = SmartFindGame(gameModes[DropDowntempIndex], GetMapsByMode(gameModes[DropDowntempIndex])[MapIndex]);
 			bool flag = hostInfo == null;
-			if (flag && reloadTimer < (Godot.Time.GetTicksUsec() / 1e6f) && reloadCounter < 5)
+			if (flag && reloadTimer < (CW.Port.GameTime.realtimeSinceStartup) && reloadCounter < 5)
 			{
-				reloadTimer = (Godot.Time.GetTicksUsec() / 1e6f) + 5f;
+				reloadTimer = (CW.Port.GameTime.realtimeSinceStartup) + 5f;
 				reloadCounter++;
 				Peer.ForceUpdateServers();
 			}
@@ -3648,8 +3648,8 @@ internal class PopupGUI : Form, OnPeerEvent
 			ui.color = Colors.alpha(ui.color, visibility);
 			if (flag)
 			{
-				ui.color = Colors.alpha(ui.color, visibility * ui.color.a * Godot.Mathf.Abs(Godot.Mathf.Cos((Godot.Time.GetTicksUsec() / 1e6f) * 4f)));
-				ui.TextLabel(new Rect(rect.width - 127f, 55f, 100f, 50f), (!(reloadTimer < (Godot.Time.GetTicksUsec() / 1e6f))) ? Language.GettingServerList : Language.GamesNotFound, 14, "#ffffff", TextAnchor.MiddleCenter);
+				ui.color = Colors.alpha(ui.color, visibility * ui.color.a * Godot.Mathf.Abs(Godot.Mathf.Cos((CW.Port.GameTime.realtimeSinceStartup) * 4f)));
+				ui.TextLabel(new Rect(rect.width - 127f, 55f, 100f, 50f), (!(reloadTimer < (CW.Port.GameTime.realtimeSinceStartup))) ? Language.GettingServerList : Language.GamesNotFound, 14, "#ffffff", TextAnchor.MiddleCenter);
 				ui.color = Colors.alpha(ui.color, visibility);
 			}
 			int num = 10;
@@ -3686,7 +3686,7 @@ internal class PopupGUI : Form, OnPeerEvent
 		}
 		else
 		{
-			float angle = 180f * (Godot.Time.GetTicksUsec() / 1e6f) * 1.5f;
+			float angle = 180f * (CW.Port.GameTime.realtimeSinceStartup) * 1.5f;
 			Vector2 vector = new Vector2(rect.width - 230f - (float)(gui.settings_window[9].width / 2), 80 - gui.settings_window[9].height / 2);
 			ui.RotateGUI(angle, new Vector2(vector.x + (float)(gui.settings_window[9].width / 2), vector.y + (float)(gui.settings_window[9].height / 2)));
 			ui.Picture(new Vector2(vector.x, vector.y), gui.settings_window[9]);
@@ -3819,11 +3819,11 @@ internal class PopupGUI : Form, OnPeerEvent
 		{
 			if (ctime == 0f)
 			{
-				ctime = (Godot.Time.GetTicksUsec() / 1e6f);
+				ctime = (CW.Port.GameTime.realtimeSinceStartup);
 			}
 			SortGameList();
 		}
-		if (gameListAssembled && ctime != 0f && ctime + 2f < (Godot.Time.GetTicksUsec() / 1e6f))
+		if (gameListAssembled && ctime != 0f && ctime + 2f < (CW.Port.GameTime.realtimeSinceStartup))
 		{
 			ctime = 0f;
 			SortGameList();

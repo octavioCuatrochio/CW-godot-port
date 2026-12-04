@@ -46,17 +46,17 @@ internal class BaseGame : Form
 
 	public MatchState MatchState => state;
 
-	public float ElapsedNextEventTime => Mathf.Max(nextEventTime - (Godot.Time.GetTicksUsec() / 1e6f), 0f);
+	public float ElapsedNextEventTime => Mathf.Max(nextEventTime - (CW.Port.GameTime.realtimeSinceStartup), 0f);
 
-	protected bool OnNextTimeEvent => (Godot.Time.GetTicksUsec() / 1e6f) > nextEventTime;
+	protected bool OnNextTimeEvent => (CW.Port.GameTime.realtimeSinceStartup) > nextEventTime;
 
-	public float ServerTime => (Godot.Time.GetTicksUsec() / 1e6f) - serverStartTime;
+	public float ServerTime => (CW.Port.GameTime.realtimeSinceStartup) - serverStartTime;
 
 	public bool isInFirstTenSeconds
 	{
 		get
 		{
-			if (nextEventTime - (Godot.Time.GetTicksUsec() / 1e6f) > Main.GameModeInfo.matchRoundTime - 10f)
+			if (nextEventTime - (CW.Port.GameTime.realtimeSinceStartup) > Main.GameModeInfo.matchRoundTime - 10f)
 			{
 				return true;
 			}

@@ -730,10 +730,10 @@ internal class BaseNetPlayer : PoolableBehaviour, cwID, cwEntityType, cwNetworkS
 		{
 			if (!getTime)
 			{
-				cTime = (Godot.Time.GetTicksUsec() / 1e6f);
+				cTime = (CW.Port.GameTime.realtimeSinceStartup);
 				getTime = true;
 			}
-			if (playerInfo.skillUnlocked(Skills.conc) && Ammo.state.equiped == WeaponEquipedState.Primary && cTime + 0.2f < (Godot.Time.GetTicksUsec() / 1e6f))
+			if (playerInfo.skillUnlocked(Skills.conc) && Ammo.state.equiped == WeaponEquipedState.Primary && cTime + 0.2f < (CW.Port.GameTime.realtimeSinceStartup))
 			{
 				if (UInput.GetKey(UKeyCode.aim))
 				{

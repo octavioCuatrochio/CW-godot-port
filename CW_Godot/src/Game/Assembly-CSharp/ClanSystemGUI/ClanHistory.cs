@@ -27,9 +27,9 @@ internal class ClanHistory : AbstractClanPage
 
 	public override void Draw(CW.UI.UiDraw ui)
 	{
-		if (refreshTimer < (Godot.Time.GetTicksUsec() / 1e6f) && ui.Button(new Rect(653f, 83f, 28f, 23f), string.Empty, ClanSystemWindow.I.Styles.styleJoinRefreshBtn))
+		if (refreshTimer < (CW.Port.GameTime.realtimeSinceStartup) && ui.Button(new Rect(653f, 83f, 28f, 23f), string.Empty, ClanSystemWindow.I.Styles.styleJoinRefreshBtn))
 		{
-			refreshTimer = (Godot.Time.GetTicksUsec() / 1e6f) + 3f;
+			refreshTimer = (CW.Port.GameTime.realtimeSinceStartup) + 3f;
 			requestSended = false;
 		}
 		ui.DrawTexture(new Rect(658f, 85f, ClanSystemWindow.I.Textures.refreshIcon.width, ClanSystemWindow.I.Textures.refreshIcon.height), ClanSystemWindow.I.Textures.refreshIcon);

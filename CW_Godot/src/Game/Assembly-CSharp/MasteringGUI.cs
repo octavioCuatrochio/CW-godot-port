@@ -1639,7 +1639,7 @@ internal class MasteringGUI : Form, CW.UI.INativeDraw
 			{
 				int num2 = (int)Loader.Progress(_stateName) * 100;
 				Vector2 vector = new Vector2((_weaponOffset + _wvRect.width) * 0.5f, (_wvRect.height - (float)gui.masteringWeaponViewer.height * 0.5f) * 0.5f);
-				float angle = 180f * (Godot.Time.GetTicksUsec() / 1e6f) * 1.5f;
+				float angle = 180f * (CW.Port.GameTime.realtimeSinceStartup) * 1.5f;
 				ui.TextField(new Rect(_weaponOffset * 0.5f, -130f, _wvRect.width, _wvRect.height), num2 + "%", 11, "#b1b0b1_Micra", TextAnchor.MiddleCenter);
 				ui.RotateGUI(angle, new Vector2(vector.x + (float)_krutilka.width * 0.5f - 10f, vector.y + (float)_krutilka.height * 0.5f + 10f));
 				ui.Picture(new Vector2(vector.x - 10f, vector.y + 10f), _krutilka);

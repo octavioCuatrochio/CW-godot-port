@@ -300,9 +300,9 @@ internal class SearchGamesGUI : Form, CW.UI.INativeDraw
 		}
 		if (array.Count == 0 && startGameSearchingTime == 0f)
 		{
-			startGameSearchingTime = (Godot.Time.GetTicksUsec() / 1e6f);
+			startGameSearchingTime = (CW.Port.GameTime.realtimeSinceStartup);
 		}
-		if (startGameSearchingTime != -1f && startGameSearchingTime + 3f < (Godot.Time.GetTicksUsec() / 1e6f))
+		if (startGameSearchingTime != -1f && startGameSearchingTime + 3f < (CW.Port.GameTime.realtimeSinceStartup))
 		{
 			if (array.Count != 0)
 			{
@@ -324,9 +324,9 @@ internal class SearchGamesGUI : Form, CW.UI.INativeDraw
 		}
 		if (ctime == 0f && gameListAssembled)
 		{
-			ctime = (Godot.Time.GetTicksUsec() / 1e6f);
+			ctime = (CW.Port.GameTime.realtimeSinceStartup);
 		}
-		if (gameListAssembled && ctime != -1f && ctime + 2f < (Godot.Time.GetTicksUsec() / 1e6f))
+		if (gameListAssembled && ctime != -1f && ctime + 2f < (CW.Port.GameTime.realtimeSinceStartup))
 		{
 			isSortedByPingAndPlayers = !isSortedByPingAndPlayers;
 			ctime = -1f;
@@ -408,7 +408,7 @@ internal class SearchGamesGUI : Form, CW.UI.INativeDraw
 
 	private void Krutilka(Vector2 center)
 	{
-		float angle = 180f * (Godot.Time.GetTicksUsec() / 1e6f) * 1.5f;
+		float angle = 180f * (CW.Port.GameTime.realtimeSinceStartup) * 1.5f;
 		ui.RotateGUI(angle, new Vector2(center.x + (float)(krutilka.width / 2), center.y + (float)(krutilka.height / 2)));
 		ui.Picture(new Vector2(center.x, center.y), krutilka);
 		ui.RotateGUI(0f, Vector2.zero);
@@ -556,9 +556,9 @@ internal class SearchGamesGUI : Form, CW.UI.INativeDraw
 					sortingCautionHided = false;
 				}
 			}
-			if (ui.Button(new Vector2(492f, 500f), gui.mainMenuButtons[0], gui.mainMenuButtons[1], gui.mainMenuButtons[1], Language.SGConnect, 15, "#adb0af").Clicked && reconnectTimer < (Godot.Time.GetTicksUsec() / 1e6f))
+			if (ui.Button(new Vector2(492f, 500f), gui.mainMenuButtons[0], gui.mainMenuButtons[1], gui.mainMenuButtons[1], Language.SGConnect, 15, "#adb0af").Clicked && reconnectTimer < (CW.Port.GameTime.realtimeSinceStartup))
 			{
-				reconnectTimer = (Godot.Time.GetTicksUsec() / 1e6f) + 3f;
+				reconnectTimer = (CW.Port.GameTime.realtimeSinceStartup) + 3f;
 				Peer.JoinGame(selectedHostInfo);
 			}
 			ButtonState buttonState = default;
@@ -621,19 +621,19 @@ internal class SearchGamesGUI : Form, CW.UI.INativeDraw
 		{
 			if (ui.Button(new Rect(icolR.xMin, num, gui.server_window[11].width, gui.server_window[11].height), string.Empty, (!info.Friends) ? gameItemJoinButton : gameItemJoinButtonFr))
 			{
-				if ((Godot.Time.GetTicksUsec() / 1e6f) - gameDoubleClick < 1f && reconnectTimer < (Godot.Time.GetTicksUsec() / 1e6f))
+				if ((CW.Port.GameTime.realtimeSinceStartup) - gameDoubleClick < 1f && reconnectTimer < (CW.Port.GameTime.realtimeSinceStartup))
 				{
-					reconnectTimer = (Godot.Time.GetTicksUsec() / 1e6f) + 3f;
+					reconnectTimer = (CW.Port.GameTime.realtimeSinceStartup) + 3f;
 					Peer.JoinGame(info);
 				}
-				gameDoubleClick = (Godot.Time.GetTicksUsec() / 1e6f);
+				gameDoubleClick = (CW.Port.GameTime.realtimeSinceStartup);
 			}
 		}
 		else if (ui.GuiToggle(new Rect(icolR.xMin, num, gui.server_window[11].width, gui.server_window[11].height), selectedGame == i, string.Empty, (!info.Friends) ? gameItemButtonStyle : gameItemButtonStyleFr))
 		{
 			if (selectedHostInfo != info)
 			{
-				gameDoubleClick = (Godot.Time.GetTicksUsec() / 1e6f);
+				gameDoubleClick = (CW.Port.GameTime.realtimeSinceStartup);
 			}
 			selectedHostInfo = info;
 		}

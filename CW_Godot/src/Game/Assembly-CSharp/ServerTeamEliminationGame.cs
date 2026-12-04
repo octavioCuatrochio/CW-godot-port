@@ -119,7 +119,7 @@ internal class ServerTeamEliminationGame : BaseServerGame
 		base.Serialize(stream);
 		int v = (int)state;
 		stream.Serialize(ref v);
-		float v2 = Mathf.Max(nextEventTime - (Godot.Time.GetTicksUsec() / 1e6f), 0f);
+		float v2 = Mathf.Max(nextEventTime - (CW.Port.GameTime.realtimeSinceStartup), 0f);
 		stream.Serialize(ref v2);
 		stream.Serialize(ref usecWinCount);
 		stream.Serialize(ref bearWinCount);
@@ -193,19 +193,19 @@ internal class ServerTeamEliminationGame : BaseServerGame
 		base.MatchStart();
 		usecWinCount = 0;
 		bearWinCount = 0;
-		nextEventTime = (Godot.Time.GetTicksUsec() / 1e6f);
+		nextEventTime = (CW.Port.GameTime.realtimeSinceStartup);
 	}
 
 	public override void RoundStart()
 	{
 		base.RoundStart();
-		nextEventTime = (Godot.Time.GetTicksUsec() / 1e6f) + Main.GameModeInfo.matchRoundTime;
+		nextEventTime = (CW.Port.GameTime.realtimeSinceStartup) + Main.GameModeInfo.matchRoundTime;
 	}
 
 	public override void RoundEnd()
 	{
 		base.RoundEnd();
-		nextEventTime = (Godot.Time.GetTicksUsec() / 1e6f);
+		nextEventTime = (CW.Port.GameTime.realtimeSinceStartup);
 	}
 
 	public override void MatchEnd()
@@ -225,7 +225,7 @@ internal class ServerTeamEliminationGame : BaseServerGame
 			}
 		}
 		base.MatchEnd();
-		nextEventTime = (Godot.Time.GetTicksUsec() / 1e6f) + Main.GameModeInfo.matchResultTime;
+		nextEventTime = (CW.Port.GameTime.realtimeSinceStartup) + Main.GameModeInfo.matchResultTime;
 	}
 
 	public override void BearWins(bool bearWins)

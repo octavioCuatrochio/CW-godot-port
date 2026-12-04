@@ -27,13 +27,13 @@ public class FpsCounter
 	{
 		if (startTime == 0f)
 		{
-			startTime = (Godot.Time.GetTicksUsec() / 1e6f);
+			startTime = (CW.Port.GameTime.realtimeSinceStartup);
 			count = 0;
 		}
-		if ((Godot.Time.GetTicksUsec() / 1e6f) - startTime > 1f)
+		if ((CW.Port.GameTime.realtimeSinceStartup) - startTime > 1f)
 		{
 			counter = count;
-			startTime = (Godot.Time.GetTicksUsec() / 1e6f);
+			startTime = (CW.Port.GameTime.realtimeSinceStartup);
 			count = 0;
 		}
 		count++;

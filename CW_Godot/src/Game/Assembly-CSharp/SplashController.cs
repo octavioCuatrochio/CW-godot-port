@@ -163,7 +163,7 @@ public class SplashController : SingletoneComponent<SplashController>, CW.UI.INa
 	{
 		if (!buildLoaded)
 		{
-			float angle = 180f * (Godot.Time.GetTicksUsec() / 1e6f) * 1.5f;
+			float angle = 180f * (CW.Port.GameTime.realtimeSinceStartup) * 1.5f;
 			RotateGUI(angle, new Vector2(CW.Port.Display.width - 130 + KrutilkaSmall.width / 2, CW.Port.Display.height - 95 + KrutilkaSmall.height / 2));
 			ui.DrawTexture(new Rect(CW.Port.Display.width - 130, CW.Port.Display.height - 95, KrutilkaSmall.width, KrutilkaSmall.height), KrutilkaSmall);
 			RotateGUI(0f, Vector2.zero);

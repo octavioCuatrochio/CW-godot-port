@@ -9,7 +9,7 @@ internal class eTimer
 
 	private float startTime;
 
-	public float Elapsed => (!enabled) ? 0f : ((Godot.Time.GetTicksUsec() / 1e6f) - startTime);
+	public float Elapsed => (!enabled) ? 0f : ((CW.Port.GameTime.realtimeSinceStartup) - startTime);
 
 	public bool Enabled => enabled;
 
@@ -17,7 +17,7 @@ internal class eTimer
 
 	public void Start()
 	{
-		startTime = (Godot.Time.GetTicksUsec() / 1e6f);
+		startTime = (CW.Port.GameTime.realtimeSinceStartup);
 		enabled = true;
 	}
 

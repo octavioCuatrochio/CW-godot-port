@@ -25,11 +25,11 @@ public class Placement : PoolableBehaviour
 	{
 		get
 		{
-			return (int)Mathf.Max(_endTime - (Godot.Time.GetTicksUsec() / 1e6f), 0f);
+			return (int)Mathf.Max(_endTime - (CW.Port.GameTime.realtimeSinceStartup), 0f);
 		}
 		set
 		{
-			_endTime = (Godot.Time.GetTicksUsec() / 1e6f) + (float)value;
+			_endTime = (CW.Port.GameTime.realtimeSinceStartup) + (float)value;
 		}
 	}
 
@@ -168,7 +168,7 @@ public class Placement : PoolableBehaviour
 		Peer.ServerGame.EventMessage(_player.Nick, ChatInfo.gameflow_message, Language.PlayerPlacedMarker);
 		Peer.ServerGame.Radio(RadioEnum.beacon_deployed);
 		state = PlacementState.waiting_bomber;
-		_endTime = (Godot.Time.GetTicksUsec() / 1e6f);
+		_endTime = (CW.Port.GameTime.realtimeSinceStartup);
 		collider.enabled = false;
 		_beacon = SingletoneForm<PoolManager>.Instance["server_beacon"].Spawn().GetComponent<ServerEntity>();
 		_beacon.transform.parent = Peer.ServerGame.transform;
@@ -216,7 +216,7 @@ public class Placement : PoolableBehaviour
 	private async CW.Port.Routine Launch()
 	{
 		await CW.Port.Routine.Start(this, this.WaitForRealTimeSeconds(30f));
-		_endTime = (Godot.Time.GetTicksUsec() / 1e6f) + Main.GameModeInfo.beaconTimer;
+		_endTime = (CW.Port.GameTime.realtimeSinceStartup) + Main.GameModeInfo.beaconTimer;
 		Peer.ServerGame.Radio(RadioEnum.beacon_placing2_bomber, Main.GameModeInfo.isBearPlacement);
 		await CW.Port.Routine.Start(this, this.WaitForRealTimeSeconds(7f));
 		Peer.ServerGame.Radio(RadioEnum.beacon_placing3, Main.GameModeInfo.isBearPlacement);

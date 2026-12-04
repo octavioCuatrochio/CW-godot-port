@@ -265,7 +265,7 @@ internal class ClientMoveController : BaseMoveController
 		{
 			if (BIT.AND((int)player.playerInfo.buffs, 1048576) && (bool)Peer.ClientGame.LocalPlayer.Ammo.cPrimary)
 			{
-				armsRoot.localRotation = Quaternion.Euler(state.euler.x + shaker.JumpEuler + Godot.Mathf.Sin((Godot.Time.GetTicksUsec() / 1e6f)) / 3f, Godot.Mathf.Cos((Godot.Time.GetTicksUsec() / 1e6f)), 0f) * bober.rotation;
+				armsRoot.localRotation = Quaternion.Euler(state.euler.x + shaker.JumpEuler + Godot.Mathf.Sin((CW.Port.GameTime.realtimeSinceStartup)) / 3f, Godot.Mathf.Cos((CW.Port.GameTime.realtimeSinceStartup)), 0f) * bober.rotation;
 			}
 			else
 			{
@@ -278,11 +278,11 @@ internal class ClientMoveController : BaseMoveController
 		{
 			if (BIT.AND((int)player.playerInfo.buffs, 1048576) && (bool)Peer.ClientGame.LocalPlayer.Ammo.cPrimary)
 			{
-				armsRoot.localRotation = Quaternion.Euler(state.euler.x + shaker.JumpEuler + Godot.Mathf.Sin((Godot.Time.GetTicksUsec() / 1e6f) * 3f), Godot.Mathf.Cos((Godot.Time.GetTicksUsec() / 1e6f) * 2f), 0f) * bober.rotation;
+				armsRoot.localRotation = Quaternion.Euler(state.euler.x + shaker.JumpEuler + Godot.Mathf.Sin((CW.Port.GameTime.realtimeSinceStartup) * 3f), Godot.Mathf.Cos((CW.Port.GameTime.realtimeSinceStartup) * 2f), 0f) * bober.rotation;
 			}
 			else
 			{
-				armsRoot.localRotation = Quaternion.Euler(state.euler.x + shaker.JumpEuler + Godot.Mathf.Sin((Godot.Time.GetTicksUsec() / 1e6f) * 3f) / 4f, Godot.Mathf.Sin((Godot.Time.GetTicksUsec() / 1e6f) * 2f) / 2f, 0f) * bober.rotation;
+				armsRoot.localRotation = Quaternion.Euler(state.euler.x + shaker.JumpEuler + Godot.Mathf.Sin((CW.Port.GameTime.realtimeSinceStartup) * 3f) / 4f, Godot.Mathf.Sin((CW.Port.GameTime.realtimeSinceStartup) * 2f) / 2f, 0f) * bober.rotation;
 			}
 		}
 		shaker.CustomUpdate();

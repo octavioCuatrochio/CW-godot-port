@@ -1145,10 +1145,10 @@ internal class CarrierGUI : Form, CW.UI.INativeDraw
 		{
 			Helpers.Hint(onHoverRect, Language.HintRatingBtnRefresh, CWGUI.p.standartDNC5714, Helpers.HintAlignment.Rigth, 0f, 0f);
 		}
-		UiState.enabled = _ratingRefreshCooldown + 5f < (Godot.Time.GetTicksUsec() / 1e6f);
+		UiState.enabled = _ratingRefreshCooldown + 5f < (CW.Port.GameTime.realtimeSinceStartup);
 		if (ui.Button(new Vector2(652f, 57f), gui.server_window[1], gui.server_window[2], gui.server_window[17], string.Empty).Clicked)
 		{
-			_ratingRefreshCooldown = (Godot.Time.GetTicksUsec() / 1e6f);
+			_ratingRefreshCooldown = (CW.Port.GameTime.realtimeSinceStartup);
 			if (_showWatchlist)
 			{
 				EventFactory.Call("ShowPopup", new Popup(WindowsID.LoadRating, Language.WatchlistLoadingTitle, Language.WatchlistLoadingBody, PopupState.progress, isError: false, Closable: false, string.Empty, string.Empty));
@@ -1179,7 +1179,7 @@ internal class CarrierGUI : Form, CW.UI.INativeDraw
 		Color color = ui.color;
 		if (_ratingRefreshCooldown > 0f)
 		{
-			ui.color = new Color(1f, ((Godot.Time.GetTicksUsec() / 1e6f) - _ratingRefreshCooldown) / 5f, ((Godot.Time.GetTicksUsec() / 1e6f) - _ratingRefreshCooldown) / 5f);
+			ui.color = new Color(1f, ((CW.Port.GameTime.realtimeSinceStartup) - _ratingRefreshCooldown) / 5f, ((CW.Port.GameTime.realtimeSinceStartup) - _ratingRefreshCooldown) / 5f);
 		}
 		ui.Picture(new Vector2(659f, 61f), gui.server_window[9]);
 		ui.color = color;
@@ -1955,7 +1955,7 @@ internal class CarrierGUI : Form, CW.UI.INativeDraw
 				}
 				else if (!_info.skillsInfos[grid[i, j]].Unlocked && isMayUnlock(grid[i, j]) && isMayBuy(grid[i, j]))
 				{
-					ui.color = Colors.alpha(Color.white, visibility * Godot.Mathf.Abs(Godot.Mathf.Sin((Godot.Time.GetTicksUsec() / 1e6f))));
+					ui.color = Colors.alpha(Color.white, visibility * Godot.Mathf.Abs(Godot.Mathf.Sin((CW.Port.GameTime.realtimeSinceStartup))));
 					ui.Picture(new Vector2(num3, num4 + 1), Class_skill_button[7]);
 					ui.color = Colors.alpha(Color.white, visibility);
 				}

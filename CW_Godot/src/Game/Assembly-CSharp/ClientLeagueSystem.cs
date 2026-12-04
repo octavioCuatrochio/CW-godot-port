@@ -186,7 +186,7 @@ internal class ClientLeagueSystem : MonoBehaviour
 			OnMatchStating();
 		}
 		SingletoneForm<Loader>.Instance.IsGameLoadedAndClicked = true;
-		SpectactorGUI.I.timeFirstSpawn = (Godot.Time.GetTicksUsec() / 1e6f) + 0.3f;
+		SpectactorGUI.I.timeFirstSpawn = (CW.Port.GameTime.realtimeSinceStartup) + 0.3f;
 		EventFactory.Call("HideInterface");
 		EventFactory.Call("HideTeamChoose", 0.5f);
 		SpectactorGUI.I.teamChoosing = false;

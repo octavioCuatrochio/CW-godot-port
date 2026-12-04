@@ -16,12 +16,12 @@ internal static class MonoExtensionMethods
 
 	public static async CW.Port.Routine WaitForRealTimeSeconds(this MonoBehaviour obj, float duration)
 	{
-		float last = (Godot.Time.GetTicksUsec() / 1e6f);
+		float last = (CW.Port.GameTime.realtimeSinceStartup);
 		float delta = 0f;
 		while (delta < duration)
 		{
-			delta += CW.Port.GameTime.timeScale * ((Godot.Time.GetTicksUsec() / 1e6f) - last);
-			last = (Godot.Time.GetTicksUsec() / 1e6f);
+			delta += CW.Port.GameTime.timeScale * ((CW.Port.GameTime.realtimeSinceStartup) - last);
+			last = (CW.Port.GameTime.realtimeSinceStartup);
 			await CW.Port.Wait.Frame;
 		}
 	}

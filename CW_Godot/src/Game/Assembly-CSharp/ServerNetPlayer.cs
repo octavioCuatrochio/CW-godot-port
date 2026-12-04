@@ -852,6 +852,7 @@ internal class ServerNetPlayer : BaseRpcNetPlayer
 
 	protected override void DespawnPlayerObject()
 	{
+		if (CW.Dev.Oracle.Clock && System.Environment.GetEnvironmentVariable("CW_ORACLE_CMDLOG") == "1" && PlayerObject != null) { var __t = PlayerObject.transform; var __m = __t.FindChild("proxy/model"); var __p = __t.FindChild("proxy"); CW.Port.Log.Info($"[xf] despawn {playerInfo.playerID} frame {CW.Port.GameTime.frameCount} parent {(__t.parent ? __t.parent.name : "-")} root rot {__t.rotation.eulerAngles} local {__t.localRotation.eulerAngles} proxy {__p.rotation.eulerAngles} plocal {__p.localRotation.eulerAngles} model {__m.rotation.eulerAngles} mlocal {__m.localRotation.eulerAngles} parentRot {(__t.parent ? __t.parent.rotation.eulerAngles : Vector3.zero)}"); }   // TEMP-CMDLOG
 		FreeToActions = true;
 		idle_timer.Stop();
 		spectator_timer.Stop();
@@ -878,14 +879,18 @@ internal class ServerNetPlayer : BaseRpcNetPlayer
 			Utility.FindHierarchy(PlayerTransform, "NPC_R UpperArm").GetComponent<DamageX>().X = 0.7f;
 			Utility.FindHierarchy(PlayerTransform, "NPC_R Forearm").GetComponent<DamageX>().X = 0.5f;
 		}
+		var __obj = PlayerObject;   // TEMP-CMDLOG
 		base.DespawnPlayerObject();
+		if (CW.Dev.Oracle.Clock && System.Environment.GetEnvironmentVariable("CW_ORACLE_CMDLOG") == "1" && __obj != null) { var __t = __obj.transform; var __m = __t.FindChild("proxy/model"); CW.Port.Log.Info($"[xf] after-pool-despawn {playerInfo.playerID} frame {CW.Port.GameTime.frameCount} parent {(__t.parent ? __t.parent.name : "-")} root {__t.rotation.eulerAngles} local {__t.localRotation.eulerAngles} model {__m.rotation.eulerAngles} mlocal {__m.localRotation.eulerAngles}"); }   // TEMP-CMDLOG
 	}
 
 	protected override void SpawnPlayerObject(Vector3 pos, Vector3 euler, int secondaryIndex, int primaryIndex, bool secondaryMod, bool primaryMod, float secondary_repair_info, float primary_repair_info, string secondaryMods, string primaryMods, int weaponKit)
 	{
 		DespawnPlayerObject();
 		PlayerObject = SingletoneForm<PoolManager>.Instance["server_player"].Spawn();
+		if (CW.Dev.Oracle.Clock && System.Environment.GetEnvironmentVariable("CW_ORACLE_CMDLOG") == "1") { var __t = PlayerObject.transform; var __m = __t.FindChild("proxy/model"); var __p = __t.FindChild("proxy"); CW.Port.Log.Info($"[xf] spawn-before-parent {playerInfo.playerID} frame {CW.Port.GameTime.frameCount} parent {(__t.parent ? __t.parent.name : "-")} root rot {__t.rotation.eulerAngles} local {__t.localRotation.eulerAngles} proxy {__p.rotation.eulerAngles} plocal {__p.localRotation.eulerAngles} model {__m.rotation.eulerAngles} mlocal {__m.localRotation.eulerAngles} parentRot {(__t.parent ? __t.parent.rotation.eulerAngles : Vector3.zero)}"); }   // TEMP-CMDLOG
 		PlayerTransform.parent = transform;
+		if (CW.Dev.Oracle.Clock && System.Environment.GetEnvironmentVariable("CW_ORACLE_CMDLOG") == "1") { var __t = PlayerObject.transform; var __m = __t.FindChild("proxy/model"); var __p = __t.FindChild("proxy"); CW.Port.Log.Info($"[xf] spawn-after-parent {playerInfo.playerID} frame {CW.Port.GameTime.frameCount} parent {(__t.parent ? __t.parent.name : "-")} root rot {__t.rotation.eulerAngles} local {__t.localRotation.eulerAngles} proxy {__p.rotation.eulerAngles} plocal {__p.localRotation.eulerAngles} model {__m.rotation.eulerAngles} mlocal {__m.localRotation.eulerAngles} parentRot {(__t.parent ? __t.parent.rotation.eulerAngles : Vector3.zero)}"); }   // TEMP-CMDLOG
 		animationsThird = PlayerObject.GetComponentInChildren<AnimationsThird>();
 		animationsThird.Init(this);
 		mainCamera = animationsThird.GetComponentInChildren<Camera>();
@@ -1507,6 +1512,7 @@ internal class ServerNetPlayer : BaseRpcNetPlayer
 					}
 				}
 				UInput.Load(playerCmd.buttons);
+				if (CW.Dev.Oracle.Clock && System.Environment.GetEnvironmentVariable("CW_ORACLE_CMDLOG") == "1") CW.Port.Log.Info($"[load] {CW.Port.GameTime.fixedTime:R} {name} in {UInput.GetHashCode()} cmd {playerCmd.number} buttons {playerCmd.buttons} alive {IsAlive} obj {IsPlayerObject}");   // TEMP-CMDLOG
 				CheatButtons = 0;
 				CheatButtons |= playerCmd.CheatButtons;
 				base.CallFixedUpdate();
@@ -1533,13 +1539,13 @@ internal class ServerNetPlayer : BaseRpcNetPlayer
 		}
 		if (playerInfo.ping >= Globals.I.BadPing && _pingTime < 0f)
 		{
-			_pingTime = (Godot.Time.GetTicksUsec() / 1e6f);
+			_pingTime = (CW.Port.GameTime.realtimeSinceStartup);
 		}
 		else if (playerInfo.ping < Globals.I.BadPing)
 		{
 			_pingTime = -1f;
 		}
-		else if (_pingTime + 5f < (Godot.Time.GetTicksUsec() / 1e6f))
+		else if (_pingTime + 5f < (CW.Port.GameTime.realtimeSinceStartup))
 		{
 			KickByPing = true;
 		}

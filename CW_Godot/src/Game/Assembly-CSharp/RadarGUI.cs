@@ -662,7 +662,7 @@ internal class RadarGUI : Form, CW.UI.INativeDraw
 	{
 		if (!(pos.z <= 0f))
 		{
-			float angle = 180f * (Godot.Time.GetTicksUsec() / 1e6f) * 1.5f;
+			float angle = 180f * (CW.Port.GameTime.realtimeSinceStartup) * 1.5f;
 			Vector2 vector = new Vector2(CW.Port.Display.width / 2, CW.Port.Display.height / 2);
 			Vector2 vector2 = new Vector2(pos.x, pos.y);
 			float num = (vector - vector2).magnitude / 300f;

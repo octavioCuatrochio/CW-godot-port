@@ -492,9 +492,9 @@ internal class ServerAmmunitions : BaseAmmunitions
 
 	protected override void OnFire()
 	{
-		if ((Godot.Time.GetTicksUsec() / 1e6f) - attackerDelay > 0.3f)
+		if ((CW.Port.GameTime.realtimeSinceStartup) - attackerDelay > 0.3f)
 		{
-			attackerDelay = (Godot.Time.GetTicksUsec() / 1e6f);
+			attackerDelay = (CW.Port.GameTime.realtimeSinceStartup);
 			Peer.ServerGame.AddAttacker(serverPlayer, CurrentWeapon.SS);
 		}
 	}
@@ -520,7 +520,7 @@ internal class ServerAmmunitions : BaseAmmunitions
 			Cancel();
 			G.Invoke("AfterGrenade", 0.85f);
 			OnGrenade();
-			grenadeTime = (Godot.Time.GetTicksUsec() / 1e6f);
+			grenadeTime = (CW.Port.GameTime.realtimeSinceStartup);
 		}
 	}
 

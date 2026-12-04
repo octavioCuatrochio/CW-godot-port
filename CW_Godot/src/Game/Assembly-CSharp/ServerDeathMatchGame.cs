@@ -24,7 +24,7 @@ internal class ServerDeathMatchGame : BaseServerGame
 		base.Serialize(stream);
 		int v = (int)state;
 		stream.Serialize(ref v);
-		float v2 = Mathf.Max(nextEventTime - (Godot.Time.GetTicksUsec() / 1e6f), 0f);
+		float v2 = Mathf.Max(nextEventTime - (CW.Port.GameTime.realtimeSinceStartup), 0f);
 		stream.Serialize(ref v2);
 	}
 
@@ -109,25 +109,25 @@ internal class ServerDeathMatchGame : BaseServerGame
 	public override void MatchStart()
 	{
 		base.MatchStart();
-		nextEventTime = (Godot.Time.GetTicksUsec() / 1e6f);
+		nextEventTime = (CW.Port.GameTime.realtimeSinceStartup);
 	}
 
 	public override void RoundStart()
 	{
 		base.RoundStart();
-		nextEventTime = (Godot.Time.GetTicksUsec() / 1e6f) + Main.GameModeInfo.matchRoundTime;
+		nextEventTime = (CW.Port.GameTime.realtimeSinceStartup) + Main.GameModeInfo.matchRoundTime;
 	}
 
 	public override void RoundEnd()
 	{
 		base.RoundEnd();
-		nextEventTime = (Godot.Time.GetTicksUsec() / 1e6f);
+		nextEventTime = (CW.Port.GameTime.realtimeSinceStartup);
 	}
 
 	public override void MatchEnd()
 	{
 		base.MatchEnd();
-		nextEventTime = (Godot.Time.GetTicksUsec() / 1e6f) + Main.GameModeInfo.matchResultTime;
+		nextEventTime = (CW.Port.GameTime.realtimeSinceStartup) + Main.GameModeInfo.matchResultTime;
 	}
 
 	public override Spawn getSpawnPoint(bool IsBear = false)

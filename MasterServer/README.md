@@ -61,6 +61,24 @@ The server list and join tickets are in memory only (servers re-register every f
 | `POST /tickets` `{server: "ip:port"}` | player | one-use join ticket for that server, 60 s |
 | `POST /tickets/redeem` `{ticket, port}` | match server | `{id, nick}` of who joined, if the ticket was for this server |
 
+### Match server routes (`/v1`, used by `MatchServerRs`'s `cw-backend`)
+A server is a "listed caller" when its ip (as the master sees it) + the `port` it sends (query `?port=` or body `port`) is in the
+server list. Official = `X-Server-Key` from `officialServerKeys`.
+
+| call | who | what |
+|---|---|---|
+| `POST /servers` `{proto, port, ..., hostInfo: {...}}` | match server | as above, and `hostInfo` = the exact HostInfo JSON the Godot server registers (`Peer.Info.ToJSON()`, proto `cw-enet/1`). The game API's `ms/?action=list` and `?action=gethosts` (zlib `{updated, hosts}`) then include every such server's `hostInfo` with `ip` and `port` as the master saw them, so the client lists it like the Godot server |
+| heartbeat | match server | repeat `POST /servers` at least twice per `serverTtlSeconds` (answer carries `ttl`); a server that stops drops off both lists |
+| `DELETE /servers/<port>` | match server | unlist on shutdown |
+| `POST /players/verify` `{id, hash, port}` | listed server, official or not | `{id, nick, permission}` when `hash` equals the account's `AuthHash` (the game's `HashID`; constant-time compare); 404 otherwise; 403 if the caller is not listed. Replaces `idload&hash=` |
+| `GET /profiles/<id>` | official key / listed server / anyone | official: the exact text `idload` returns (`Profile.Load`). Listed community server (`?port=`): the same format minus `imported_from`, `server_clans`, `server_mastering` and `data.{email,mail,social_id,hash,sessionHash,password}` (so `UserInfo.Read` parses it unchanged; the game's mastering comes from the next route). Anyone else: the public part |
+| `GET /profiles/<id>/mastering` | official key / listed server | the text of `adm.php?q=customization/server/load/<id>`; 404 where that answers NULL; 403 otherwise |
+| `POST /profiles/<id>/save` | official only (403 otherwise) | body = what `idsave` takes (zlib / plain / `json=`), merged by the same `Profile.Save`; answers `{"result":0}` or `{"result":1}` |
+| `POST /profiles/<id>/mastering` | official only (403 otherwise) | body of `adm.php?q=customization/player/save`; answers `{"result":0}` and, as the game API does for that call, keeps nothing (no merge code exists for it) |
+| `GET /gamedata/<name>` | anyone | the recorded `adm.php?q=<name>` answer, bytes as recorded (e.g. `setting/getGlobals`); 404 if not recorded |
+
+Tests for these routes: `dotnet bin/Debug/net10.0/CWMasterServer.dll --selftest` (in process, no sockets, throw-away data dir; exit code 0 = all pass).
+
 Auth: players send `Authorization: Bearer <token>`; official match servers send `X-Server-Key: <key>` (a key from
 `config.json`). A request with an unknown key is refused; with no key a server is listed as a community server.
 

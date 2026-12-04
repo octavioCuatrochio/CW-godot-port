@@ -8,7 +8,10 @@ namespace CW.Port
 	public static class GameTime
 	{
 		public static float time { get; internal set; }
-		public static float deltaTime { get; internal set; } = 0.02f;
+		/// Unity: the fixed step inside FixedUpdate, else the frame's delta. (Until 2026-12-04 the port returned the frame delta
+		/// inside FixedUpdate too: 0.05 s at 20 fps, which made CharacterController.velocity / isMoving 2.5x too small.)
+		public static float deltaTime { get => inFixedTimeStep ? fixedDeltaTime : s_DeltaTime; internal set => s_DeltaTime = value; }
+		static float s_DeltaTime = 0.02f;
 		public static float unscaledDeltaTime { get; internal set; }
 		public static float unscaledTime { get; internal set; }
 		public static float fixedUnscaledTime { get; internal set; }
@@ -18,10 +21,10 @@ namespace CW.Port
 		// then the clock is read without an engine call (the menus read it thousands of times a frame)
 		static readonly long s_TickBase = CalibrateTicks();
 		static long CalibrateTicks() { ulong g = Godot.Time.GetTicksUsec(); long sw = System.Diagnostics.Stopwatch.GetTimestamp(); return sw - (long)(g * (System.Diagnostics.Stopwatch.Frequency / 1e6)); }
-		internal static ulong TicksUsec() => (ulong)((System.Diagnostics.Stopwatch.GetTimestamp() - s_TickBase) * (1e6 / System.Diagnostics.Stopwatch.Frequency));
+		internal static ulong TicksUsec() => CW.Dev.Oracle.Clock ? (ulong)(CW.Dev.Oracle.VirtualSeconds * 1e6) : (ulong)((System.Diagnostics.Stopwatch.GetTimestamp() - s_TickBase) * (1e6 / System.Diagnostics.Stopwatch.Frequency));
 		public static float timeSinceLevelLoad => time - s_LevelLoad;
 		public static float fixedTime { get; internal set; }
-		public static float fixedDeltaTime { get; set; } = 0.02f;   // Unity default TimeManager
+		public static float fixedDeltaTime { get; set; } = CW.Dev.Oracle.Clock ? 1f / 55f : 0.02f;   // Unity default TimeManager (--cw-oracle-clock: CVars.g_tickrate 55 from frame 0, as MatchServerRs)
 		public static float maximumDeltaTime { get; set; } = 0.3333333f;
 		public static float smoothDeltaTime => deltaTime;
 		public static float timeScale { get; set; } = 1f;

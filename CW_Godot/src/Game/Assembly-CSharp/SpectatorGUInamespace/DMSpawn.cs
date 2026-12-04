@@ -45,7 +45,7 @@ internal class DMSpawn : AbstractSpawnState
 		{
 			bool flag = SpectactorGUI.I.fSpawnTimer - HtmlLayer.serverUtc < 0;
 			float timeFirstSpawn = SpectactorGUI.I.timeFirstSpawn;
-			if ((CW.Port.GameInput.GetKeyDown(KeyCode.Mouse0) || (!Peer.ClientGame.LocalPlayer.IsSpectactor && Main.UserInfo.settings.graphics.Autorespawn)) && Main.IsDeadOrSpectactor && flag && SingletoneForm<Loader>.Instance.IsGameLoadedAndClicked && timeFirstSpawn > 0f && timeFirstSpawn < (Godot.Time.GetTicksUsec() / 1e6f))
+			if ((CW.Port.GameInput.GetKeyDown(KeyCode.Mouse0) || (!Peer.ClientGame.LocalPlayer.IsSpectactor && Main.UserInfo.settings.graphics.Autorespawn)) && Main.IsDeadOrSpectactor && flag && SingletoneForm<Loader>.Instance.IsGameLoadedAndClicked && timeFirstSpawn > 0f && timeFirstSpawn < (CW.Port.GameTime.realtimeSinceStartup))
 			{
 				Spawn();
 			}

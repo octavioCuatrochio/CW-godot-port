@@ -1049,7 +1049,7 @@ internal class BannerGUI : Form, CW.UI.INativeDraw
 		{
 			if (blink)
 			{
-				ui.color = new Color(1f, 1f, 1f, alpha.visibility * buff_Alpha.Evaluate((Godot.Time.GetTicksUsec() / 1e6f)));
+				ui.color = new Color(1f, 1f, 1f, alpha.visibility * buff_Alpha.Evaluate((CW.Port.GameTime.realtimeSinceStartup)));
 			}
 			else
 			{
@@ -1480,7 +1480,7 @@ internal class BannerGUI : Form, CW.UI.INativeDraw
 				KrutilkaAlpha.Hide(0.5f, 0f);
 			}
 			ui.color = Colors.alpha(ui.color, KrutilkaAlpha.visibility);
-			float angle = 180f * (Godot.Time.GetTicksUsec() / 1e6f) * 1.5f;
+			float angle = 180f * (CW.Port.GameTime.realtimeSinceStartup) * 1.5f;
 			ui.RotateGUI(angle, new Vector2((float)CW.Port.Display.width - (float)gui.settings_window[9].width * 0.5f - 15f, (float)CW.Port.Display.height - (float)gui.settings_window[9].height * 0.5f - 15f));
 			ui.Picture(new Vector2(CW.Port.Display.width - gui.settings_window[9].width + 1 - 15, CW.Port.Display.height - gui.settings_window[9].height + 1 - 15), gui.settings_window[9]);
 			ui.RotateGUI(0f, Vector2.zero);
@@ -1914,7 +1914,7 @@ internal class BannerGUI : Form, CW.UI.INativeDraw
 			{
 				notEnoughWarriorAlpha.Show(0.5f, 0f);
 				notEnoughWarrior = true;
-				notEnoughWarriorShowTime = (Godot.Time.GetTicksUsec() / 1e6f);
+				notEnoughWarriorShowTime = (CW.Port.GameTime.realtimeSinceStartup);
 			}
 			if (notEnoughWarriorAlpha.visibility > 0f)
 			{
@@ -1929,7 +1929,7 @@ internal class BannerGUI : Form, CW.UI.INativeDraw
 					ui.Label(new Rect(CW.Port.Display.width / 2 - 150, num8 + 20f, 300f, 20f), NotEnoughWarriorTasks, RestictedTextStyle);
 				}
 				ui.color = Colors.alpha(Color.white, visibility);
-				if (notEnoughWarriorShowTime + 4f < (Godot.Time.GetTicksUsec() / 1e6f))
+				if (notEnoughWarriorShowTime + 4f < (CW.Port.GameTime.realtimeSinceStartup))
 				{
 					notEnoughWarriorAlpha.Hide(0.5f, 0f);
 				}

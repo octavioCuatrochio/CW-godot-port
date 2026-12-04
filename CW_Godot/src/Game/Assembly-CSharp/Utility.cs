@@ -260,7 +260,7 @@ internal class Utility
 
 	public static float Period(float period, float k = 1f)
 	{
-		float num = (Godot.Time.GetTicksUsec() / 1e6f) * k;
+		float num = (CW.Port.GameTime.realtimeSinceStartup) * k;
 		return num - (float)(int)(num / period) * period;
 	}
 

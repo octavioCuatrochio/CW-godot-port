@@ -200,7 +200,7 @@ namespace CW.Bots
 				else if (r.Found) { path.Clear(); path.AddRange(r.result); pathIdx = 0; }
 				else path.Clear();
 			}
-			Vector3 wp;
+			Vector3 wp = goal;
 			if (path.Count > 0)
 			{
 				while (pathIdx < path.Count - 1 && Flat(path[pathIdx] - me).magnitude < 0.8f) pathIdx++;
@@ -227,7 +227,9 @@ namespace CW.Bots
 				return dir;
 			}
 			if (now >= directUntil && directUntil > 0f && path.Count == 0 && Flat(goal - me).magnitude > 2.5f && BotNav.Ready) { directUntil = 0f; Arrived(now); return Vector3.zero; }
-			else
+			// no path (no mesh yet, or none found): straight at the goal. (This was a bare `else`, which also replaced the
+			// path's waypoint with the goal: bots walked straight at the goal and only felt their way along walls.)
+			else if (path.Count == 0)
 			{
 				wp = goal;
 				if (Flat(wp - me).magnitude < 1.2f) { Arrived(now); return Vector3.zero; }
@@ -294,7 +296,7 @@ namespace CW.Bots
 
 		void Motor(BaseServerGame game, float now)
 		{
-			ulong t = Godot.Time.GetTicksUsec();
+			ulong t = CW.Dev.Oracle.Clock ? CW.Port.GameTime.TicksUsec() : Godot.Time.GetTicksUsec();   // --cw-oracle-clock: virtual
 			float dt = lastMotorUsec == 0 ? 1f / CVars.g_tickrate : Math.Min((t - lastMotorUsec) / 1e6f, 0.1f);
 			lastMotorUsec = t;
 			var ammo = Player.Ammo;
@@ -440,6 +442,7 @@ namespace CW.Bots
 			for (int i = 0; i < count; i++)
 			{
 				cmd.number = ++cmdNumber;
+				if (CW.Dev.Oracle.Clock && System.Environment.GetEnvironmentVariable("CW_ORACLE_CMDLOG") == "1") Log.Info($"[cmd] {CW.Port.GameTime.frameCount} {Nick} {cmd.number} {cmd.buttons} {cmd.euler.x:R} {cmd.euler.y:R} dt {dt:R}");   // TEMP-CMDLOG
 				Player.UC.Push(cmd);
 				// a key press lasts one command: the next copy releases one-shot keys so a held trigger isn't a double click
 				if (i == 0) cmd.buttons &= ~(int)(UKeyCode.jump | UKeyCode.auto);
@@ -477,6 +480,7 @@ namespace CW.Bots
 						best = (f > 0 ? (int)UKeyCode.up : f < 0 ? (int)UKeyCode.down : 0) | (s > 0 ? (int)UKeyCode.right : s < 0 ? (int)UKeyCode.left : 0);
 					}
 				}
+			if (CW.Dev.Oracle.Clock && System.Environment.GetEnvironmentVariable("CW_ORACLE_CMDLOG") == "1") Log.Info($"[keys] dir {dir.x:R} {dir.y:R} {dir.z:R} yaw {yaw:R} {recoilYaw:R} -> {best} {bestDot:R}");   // TEMP-CMDLOG
 			return best;
 		}
 

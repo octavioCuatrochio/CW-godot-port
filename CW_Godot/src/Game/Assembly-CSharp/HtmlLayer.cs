@@ -42,7 +42,7 @@ internal class HtmlLayer : SingletoneComponent<HtmlLayer>
 	{
 		get
 		{
-			if (!((Godot.Time.GetTicksUsec() / 1e6f) - lastUpdateTime > 0.1f))
+			if (!((CW.Port.GameTime.realtimeSinceStartup) - lastUpdateTime > 0.1f))
 			{
 				DateTime? dateTime = utcNow;
 				if (dateTime.HasValue)
@@ -51,7 +51,7 @@ internal class HtmlLayer : SingletoneComponent<HtmlLayer>
 				}
 			}
 			utcNow = DateTime.UtcNow;
-			lastUpdateTime = (Godot.Time.GetTicksUsec() / 1e6f);
+			lastUpdateTime = (CW.Port.GameTime.realtimeSinceStartup);
 			goto IL_0043;
 			IL_0043:
 			return utcNow.Value;
@@ -60,7 +60,7 @@ internal class HtmlLayer : SingletoneComponent<HtmlLayer>
 
 	private int deltaUtc => (int)(UtcNow - UtcStart).TotalSeconds - utcLocalTime;
 
-	public static int serverUtc => SingletoneComponent<HtmlLayer>.Instance.utcServerTime + SingletoneComponent<HtmlLayer>.Instance.deltaUtc;
+	public static int serverUtc => CW.Dev.Oracle.Clock ? CW.Dev.Oracle.VirtualUtc : SingletoneComponent<HtmlLayer>.Instance.utcServerTime + SingletoneComponent<HtmlLayer>.Instance.deltaUtc;   // oracle: frames, not the wall clock
 
 	public static List<string> Cookies
 	{

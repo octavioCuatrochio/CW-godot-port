@@ -1,0 +1,8 @@
+[package]
+name = "cw-wire"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+cw-math = { path = "../cw-math" }

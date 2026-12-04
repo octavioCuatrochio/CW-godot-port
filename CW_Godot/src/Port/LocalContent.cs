@@ -88,6 +88,12 @@ namespace CW.Port
 			if (name != null && url.Split('?')[0].EndsWith(".unity3d") && HasConvertedBundle(name) && !File.Exists(Path.Combine(CacheDir, name + ".unity3d"))
 				&& !(cdnRel != null && File.Exists(Path.Combine(CdnRoot, cdnRel))))
 			{ data = Array.Empty<byte>(); return true; }
+			// the same for a converted map's scene bundle (Levels/<map>.unity3d, <map>_add): LoadBundle gives an empty scene
+			// bundle and Levels.cs loads the scene from the converted install (an install without the original's Cache)
+			if (name != null && url.Split('?')[0].EndsWith(".unity3d") && UnityLoader.UseConverted
+				&& Directory.Exists(Path.Combine(UnityLoader.ConvertedRoot, "data/unity/maps", name)) && !File.Exists(Path.Combine(CacheDir, name + ".unity3d"))
+				&& !(cdnRel != null && File.Exists(Path.Combine(CdnRoot, cdnRel))))
+			{ data = Array.Empty<byte>(); return true; }
 			if (cdnRel != null && name != null && !File.Exists(Path.Combine(CacheDir, name + ".unity3d")))
 			{
 				string mirror = Path.Combine(CdnRoot, cdnRel);

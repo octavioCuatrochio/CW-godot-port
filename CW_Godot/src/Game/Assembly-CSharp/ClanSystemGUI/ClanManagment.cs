@@ -100,9 +100,9 @@ internal class ClanManagment : AbstractClanPage
 		}
 		if (ClanSystemWindow.I.controller.SelectedTab != ClanSystemWindow.I.controller.TabInfo)
 		{
-			if (_reupdateTimer < (Godot.Time.GetTicksUsec() / 1e6f) && ui.Button(new Rect(653f, 227f, 28f, 23f), string.Empty, ClanSystemWindow.I.Styles.styleJoinRefreshBtn))
+			if (_reupdateTimer < (CW.Port.GameTime.realtimeSinceStartup) && ui.Button(new Rect(653f, 227f, 28f, 23f), string.Empty, ClanSystemWindow.I.Styles.styleJoinRefreshBtn))
 			{
-				_reupdateTimer = (Godot.Time.GetTicksUsec() / 1e6f) + 5f;
+				_reupdateTimer = (CW.Port.GameTime.realtimeSinceStartup) + 5f;
 				ReloadInfo(force: true);
 			}
 			if (UpdateByChangeRole)

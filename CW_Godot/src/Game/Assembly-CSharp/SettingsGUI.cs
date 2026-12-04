@@ -454,7 +454,7 @@ internal class SettingsGUI : Form, CW.UI.INativeDraw
 			if (nickError == Language.SettingsNickCheck)
 			{
 				textColor = "#FFFFFF";
-				float angle = 180f * (Godot.Time.GetTicksUsec() / 1e6f) * 1.5f;
+				float angle = 180f * (CW.Port.GameTime.realtimeSinceStartup) * 1.5f;
 				Vector2 vector = new Vector2(581f, 96f);
 				ui.RotateGUI(angle, new Vector2(vector.x + (float)(progress_small.width / 2), vector.y + (float)(progress_small.height / 2) + 30f));
 				ui.Picture(new Vector2(vector.x, vector.y + 30f), progress_small);

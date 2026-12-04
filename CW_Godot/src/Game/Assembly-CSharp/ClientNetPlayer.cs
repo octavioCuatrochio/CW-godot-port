@@ -278,7 +278,7 @@ internal class ClientNetPlayer : BaseRpcNetPlayer
 		if (_lowpassFilter != null)
 		{
 			_contusionFadeTime = 100f / Mathf.Max(Godot.Mathf.Pow(time, 2f), 25f);
-			_contusionTimer = (Godot.Time.GetTicksUsec() / 1e6f) + _contusionFadeTime;
+			_contusionTimer = (CW.Port.GameTime.realtimeSinceStartup) + _contusionFadeTime;
 			_lowpassFilter.enabled = true;
 			_lowpassFilter.cutoffFrequency = 1000f;
 			if (Peer.HardcoreMode)
@@ -742,7 +742,7 @@ internal class ClientNetPlayer : BaseRpcNetPlayer
 
 	public override void CallUpdate()
 	{
-		if (_contusionTimer < (Godot.Time.GetTicksUsec() / 1e6f) && IsContused)
+		if (_contusionTimer < (CW.Port.GameTime.realtimeSinceStartup) && IsContused)
 		{
 			if (_lowpassFilter.cutoffFrequency > 22000f)
 			{
@@ -750,11 +750,11 @@ internal class ClientNetPlayer : BaseRpcNetPlayer
 			}
 			else
 			{
-				_lowpassFilter.cutoffFrequency = 1000f + 2200f * _contusionFadeTime * ((Godot.Time.GetTicksUsec() / 1e6f) - _contusionTimer);
+				_lowpassFilter.cutoffFrequency = 1000f + 2200f * _contusionFadeTime * ((CW.Port.GameTime.realtimeSinceStartup) - _contusionTimer);
 			}
 			if (Peer.HardcoreMode && ClientMoveController.MouseSensitivityMult < 1f)
 			{
-				ClientMoveController.MouseSensitivityMult = 1f / _contusionFadeTime + 1f / _contusionFadeTime * (1f + (Godot.Time.GetTicksUsec() / 1e6f) - _contusionTimer);
+				ClientMoveController.MouseSensitivityMult = 1f / _contusionFadeTime + 1f / _contusionFadeTime * (1f + (CW.Port.GameTime.realtimeSinceStartup) - _contusionTimer);
 			}
 			if (ClientMoveController.MouseSensitivityMult > 1f)
 			{

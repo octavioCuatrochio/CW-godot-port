@@ -16,7 +16,7 @@ internal class ResourceCheck : MonoBehaviour
 
 	private void Awake()
 	{
-		timer = (Godot.Time.GetTicksUsec() / 1e6f) + 60f;
+		timer = (CW.Port.GameTime.realtimeSinceStartup) + 60f;
 	}
 
 	public static void Init()
@@ -93,9 +93,9 @@ internal class ResourceCheck : MonoBehaviour
 
 	private void Update()
 	{
-		if (timer < (Godot.Time.GetTicksUsec() / 1e6f))
+		if (timer < (CW.Port.GameTime.realtimeSinceStartup))
 		{
-			timer = (Godot.Time.GetTicksUsec() / 1e6f) + 60f + (float)CW.Port.Random.Range(0, 15);
+			timer = (CW.Port.GameTime.realtimeSinceStartup) + 60f + (float)CW.Port.Random.Range(0, 15);
 			if (CheckResources() && CVars.InjCheck > 0 && CVars.InjCheckCount > 0)
 			{
 				CVars.InjCheckCount--;

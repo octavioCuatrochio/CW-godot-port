@@ -26,14 +26,14 @@ internal class Balancer : ReusableClass<Balancer>
 			int result = 0;
 			if (GameStartTimeSinceStartup == -1f)
 			{
-				GameStartTimeSinceStartup = (Godot.Time.GetTicksUsec() / 1e6f);
+				GameStartTimeSinceStartup = (CW.Port.GameTime.realtimeSinceStartup);
 			}
-			if ((Godot.Time.GetTicksUsec() / 1e6f) > GameStartTimeSinceStartup + 1f)
+			if ((CW.Port.GameTime.realtimeSinceStartup) > GameStartTimeSinceStartup + 1f)
 			{
 				GameStartTimeSinceStartup++;
 				ticked -= Rate;
 			}
-			int num = (int)(((Godot.Time.GetTicksUsec() / 1e6f) - GameStartTimeSinceStartup) / (1f / (float)Rate));
+			int num = (int)(((CW.Port.GameTime.realtimeSinceStartup) - GameStartTimeSinceStartup) / (1f / (float)Rate));
 			int num2 = num - ticked;
 			if (num2 > 0)
 			{

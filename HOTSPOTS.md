@@ -118,6 +118,11 @@ below "largest cost" (share of main-thread samples that include the function):
 The all-camera render bridge (`CameraBridge.Sync`) is 2.65 % of the client's main thread in total; ~60 % of the
 client's main thread is Godot's own frame. On the server, player movement (H06) is the largest of these items.
 
+**The Rust match server** (`MatchServerRs/`, 2026-12-04) replaces the Godot dedicated server, so the server rows above
+apply only to `ENGINE=godot` (the reference). Measured with `PERF=10` on interchange, TeamElimination, 12 bots, no
+humans: ~4-6 ms of work per 50 ms frame on one thread (the Godot server's main thread was ~20 ms busy, `run.sh`), the
+bots' own tick ~1 ms, RSS ~362 MiB and flat (the Godot server's heap ~2 GB).
+
 
 ## Fixes applied (2026-12-01)
 

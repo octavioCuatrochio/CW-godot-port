@@ -256,7 +256,12 @@ namespace CW.Bots
 
 		static readonly int s_Level = PhysicsUtility.level_layers;
 
-		static bool Clear(Vector3 a, Vector3 b) => !Physics.Linecast(a, b, s_Level);
+		static bool Clear(Vector3 a, Vector3 b)
+		{
+			bool hit = Physics.Linecast(a, b, out var h, s_Level);
+			if (CW.Dev.Oracle.Clock && System.Environment.GetEnvironmentVariable("CW_ORACLE_CMDLOG") == "1") Log.Info($"[clear] {a.x:R} {a.y:R} {a.z:R} -> {b.x:R} {b.y:R} {b.z:R} hit {hit} {(hit ? h.distance : -1f):R} {(hit && h.collider != null ? h.collider.name : "-")}");   // TEMP-CMDLOG
+			return !hit;
+		}
 
 		// ---- sight rays cast in parallel before the bots tick (BotManager.PrecomputeSight, 4 cores). Perceive takes a
 		// precomputed answer only for a bit-identical (from, to) pair, so the result is the serial one; anything else
@@ -363,8 +368,10 @@ namespace CW.Bots
 					if (c.Acquired && now - c.LastSeen > 0.6f) c.Acquired = false;
 				}
 				// footsteps: a running enemy is heard nearby, through walls
+				if (CW.Dev.Oracle.Clock && System.Environment.GetEnvironmentVariable("CW_ORACLE_CMDLOG") == "1" && o.playerInfo.playerID == 5 && Player.playerInfo.playerID == 1) { Log.Info($"[gate] {BotNav.BotTick} {c.Visible} {o.Controller.isMoving} {o.Controller.isWalk} {o.Controller.isSeat} {dist:R}"); }   // TEMP-CMDLOG
 				if (!c.Visible && o.Controller.isMoving && !o.Controller.isWalk && !o.Controller.isSeat && dist < 16f * Skill.HearingRange)
 				{
+					if (CW.Dev.Oracle.Clock && System.Environment.GetEnvironmentVariable("CW_ORACLE_CMDLOG") == "1") { var vv = BotManager.Velocity(o); Log.Info($"[hear] {BotNav.BotTick} {Player.playerInfo.playerID} {o.playerInfo.playerID} {vv.x:R} {vv.y:R} {vv.z:R} {c.LastInfo:R} {now:R}"); }   // TEMP-CMDLOG
 					if (BotManager.Velocity(o).magnitude > 2.6f && now - c.LastInfo > 0.4f)
 						Heard(c, o.Position, dist * 0.12f, now);
 				}

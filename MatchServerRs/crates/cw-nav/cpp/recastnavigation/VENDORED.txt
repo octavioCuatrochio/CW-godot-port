@@ -1,0 +1,5 @@
+Recast Navigation 1.6.0, upstream commit 6dc1667f580357e8a2154c28b7867bea7e8ad3a7
+(https://github.com/recastnavigation/recastnavigation, tag v1.6.0). Licence: zlib (License.txt).
+Copied unmodified from Godot 4.7.2-stable thirdparty/recastnavigation/ (Recast/ folder without
+CMakeLists.txt, plus License.txt). Verified identical to the upstream v1.6.0 tag's Recast/ folder.
+Arch Linux's godot-mono 4.7.2 links the system recastnavigation 1.6.0 (same tag).

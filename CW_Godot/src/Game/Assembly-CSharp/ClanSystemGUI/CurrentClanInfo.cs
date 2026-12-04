@@ -77,9 +77,9 @@ internal class CurrentClanInfo
 		ClanSystemWindow.I.Styles.styleWhiteLabel14.fontSize = 14;
 		ClanSystemWindow.I.Styles.styleGrayLabel14Left.fontSize = 14;
 		ui.DrawTexture(new Rect(25f, 195f, 660f, 25f), ClanSystemWindow.I.Textures.narrowStripe);
-		if (refreshTimer < (Godot.Time.GetTicksUsec() / 1e6f) && ui.Button(new Rect(653f, 197f, 28f, 23f), string.Empty, ClanSystemWindow.I.Styles.styleJoinRefreshBtn))
+		if (refreshTimer < (CW.Port.GameTime.realtimeSinceStartup) && ui.Button(new Rect(653f, 197f, 28f, 23f), string.Empty, ClanSystemWindow.I.Styles.styleJoinRefreshBtn))
 		{
-			refreshTimer = (Godot.Time.GetTicksUsec() / 1e6f) + 5f;
+			refreshTimer = (CW.Port.GameTime.realtimeSinceStartup) + 5f;
 			Main.AddDatabaseRequestCallBack<ListClan>(GenerateList, () =>
 			{
 			}, new object[0]);

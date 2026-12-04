@@ -47,10 +47,10 @@ public class DecalFactory : SingletoneForm<DecalFactory>
 			}
 			else
 			{
-				if (lastSoundTime < (Godot.Time.GetTicksUsec() / 1e6f))
+				if (lastSoundTime < (CW.Port.GameTime.realtimeSinceStartup))
 				{
 					Audio.Play(gameObject2.transform.position, surfaceDescription.sounds[Godot.Mathf.RoundToInt(Random.Range(-0.49f, (float)surfaceDescription.sounds.Count - 0.501f))], 5f, 20f);
-					lastSoundTime = (Godot.Time.GetTicksUsec() / 1e6f) + 0.2f;
+					lastSoundTime = (CW.Port.GameTime.realtimeSinceStartup) + 0.2f;
 				}
 				for (int j = 0; j < surfaceDescription.particlesNames.Length; j++)
 				{

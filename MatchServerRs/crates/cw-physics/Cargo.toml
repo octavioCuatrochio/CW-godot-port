@@ -1,0 +1,13 @@
+[package]
+name = "cw-physics"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+build = "build.rs"
+
+[dependencies]
+cw-dotnet = { path = "../cw-dotnet" } # TEMP-CMDLOG
+cw-math = { path = "../cw-math" }
+
+[build-dependencies]
+cc = "1"

@@ -404,6 +404,7 @@ internal class Loader : SingletoneForm<Loader>
 		}
 		await CW.Port.Routine.Start(this, SingletoneForm<PrefabFactory>.Instance.LoadLevel(Main.HostInfo.MapName));
 		Console.print("LoadLevel loaded all content");
+		if (Peer.Dedicated) CW.Dev.Oracle.World(Main.HostInfo.MapName);   // oracle: world.json
 		Forms.UpdateForms();
 		Audio.RefreshLoudness();
 		if (Peer.Dedicated)

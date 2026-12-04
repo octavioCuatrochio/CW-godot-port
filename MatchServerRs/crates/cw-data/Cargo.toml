@@ -1,0 +1,13 @@
+[package]
+name = "cw-data"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+cw-math = { path = "../cw-math" }
+# JSON trees: `preserve_order` keeps the object order of the file (the C# loader's JsonDocument enumerates in file
+# order, and GameObject creation order = FindObjectsOfType order); `float_roundtrip` = correctly rounded doubles like .NET.
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+# Godot's glTF importer is replaced by reading the converted .glb directly (positions + indices only).
+gltf = { version = "1", default-features = false, features = ["utils", "names"] }

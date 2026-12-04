@@ -1033,9 +1033,9 @@ internal class MainGUI : Form
 				}
 				else
 				{
-					if (Peer.games.Count == 0 || lastTimeServerListUpdate < (Godot.Time.GetTicksUsec() / 1e6f))
+					if (Peer.games.Count == 0 || lastTimeServerListUpdate < (CW.Port.GameTime.realtimeSinceStartup))
 					{
-						lastTimeServerListUpdate = (Godot.Time.GetTicksUsec() / 1e6f) + 10f;
+						lastTimeServerListUpdate = (CW.Port.GameTime.realtimeSinceStartup) + 10f;
 						Peer.ForceUpdateServers();
 					}
 					EventFactory.Call("ShowPopup", new Popup(WindowsID.QuickGameGUI, Language.QuickPlay, string.Empty, PopupState.quickGame, isError: false, Closable: true, string.Empty, string.Empty));
@@ -2495,7 +2495,7 @@ internal class MainGUI : Form
 		ui.TextLabel(new Rect(60f, 228f, 130f, 130f), rank_text[Info.currentLevel], 14, "#b1b1b1");
 		if (Info.SP > 0)
 		{
-			ui.color = Colors.alpha(ui.color, visibility * ui.color.a * Godot.Mathf.Abs(Godot.Mathf.Sin((Godot.Time.GetTicksUsec() / 1e6f) * 2f)));
+			ui.color = Colors.alpha(ui.color, visibility * ui.color.a * Godot.Mathf.Abs(Godot.Mathf.Sin((CW.Port.GameTime.realtimeSinceStartup) * 2f)));
 			ui.Picture(new Vector2(157f, 186f), mainmenu_skillbut[2]);
 			ui.color = Colors.alpha(ui.color, visibility);
 		}
@@ -2551,7 +2551,7 @@ internal class MainGUI : Form
 		}
 		ui.TextLabel(new Rect((Language.CurrentLanguage != ELanguage.EN) ? 60 : 70, 390f, 200f, 20f), Language.FillUpBalance, 16, "#FFFFFF", TextAnchor.MiddleLeft);
 		ui.TextLabel(new Rect(165f, 390f, 20f, 20f), "+", 16, "#FFFFFF", TextAnchor.MiddleCenter);
-		ui.color = Colors.alpha(ui.color, visibility * ui.color.a * Godot.Mathf.Abs(Godot.Mathf.Cos((Godot.Time.GetTicksUsec() / 1e6f) * 4f)));
+		ui.color = Colors.alpha(ui.color, visibility * ui.color.a * Godot.Mathf.Abs(Godot.Mathf.Cos((CW.Port.GameTime.realtimeSinceStartup) * 4f)));
 		ui.DrawTexture(new Rect(28f, 388f, YellowGlow.width, YellowGlow.height), YellowGlow);
 		ui.color = Colors.alpha(ui.color, visibility);
 		ui.DrawTexture(new Rect(181f, 389f, crIcon.width, crIcon.height), crIcon);

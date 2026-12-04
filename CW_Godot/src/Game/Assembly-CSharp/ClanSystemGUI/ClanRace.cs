@@ -66,9 +66,9 @@ internal class ClanRace : AbstractClanPage
 			1 => Language.ClansRaceKills, 
 			_ => Language.ClansRaceExp, 
 		}, position: new Rect(510f, 110f, 150f, 25f), style: ClanSystemWindow.I.Styles.styleGrayLabel);
-		if (refreshTimer < (Godot.Time.GetTicksUsec() / 1e6f) && ui.Button(new Rect(653f, 112f, 28f, 23f), string.Empty, ClanSystemWindow.I.Styles.styleJoinRefreshBtn))
+		if (refreshTimer < (CW.Port.GameTime.realtimeSinceStartup) && ui.Button(new Rect(653f, 112f, 28f, 23f), string.Empty, ClanSystemWindow.I.Styles.styleJoinRefreshBtn))
 		{
-			refreshTimer = (Godot.Time.GetTicksUsec() / 1e6f) + 5f;
+			refreshTimer = (CW.Port.GameTime.realtimeSinceStartup) + 5f;
 			_dataRequest = false;
 		}
 		ui.DrawTexture(new Rect(658f, 114f, ClanSystemWindow.I.Textures.refreshIcon.width, ClanSystemWindow.I.Textures.refreshIcon.height), ClanSystemWindow.I.Textures.refreshIcon);

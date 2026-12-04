@@ -372,7 +372,7 @@ internal class MainHelpGUI : Form, CW.UI.INativeDraw
 
 	private bool KrutilkaOnLoading()
 	{
-		float angle = 180f * (Godot.Time.GetTicksUsec() / 1e6f) * 1.5f;
+		float angle = 180f * (CW.Port.GameTime.realtimeSinceStartup) * 1.5f;
 		Rect rect = new Rect(CW.Port.Display.width / 2 - gui.Width / 2, CW.Port.Display.height / 2 - gui.Height / 2, gui.Width, gui.Height);
 		ui.RotateGUI(angle, new Vector2(rect.center.x, rect.center.y));
 		ui.Picture(new Vector2(rect.center.x - (float)(gui.settings_window[9].width / 2), rect.center.y - (float)(gui.settings_window[9].height / 2)), gui.settings_window[9]);

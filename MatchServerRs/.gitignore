@@ -1,0 +1,4 @@
+target/
+fixtures/
+tools/dotnet-gen/bin/
+tools/dotnet-gen/obj/

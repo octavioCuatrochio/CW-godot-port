@@ -42,6 +42,7 @@ namespace CW.Port
 			void Run()
 			{
 				if (!UnityRuntime.Runs(mb)) return;
+				if (CW.Dev.Oracle.CallsOn) CW.Dev.Oracle.Call(what, mb);   // oracle
 				try { call(); }
 				catch (TargetInvocationException ex) { CW.Port.Log.Exception(ex.InnerException ?? ex); }
 				catch (Exception ex) { CW.Port.Log.Exception(ex); }

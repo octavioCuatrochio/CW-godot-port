@@ -14,7 +14,7 @@ internal class TreeShake : MonoBehaviour
 
 	private void Update()
 	{
-		Color color = Wind * Godot.Mathf.Sin((Godot.Time.GetTicksUsec() / 1e6f) * WindFrequency);
+		Color color = Wind * Godot.Mathf.Sin((CW.Port.GameTime.realtimeSinceStartup) * WindFrequency);
 		color.a = Wind.w;
 		Shader.SetGlobalColor("_Wind", color);
 	}

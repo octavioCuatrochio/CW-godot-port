@@ -276,7 +276,7 @@ internal class WeaponViewerGUI : Form, CW.UI.INativeDraw
 				int num = (int)(Loader.Progress(_stateName) * 100f);
 				ui.TextField(new Rect(0f, 0f, gui.weaponViewer.width, gui.weaponViewer.height), num + "%", 11, "#b1b0b1_Micra", TextAnchor.MiddleCenter);
 				Vector2 vector = new Vector2(gui.weaponViewer.width / 2, gui.weaponViewer.height / 2);
-				float angle = 180f * (Godot.Time.GetTicksUsec() / 1e6f) * 1.5f;
+				float angle = 180f * (CW.Port.GameTime.realtimeSinceStartup) * 1.5f;
 				ui.RotateGUI(angle, new Vector2(vector.x + (float)(krutilka_small.width / 2) - 10f, vector.y + (float)(krutilka_small.height / 2) + 10f));
 				ui.Picture(new Vector2(vector.x - 10f, vector.y + 10f), krutilka_small);
 				ui.RotateGUI(0f, Vector2.zero);

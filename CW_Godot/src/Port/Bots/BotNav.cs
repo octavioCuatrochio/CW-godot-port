@@ -59,6 +59,7 @@ namespace CW.Bots
 			try { G.NavigationServer3D.ParseSourceGeometryData(mesh, src, root); }
 			catch (Exception e) { Log.Warning("[bots] navmesh parse failed: " + e.Message); s_Baking = false; return; }
 			if (!src.HasData()) { Log.Warning("[bots] navmesh: the level has no static collision to bake"); s_Baking = false; s_RequestedAt = GameTime.realtimeSinceStartup + 10f; return; }
+			CW.Dev.Oracle.NavSource(s_ForLevel, src.GetVertices());
 			s_Bounds = src.GetBounds();
 			// Recast bakes one tile: keep the grid <= ~2500 cells a side on big outdoor maps
 			float span = Math.Max(s_Bounds.Size.X, s_Bounds.Size.Z);
@@ -68,7 +69,7 @@ namespace CW.Bots
 			// ignore geometry far below/above the playable range (skyboxes, kill floors)
 			Log.Info($"[bots] navmesh: parsed {src.GetVertices().Length / 3} verts in {G.Time.GetTicksMsec() - t0} ms, bounds {s_Bounds.Position}..{s_Bounds.End}, cell {cell:F2}");
 			var started = G.Time.GetTicksMsec();
-			G.NavigationServer3D.BakeFromSourceGeometryDataAsync(mesh, src, G.Callable.From(() =>
+			Action baked = () =>
 			{
 				// the callback runs on the main thread (deferred)
 				s_Mesh = mesh;
@@ -77,6 +78,14 @@ namespace CW.Bots
 					s_Map = G.NavigationServer3D.MapCreate();
 					s_Region = G.NavigationServer3D.RegionCreate();
 					G.NavigationServer3D.RegionSetMap(s_Region, s_Map);
+					// the oracle (virtual clock): the region's and the map's iterations are built in the map sync itself, not
+					// on worker threads, so which iteration a path query sees doesn't depend on wall time (MatchServerRs builds
+					// them in the sync too)
+					if (CW.Dev.Oracle.Clock)
+					{
+						G.NavigationServer3D.MapSetUseAsyncIterations(s_Map, false);
+						G.NavigationServer3D.RegionSetUseAsyncIterations(s_Region, false);
+					}
 				}
 				G.NavigationServer3D.MapSetCellSize(s_Map, mesh.CellSize);
 				G.NavigationServer3D.MapSetCellHeight(s_Map, mesh.CellHeight);
@@ -86,8 +95,12 @@ namespace CW.Bots
 				s_Grid = BotNavGrid.Build(mesh); s_CheckLeft = 100; s_CheckMax = 0f; s_CheckGodotNone = 0;
 				s_Baking = false; s_Ready = mesh.GetPolygonCount() > 0;
 				Log.Info($"[bots] navmesh baked: {mesh.GetPolygonCount()} polygons, {mesh.GetVertices().Length} vertices in {G.Time.GetTicksMsec() - started} ms");
+				CW.Dev.Oracle.NavMesh(s_ForLevel, mesh);
 				if (s_Ready) { BuildSpots(); BuildJumpLinks(); }
-			}));
+			};
+			// --cw-oracle-clock: bake on this thread and run the callback now, so the frame the mesh appears on is fixed
+			if (CW.Dev.Oracle.Clock) { G.NavigationServer3D.BakeFromSourceGeometryData(mesh, src); baked(); }
+			else G.NavigationServer3D.BakeFromSourceGeometryDataAsync(mesh, src, G.Callable.From(baked));
 		}
 
 		/// a spread of walkable points over the whole mesh (polygon centres, thinned to ~8 m apart): roam targets
@@ -274,17 +287,23 @@ namespace CW.Bots
 			internal int gen;
 			internal long queuedAt;
 			volatile int m_State;   // 0 queued, 1 found, 2 none
-			internal bool Done => m_State != 0;
+			/// --cw-oracle-clock: answered at once, but only Done from the next bot tick (as MatchServerRs does), so the tick
+			/// a bot sees its path on doesn't depend on the worker thread's timing
+			internal long readyTick = long.MinValue;
+			internal bool Done => m_State != 0 && BotTick >= readyTick;
 			internal bool Found => m_State == 1;
 			internal void Finish(bool found) => m_State = found ? 1 : 2;
 		}
 		static readonly System.Collections.Concurrent.BlockingCollection<PathRequest> s_PathQueue = new();
 		static System.Threading.Thread s_PathThread;
+		/// BotManager.Tick count (PathRequest.readyTick)
+		internal static long BotTick;
 		static volatile int s_Gen;   // bumped when the map goes away: answers for the old map are dropped
 		internal static PathRequest PathAsync(Vector3 from, Vector3 to)
 		{
 			var r = new PathRequest { from = from, to = to, gen = s_Gen, queuedAt = System.Diagnostics.Stopwatch.GetTimestamp() };
 			if (!Ready) { r.Finish(false); return r; }
+			if (CW.Dev.Oracle.Clock) { r.readyTick = BotTick + 1; r.Finish(Path(from, to, r.result)); return r; }
 			if (s_PathThread == null)
 			{
 				s_PathThread = new System.Threading.Thread(PathWorker) { IsBackground = true, Name = "CW Bot Nav" };
@@ -323,6 +342,7 @@ namespace CW.Bots
 			var map = s_Map;
 			if (!s_Ready || !map.IsValid) return false;
 			var p = G.NavigationServer3D.MapGetPath(map, V(from), V(to), true);
+			if (CW.Dev.Oracle.Clock && System.Environment.GetEnvironmentVariable("CW_ORACLE_CMDLOG") == "1") Log.Info($"[path] {BotTick} from {from.x:R} {from.y:R} {from.z:R} to {to.x:R} {to.y:R} {to.z:R} -> {(p == null ? -1 : p.Length)}");   // TEMP-CMDLOG
 			if (p == null || p.Length == 0) return false;
 			foreach (var q in p) path.Add(U(q));
 			// a path that ends far from the goal means the goal is off the mesh (a ledge, a roof): still usable to get close

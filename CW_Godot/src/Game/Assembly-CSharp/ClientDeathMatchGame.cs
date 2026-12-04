@@ -14,6 +14,6 @@ internal class ClientDeathMatchGame : BaseClientGame
 		state = (MatchState)v;
 		float v2 = 0f;
 		stream.Serialize(ref v2);
-		nextEventTime = (Godot.Time.GetTicksUsec() / 1e6f) + v2;
+		nextEventTime = (CW.Port.GameTime.realtimeSinceStartup) + v2;
 	}
 }

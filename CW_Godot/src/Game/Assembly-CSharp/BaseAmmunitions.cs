@@ -87,11 +87,11 @@ internal class BaseAmmunitions : PoolableBehaviour, cwNetworkSerializable
 
 	private WeaponEquipedState _cachedEquipedState;
 
-	public float ThrowPower => Mathf.Min((Godot.Time.GetTicksUsec() / 1e6f) - supportTime, 2f) / 2f + 0.3f;
+	public float ThrowPower => Mathf.Min((CW.Port.GameTime.realtimeSinceStartup) - supportTime, 2f) / 2f + 0.3f;
 
-	public float HoldTime => (Godot.Time.GetTicksUsec() / 1e6f) - supportTime;
+	public float HoldTime => (CW.Port.GameTime.realtimeSinceStartup) - supportTime;
 
-	public float GrenadeTime => (Godot.Time.GetTicksUsec() / 1e6f) - grenadeTime;
+	public float GrenadeTime => (CW.Port.GameTime.realtimeSinceStartup) - grenadeTime;
 
 	public bool NotLOD => !LOD;
 
@@ -1048,7 +1048,7 @@ internal class BaseAmmunitions : PoolableBehaviour, cwNetworkSerializable
 		{
 			state.supportReady = true;
 			G.Invoke("SupportLight", CVars.pl_marker_idle_to_charge * 0.4f);
-			supportTime = (Godot.Time.GetTicksUsec() / 1e6f);
+			supportTime = (CW.Port.GameTime.realtimeSinceStartup);
 		}
 	}
 

@@ -10,9 +10,9 @@ internal class LoadClanRating : DatabaseEvent
 
 	public override void Initialize(params object[] args)
 	{
-		if (!(updateRatingTime > (Godot.Time.GetTicksUsec() / 1e6f)))
+		if (!(updateRatingTime > (CW.Port.GameTime.realtimeSinceStartup)))
 		{
-			updateRatingTime = (Godot.Time.GetTicksUsec() / 1e6f) + 60f;
+			updateRatingTime = (CW.Port.GameTime.realtimeSinceStartup) + 60f;
 			EventFactory.Call("ShowPopup", new Popup(WindowsID.LoadRating, Language.CWMainLoadRating, Language.CWMainLoadRatingDesc, PopupState.progress, isError: false, Closable: false, string.Empty, string.Empty));
 			Console.print("LoadRating", Color.grey);
 			HtmlLayer.Request("?action=getClanRating", OnResponse, OnFail, string.Empty, string.Empty);

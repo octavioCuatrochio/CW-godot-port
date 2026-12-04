@@ -105,6 +105,7 @@ namespace CW.Port
 			foreach (var (mb, call) in arr)
 			{
 				if (!mb.m_Enabled || mb.m_Destroyed || mb.gameObject.m_IsPrefabAsset || !s_Started.Contains(mb) || !mb.gameObject.activeInHierarchy) continue;
+				if (CW.Dev.Oracle.CallsOn) CW.Dev.Oracle.Call("FixedUpdate", mb);   // oracle
 				try { call(); }
 				catch (TargetInvocationException ex) { CW.Port.Log.Exception(ex.InnerException ?? ex); }
 				catch (Exception ex) { CW.Port.Log.Exception(ex); }
@@ -350,11 +351,12 @@ namespace CW.Port
 		internal static void FrameBegin(double delta)
 		{
 			CW.Port.GameTime.Advance((float)delta);
+			CW.Dev.Oracle.FrameTick();   // oracle
 			// Start for scripts enabled since last frame
 			while (s_PendingStart.Count > 0)
 			{
 				var list = s_PendingStart.ToArray(); s_PendingStart.Clear();
-				foreach (var mb in list) if (mb && mb.m_Enabled && mb.gameObject.activeInHierarchy && s_Started.Add(mb)) Call(mb, "Start");
+				foreach (var mb in list) if (mb && mb.m_Enabled && mb.gameObject.activeInHierarchy && s_Started.Add(mb)) { if (CW.Dev.Oracle.CallsOn) CW.Dev.Oracle.Call("Start", mb); Call(mb, "Start"); }   // oracle
 			}
 			// FixedUpdate steps
 			s_FixedAccum += CW.Port.GameTime.deltaTime;
@@ -364,6 +366,7 @@ namespace CW.Port
 				s_FixedAccum -= CW.Port.GameTime.fixedDeltaTime; steps++;
 				CW.Port.GameTime.inFixedTimeStep = true; CW.Port.GameTime.fixedTime += CW.Port.GameTime.fixedDeltaTime; CW.Port.GameTime.fixedUnscaledTime += CW.Port.GameTime.fixedDeltaTime;
 				RunFixedUpdate();
+				if (CW.Dev.Oracle.StateOn) CW.Dev.Oracle.State();   // oracle
 				Physics?.Invoke();
 				CW.Port.Px.PxController.Simulate();   // PhysX kinematic targets (controller proxies) take effect
 				CW.Port.GameTime.inFixedTimeStep = false;
@@ -379,7 +382,7 @@ namespace CW.Port
 				if (!s_Invokes.Contains(e) || CW.Port.GameTime.time < e.at || (e.wait != null && !e.wait.fired && CW.Port.GameTime.timeScale > 0f)) continue;
 				if (!e.target) { s_Invokes.Remove(e); continue; }
 				if (e.repeat >= 0f) { e.at += e.repeat <= 0f ? 0f : e.repeat; e.wait = new GodotWait(e.at - CW.Port.GameTime.time); } else s_Invokes.Remove(e);   // Unity schedules from the previous target
-				if (e.target.isActiveAndEnabled || e.repeat < 0f) Call(e.target, e.method);
+				if (e.target.isActiveAndEnabled || e.repeat < 0f) { if (CW.Dev.Oracle.CallsOn) CW.Dev.Oracle.Call("invoke", e.target, e.method); Call(e.target, e.method); }   // oracle
 			}
 			CW.Port.Routine.RunAll(false);
 			// Animation updates run next on their AnimationHost nodes (priority 550, REWRITE 3.5b), then FrameParticles

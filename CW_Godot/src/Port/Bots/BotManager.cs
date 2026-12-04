@@ -13,7 +13,8 @@ namespace CW.Bots
 	internal static class BotManager
 	{
 		internal static readonly List<BotBrain> Bots = new();
-		static readonly System.Random s_Rng = new();
+		static System.Random s_Rng = new();
+		internal static void Reseed(int seed) => s_Rng = new System.Random(seed);
 		static float s_NextQuotaCheck, s_NextStatus, s_NextCostLog;
 		static double s_CostSum, s_CostMax; static int s_CostN;
 		static BaseServerGame s_Game;
@@ -68,6 +69,7 @@ namespace CW.Bots
 			if (game == null) return;
 			BotSettings.ParseCommandLine();
 			if (s_Game != game) { OnNewGame(game); }
+			BotNav.BotTick++;
 			float now = Now;
 			if (now >= s_NextQuotaCheck)
 			{
