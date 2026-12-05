@@ -1,0 +1,31 @@
+[package]
+name = "cw-master-server"
+edition = "2024"
+version = "0.1.0"
+publish = false
+
+[[bin]]
+name = "cw-master-server"
+path = "src/main.rs"
+
+[dependencies]
+# JSON trees: `preserve_order` keeps object order like System.Text.Json's JsonObject; `arbitrary_precision` keeps every
+# number's text as parsed (JsonNode writes parsed numbers back verbatim). Files are written with json::Stj, which escapes
+# strings like the C# server's default encoder, so profiles and accounts.json come out byte-identical (README.md).
+serde_json = { version = "1", features = ["preserve_order", "arbitrary_precision"] }
+serde = { version = "1", features = ["derive"] }
+indexmap = { version = "2", features = ["serde"] }
+# accounts: PBKDF2-HMAC-SHA256 passwords, SHA-256 of tokens (Accounts.cs)
+sha2 = "0.10"
+pbkdf2 = { version = "0.12", default-features = false, features = ["hmac"] }
+md-5 = "0.10"
+base64 = "0.22"
+getrandom = "0.2"
+flate2 = "1"
+libc = "0.2"
+# profile import from the original servers (https): OriginalServers.cs
+ureq = { version = "2", default-features = false, features = ["tls"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

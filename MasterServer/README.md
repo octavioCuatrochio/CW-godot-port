@@ -79,6 +79,8 @@ server list. Official = `X-Server-Key` from `officialServerKeys`.
 
 Tests for these routes: `dotnet bin/Debug/net10.0/CWMasterServer.dll --selftest` (in process, no sockets, throw-away data dir; exit code 0 = all pass).
 
+`../MasterServerRs/` is this server in Rust (`/v1` and the game API; same data dir, same bytes). It leaves out the legacy match servers' calls (`ms/?action=register`, `idload`/`idsave`, `customization/server/load`, `wtask/server_unlock`), so the Godot match server still needs this one.
+
 Auth: players send `Authorization: Bearer <token>`; official match servers send `X-Server-Key: <key>` (a key from
 `config.json`). A request with an unknown key is refused; with no key a server is listed as a community server.
 
