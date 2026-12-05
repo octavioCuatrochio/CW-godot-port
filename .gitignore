@@ -41,3 +41,6 @@ perf.data*
 /CW_Godot/build/
 # compile_linux.sh / compile_windows.bat logs
 /CW_Godot/compile_logs_*.txt
+
+# private: the home server's notes (network, router, services); kept on disk, not in the repo
+/LOCAL_SERVER.md
