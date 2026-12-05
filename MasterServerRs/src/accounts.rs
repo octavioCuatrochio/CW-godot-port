@@ -117,6 +117,16 @@ impl Accounts {
 		Ok(Arc::new(Accounts { path, all: Mutex::new(all), guard: Guard::default() }))
 	}
 
+	pub fn count(&self) -> usize {
+		self.all.lock().unwrap().len()
+	}
+
+	/// the account id behind an email (logs name accounts by id, never by email)
+	pub fn id_of(&self, email: &str) -> Option<i64> {
+		let email = norm_email(email);
+		self.all.lock().unwrap().iter().find(|a| a.email == email).map(|a| a.id)
+	}
+
 	fn save(&self, all: &[Account]) {
 		if let Err(e) = util::write_atomic(&self.path, &json::pretty(all)) {
 			util::log(&format!("ERROR writing {}: {e}", self.path.display()));

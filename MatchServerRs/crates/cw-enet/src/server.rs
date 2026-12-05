@@ -26,6 +26,8 @@ pub struct EnetServer {
     /// `ThrottleConfigure(interval, acceleration, deceleration)` applied to every new peer (GameNet.ConfigurePeer)
     pub throttle_on_connect: Option<(u32, u32, u32)>,
     pub log: Vec<String>,
+    /// for the connect/disconnect log lines (not in Godot): each peer's address and when it connected
+    seen: HashMap<i32, (String, std::time::Instant)>,
 }
 
 fn packet_for(mode: Mode, data: &[u8]) -> enet::Packet {
@@ -51,7 +53,7 @@ impl EnetServer {
             outgoing_bandwidth_limit: None,
             ..Default::default()
         }).map_err(|e| format!("enet host: {e:?}"))?;
-        Ok(Self { host, by_id: HashMap::new(), by_peer: HashMap::new(), scene: SceneMpServer::new(), throttle_on_connect: None, log: vec![] })
+        Ok(Self { host, by_id: HashMap::new(), by_peer: HashMap::new(), scene: SceneMpServer::new(), throttle_on_connect: None, log: vec![], seen: HashMap::new() })
     }
 
     pub fn local_port(&self) -> u16 { self.host.socket().local_addr().map(|a| a.port()).unwrap_or(0) }
@@ -69,8 +71,13 @@ impl EnetServer {
                 enet::EventNoRef::Connect { peer, data } => {
                     // refuse: id < 2 or already used ("Client joined with invalid ID"): reset, no notification
                     let id = data as i32;
-                    if id < 2 || self.by_id.contains_key(&id) { self.host.peer_mut(peer).reset(); }
-                    else {
+                    let addr = self.host.peer_mut(peer).address().map_or("?".to_string(), |a| a.to_string());
+                    if id < 2 || self.by_id.contains_key(&id) {
+                        self.log.push(format!("[net] refused a connection from {addr}: invalid or duplicate peer id {id}"));
+                        self.host.peer_mut(peer).reset();
+                    } else {
+                        self.log.push(format!("[net] peer {id} connected from {addr} ({} connected)", self.by_id.len() + 1));
+                        self.seen.insert(id, (addr, std::time::Instant::now()));
                         self.by_id.insert(id, peer);
                         self.by_peer.insert(peer, id);
                         if let Some((i, a, d)) = self.throttle_on_connect { self.host.peer_mut(peer).set_throttle(i, a, d); }
@@ -81,6 +88,8 @@ impl EnetServer {
                 enet::EventNoRef::Disconnect { peer, .. } => {
                     if let Some(id) = self.by_peer.remove(&peer) {
                         self.by_id.remove(&id);
+                        let (addr, t) = self.seen.remove(&id).unwrap_or_else(|| ("?".into(), std::time::Instant::now()));
+                        self.log.push(format!("[net] peer {id} ({addr}) disconnected after {:.1} min ({} connected)", t.elapsed().as_secs_f64() / 60.0, self.by_id.len()));
                         disconnected.push(id);
                     }
                 }

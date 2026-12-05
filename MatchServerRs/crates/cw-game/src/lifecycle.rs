@@ -40,6 +40,7 @@ impl<T: Transport, B: BackendApi> World<T, B> {
     /// then `itemActive = false` and the object is deactivated (its own routines stop with it: `OnDisable`)
     pub(crate) fn pool_despawn(&mut self, k: PlayerKey) {
         if k >= self.players.len() { return; }
+        self.ev_leave(k);
         // ServerNetPlayer.OnPoolDespawn -> BaseRpcNetPlayer.OnPoolDespawn (DestroyViews) -> BaseNetPlayer.OnPoolDespawn (DespawnPlayerObject)
         self.destroy_views(k);
         // BaseNetPlayer.OnPoolDespawn: ReportSystem.ClearReportList(UserID) (playerInfo is cleared later in the chain)
@@ -380,6 +381,8 @@ impl<T: Transport, B: BackendApi> World<T, B> {
                     // a refused identity: what `idload` answered with a non-zero `result` (OnJsonLoaded's bad-result branch).
                     // Unlike that branch the profile is not read on: nothing unverified is loaded.
                     self.print("[cw] ServerNetPlayer.OnJsonLoaded: player verification refused (wrong hash)");
+                    let who = self.ev_who(k);
+                    self.print(format!("[event] verification refused by the master server: {who} (not who it claims, or an old login)"));
                     self.print("[cw] exception: DataServer Error Bad Result");
                     let r = self.s(Str::ServerDisconnect).to_string();
                     self.player_disconnected(k, &r);
@@ -455,6 +458,7 @@ impl<T: Transport, B: BackendApi> World<T, B> {
             // an exception out of `UserInfo.Read`: the callback ends (no customization request)
             Err(e) => { self.print(format!("[cw] exception: {e}")); return; }
         }
+        self.ev_join(k);
         let port = self.info.port as u16;
         let ticket = self.backend.load_mastering(id as i64, port);
         self.start_web_routine(k, id, WebKind::Mastering, ticket);
@@ -531,6 +535,7 @@ impl<T: Transport, B: BackendApi> World<T, B> {
         if self.players[k].is_bot { self.bot_remove(k, reason); return; }
         self.players[k].disconnecting = true;
         if reason != self.s(Str::UserQuited) {
+            self.ev_kick(k, reason);
             let np = self.players[k].network_player;
             self.e_network_rpc("OpenConnectionFailed", np, vec![Arg::Str(reason.to_string())]);
         } else {
@@ -575,6 +580,7 @@ impl<T: Transport, B: BackendApi> World<T, B> {
     pub fn disconnect_player(&mut self, k: PlayerKey, reason: &str, _title: &str) {
         if self.players[k].is_bot { self.bot_remove(k, reason); return; }
         self.players[k].disconnecting = true;
+        self.ev_kick(k, reason);
         let np = self.players[k].network_player;
         self.e_network_rpc("OpenConnectionFailed", np, vec![Arg::Str(reason.to_string())]);
         self.despawn_player_object(k);

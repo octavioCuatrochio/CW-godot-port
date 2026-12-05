@@ -5,6 +5,7 @@ pub mod clock;
 pub mod convert;
 pub mod cvars;
 pub mod entities;
+pub mod events;
 pub mod enums;
 pub mod enums2;
 pub mod game;

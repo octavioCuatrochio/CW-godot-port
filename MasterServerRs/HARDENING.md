@@ -153,7 +153,9 @@ player's next login. Nothing changes in the client or the match servers.
 A miss used to print the full URL and the first 200 bytes of the body: an `init` that reached it would have logged
 a password. Now a miss logs the path and query with the values of `password`, `email`, `pass`, `hash`,
 `sessionHash`, `token`, `sig` and `secret` replaced by `*`, and only the body's length, in the log and in
-`misses.jsonl`. The `/v1` log never had bodies. Logs go to stderr (journald with the systemd unit).
+`misses.jsonl`. The `/v1` log never had bodies. Logs go to stderr (journald with the systemd unit) and to
+`data/logs/master-YYYY-MM-DD.log`, kept `--log-keep-days` days (30 by default; they hold client addresses, so match it
+to what the privacy note promises). Accounts appear there by id, never by email.
 
 ## 11. Running it
 

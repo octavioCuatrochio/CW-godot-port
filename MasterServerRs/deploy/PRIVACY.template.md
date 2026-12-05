@@ -11,7 +11,7 @@ see it before they register. This is not legal advice; the rules where you and y
 - Your clan membership, clan messages and transactions, so clans work.
 - Login sessions (random tokens, stored only as hashes), so you stay logged in: 30 days at most.
 - Server logs with your IP address and the requests made (passwords and emails removed), to keep the server running
-  and stop abuse: <how long, e.g. 7 days>.
+  and stop abuse: <how long; the server deletes its log files after `--log-keep-days`, 30 days by default>.
 
 **Importing from the original servers.** If you choose to import your original profile, your original email and
 password are sent once to the original servers to fetch your profile, with your consent, and are not kept.

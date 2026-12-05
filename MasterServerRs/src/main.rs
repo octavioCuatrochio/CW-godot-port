@@ -1,7 +1,8 @@
 //! CW master server in Rust (README.md): one port, two APIs, like the C# MasterServer. /v1/... = its own JSON API
 //! (accounts and login, player profiles, the match-server list, profile import); everything else = the game's web API in
 //! its original format (LegacyBackend's code on this server's account store), minus the legacy match servers' calls.
-//!   cw-master-server [--port 8080] [--data ./data] [--root ~/Desktop/CW] [--lan] [--trusted-proxy IP]... [--selftest]
+//!   cw-master-server [--port 8080] [--data ./data] [--root ~/Desktop/CW] [--lan] [--trusted-proxy IP]...
+//!                    [--log-dir DIR|off] [--log-keep-days 30] [--selftest]
 //! A public server: HARDENING.md.
 mod accounts;
 mod archive;
@@ -10,6 +11,7 @@ mod config;
 mod game;
 mod http;
 mod json;
+mod logfile;
 mod original;
 mod profiles;
 mod rules;
@@ -60,14 +62,30 @@ fn main() {
 		std::process::exit(1);
 	}
 	let data_dir = std::fs::canonicalize(&data_dir).unwrap_or(data_dir);
+	// log files (README.md, Logs): data/logs by default, one per day, kept 30 days
+	let log_dir = arg("--log-dir", data_dir.join("logs").to_string_lossy().into_owned());
+	let keep_days: u32 = arg("--log-keep-days", "30".into()).parse().expect("--log-keep-days: a number of days (0 = keep all)");
+	if log_dir != "off" {
+		match logfile::LogFile::new(PathBuf::from(&log_dir), "master", keep_days) {
+			Ok(f) => util::set_log_file(f),
+			Err(e) => eprintln!("--log-dir {log_dir}: {e} (logging to stderr only)"),
+		}
+	}
+	// a panic's message goes to the log file too (the HTTP worker survives it: http.rs)
+	let default_hook = std::panic::take_hook();
+	std::panic::set_hook(Box::new(move |info| {
+		util::log_file_only(&format!("PANIC {info}"));
+		default_hook(info);
+	}));
+	util::log(&format!("[master] cw-master-server {} starting, pid {}", env!("CARGO_PKG_VERSION"), std::process::id()));
 	let config = config::Config::load(&data_dir).unwrap_or_else(|e| {
-		eprintln!("{e}");
+		util::log(&format!("[master] FATAL {e}"));
 		std::process::exit(1)
 	});
 	let server_data = root.join("CW_Godot/data/server");
 	let archive = Arc::new(archive::Archive::open(&server_data.join("archive.jsonl")));
 	let accounts = accounts::Accounts::open(&data_dir).unwrap_or_else(|e| {
-		eprintln!("{e}");
+		util::log(&format!("[master] FATAL {e}"));
 		std::process::exit(1)
 	});
 	let store = profiles::Store::open(&data_dir, &server_data.join("profile_local.json"), archive.clone());
@@ -93,6 +111,14 @@ fn main() {
 		data_dir.display(),
 		if lan { " (all interfaces)" } else { " (loopback)" }
 	));
+	util::log(&format!(
+		"[master] {} accounts, {} official server keys, community servers {}, trusted proxies {:?}, logs {}",
+		v1.accounts.count(),
+		v1.config.official_server_keys.len(),
+		if v1.config.allow_community_servers { "allowed" } else { "refused" },
+		trusted_proxies,
+		if log_dir == "off" { "stderr only".to_string() } else { format!("{log_dir} ({keep_days} days)") }
+	));
 	let bind = if lan { IpAddr::V4(Ipv4Addr::UNSPECIFIED) } else { IpAddr::V4(Ipv4Addr::LOCALHOST) };
 	let handler: Arc<dyn Fn(&http::Request) -> http::Response + Send + Sync> = Arc::new(move |r: &http::Request| {
 		let p = r.path();
@@ -103,7 +129,7 @@ fn main() {
 		}
 	});
 	if let Err(e) = http::serve(bind, port, http::Options { trusted_proxies }, handler) {
-		eprintln!("port {port}: {e}");
+		util::log(&format!("[master] FATAL port {port}: {e}"));
 		std::process::exit(1);
 	}
 }

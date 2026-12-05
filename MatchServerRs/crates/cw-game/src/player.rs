@@ -177,6 +177,8 @@ pub struct ServerNetPlayer {
     pub cheat_buttons: i32,
     pub player_state: i32,
     pub is_bot: bool,
+    /// events.rs (not in the game): when the join was logged (`now_f`), None = not in yet / a bot
+    pub joined_at: Option<f32>,
     // ---- Phase 8: commands, input, the object's state
     /// `UC` (`ServerCmdCollector`)
     pub uc: crate::movement::CmdCollector,
@@ -222,7 +224,7 @@ impl ServerNetPlayer {
     /// a freshly instantiated pool object (field initializers of the three classes + `PoolItem.itemActive = false`)
     pub fn new_inactive() -> Self {
         Self {
-            active: false, player_info: PlayerInfo::default(), update: 1, loading_state: LoadingState::None,
+            active: false, joined_at: None, player_info: PlayerInfo::default(), update: 1, loading_state: LoadingState::None,
             primary_mods: String::new(), secondary_mods: String::new(), weapon_kit: 0, secondary_index: 127, primary_index: 127,
             secondary_mod: false, primary_mod: false, exp_mult: 1, weapon_exp_mult: 1, boots: 1.0, frog: 1.0, explosive_damage_mult: 1.0,
             grenade_damage_mult: 1.0, grenade_explosion_radius_mult: 1.0, f_talk_time: 0.0, i_chat_message_counter: 0, plant_mult: 1.0,

@@ -136,14 +136,14 @@ impl Game {
 		let local = if uid.is_none() && !anonymous_ok { None } else { self.local(r, &q, action.as_deref(), adm.as_deref(), uid, ms) };
 		let what = action.as_deref().or(adm.as_deref()).unwrap_or("");
 		if let Some(res) = local {
-			util::log(&format!("{} {} {} [{}] -> local", r.method, path, what, uid.map_or(String::new(), |u| u.to_string())));
+			util::log(&format!("{} {} {} [{}] -> local ({})", r.method, path, what, uid.map_or(String::new(), |u| u.to_string()), r.remote_ip));
 			return res;
 		}
 		let body_b64 = if r.body.is_empty() { String::new() } else { B64.encode(&r.body) };
 		let bodies = [body_b64, String::from_utf8_lossy(&r.body).into_owned()];
 		let may_replay = util::compat() || uid.is_some() || global_recording(path, adm.as_deref());
 		if let Some(e) = self.v1.archive.find(&r.method, path, &q, &bodies).filter(|_| may_replay) {
-			util::log(&format!("{} {} {} -> recorded {} ({} bytes)", r.method, path, what, e.status, e.data.len()));
+			util::log(&format!("{} {} {} -> recorded {} ({} bytes) ({})", r.method, path, what, e.status, e.data.len(), r.remote_ip));
 			return Response {
 				status: e.status as u16,
 				message: e.message.clone(),
@@ -239,11 +239,13 @@ impl Game {
 		let guard = &v1.accounts.guard;
 		let email_key = crate::accounts::norm_email(&email);
 		if !guard.logins_per_ip.take(ip) || !guard.failures_per_email.allows(&email_key) {
+			util::log(&format!("[game] login refused: too many attempts ({ip})"));
 			return Some(Response::text("{\"result\":1006,\"error\":\"too many logins; try again later\",\"data\":false,\"ss\":\"none\"}"));
 		}
 		// an email nobody registered -> 2001; the launcher then offers to import the original profile or to start fresh
 		// (/v1/auth/import, /v1/auth/register) and logs in again
 		if !email.is_empty() && !v1.accounts.is_registered(&email) {
+			util::log(&format!("[game] login: email not registered ({ip})"));
 			return Some(Response::text("{\"result\":2001,\"error\":\"not registered\",\"data\":false,\"ss\":\"none\"}"));
 		}
 		let login = if email.is_empty() { None } else { v1.accounts.game_login(&email, &pass, hashed) };
@@ -252,12 +254,15 @@ impl Game {
 			if !email_key.is_empty() {
 				guard.failures_per_email.hit(&email_key);
 			}
+			let who = v1.accounts.id_of(&email_key).map_or("no email".to_string(), |id| format!("account {id}"));
+			util::log(&format!("[game] login refused: {who}, {} ({ip})", if hashed { "saved password no longer valid" } else { "wrong password" }));
 			return Some(Response::text(if hashed {
 				"{\"result\":1007,\"error\":\"wrong hash\",\"data\":false,\"ss\":\"none\"}"
 			} else {
 				"{\"result\":1001,\"error\":\"wrong email or password\",\"data\":false,\"ss\":\"none\"}"
 			}));
 		};
+		util::log(&format!("[game] login: account {} {} ({ip})", a.id, a.nick));
 		let cookie = util::token(16);
 		{
 			let mut c = self.cookies.lock().unwrap();

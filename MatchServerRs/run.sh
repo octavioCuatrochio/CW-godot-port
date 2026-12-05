@@ -32,6 +32,8 @@ export CW_SERVER_KEY="${SERVER_KEY:-}"
 [ -n "$PERF" ] && args+=(--cw-perf "$PERF")   # a [perf] line every PERF seconds
 # baked navmeshes are reused from here (default ~/.cache/cw-match-server/navmesh; NAV_CACHE=off always bakes)
 [ -n "$NAV_CACHE" ] && args+=(--cw-nav-cache "$NAV_CACHE")
+# log files: LOG_DIR/match-<port>-YYYY-MM-DD.log (default logs/ here; LOG_DIR=off = the terminal only)
+args+=(--cw-log-dir "${LOG_DIR:-$here/logs}" --cw-log-keep-days "${LOG_KEEP_DAYS:-30}")
 bin="$here/build/cw-match-server"
 [ -x "$bin" ] || bin="$here/target/release/cw-match-server"
 [ -x "$bin" ] || { echo "no match server binary: run $here/build.sh" >&2; exit 1; }

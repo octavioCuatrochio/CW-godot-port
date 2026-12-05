@@ -358,6 +358,7 @@ impl<T: Transport, B: BackendApi> World<T, B> {
         let keys = self.game.as_ref().unwrap().server_net_players.clone();
         for k in keys { self.player_match_start(k); }
         self.print("[cw] MATCH START");
+        self.ev_match_start();
         let tc = self.mode() == MODE_TACTICAL_CONQUEST;
         if matches!(self.mode(), MODE_TEAM_ELIMINATION | MODE_TARGET_DESIGNATION) || tc { let f = self.flow(); f.usec_win_count = 0; f.bear_win_count = 0; }
         if self.timed_mode() || self.mode() == MODE_TARGET_DESIGNATION || tc { self.flow().next_event_time = now; }
@@ -423,6 +424,7 @@ impl<T: Transport, B: BackendApi> World<T, B> {
             if f.i_usec_count == 0 { f.bear_win_count += 1; f.usec_win_count = 0; }
         }
         self.game.as_mut().unwrap().matches -= 1;
+        self.ev_match_end();
         if self.on_matches_ended() {
             let m = self.s(Str::ServerRestarting).to_string();
             self.event_message("", CHAT_NOTIFY, &m);

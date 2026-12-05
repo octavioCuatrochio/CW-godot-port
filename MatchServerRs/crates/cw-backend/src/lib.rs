@@ -91,21 +91,49 @@ impl Backend {
                     .timeout_connect(Duration::from_secs(5))
                     .timeout(Duration::from_secs(20))
                     .build();
+                // the log (stdout, the server's log file): the listing's state when it changes, every save's result
+                let mut listed: Option<bool> = None;
                 while let Ok(job) = jobs.recv() {
                     let mut req = agent.request(job.method, &format!("{base}{}", job.path));
                     if !key.is_empty() {
                         req = req.set("X-Server-Key", &key);
                     }
-                    let res = match &job.body {
+                    let send = |req: ureq::Request| match &job.body {
                         Some(b) => req.set("Content-Type", "application/json").send_string(b),
                         None => req.call(),
                     };
+                    let mut res = send(req.clone());
+                    // a pooled keep-alive connection the master already closed fails at once ("connection reset"): calls
+                    // that are safe to repeat are tried once more on a new connection (never a save: it could apply twice)
+                    let repeatable = !matches!(job.kind, Kind::SaveProfile | Kind::SaveMastering);
+                    if repeatable && matches!(res, Err(ureq::Error::Transport(_))) { res = send(req); }
                     let (status, body, error) = match res {
                         Ok(r) => (r.status(), r.into_string().unwrap_or_default(), None),
                         // 4xx/5xx still carry the server's answer body (e.g. {"error":..})
                         Err(ureq::Error::Status(code, r)) => (code, r.into_string().unwrap_or_default(), None),
                         Err(e) => (0, String::new(), Some(e.to_string())),
                     };
+                    let why = || error.clone().unwrap_or_else(|| format!("HTTP {status} {}", body.chars().take(200).collect::<String>()));
+                    match job.kind {
+                        Kind::Register | Kind::Heartbeat => {
+                            let ok = status == 200;
+                            if listed != Some(ok) {
+                                if ok { println!("[master] listed at {base}{}", if listed.is_some() { " again" } else { "" }); }
+                                else { println!("[master] {} failed: {} (the server drops off the list if this goes on)", if job.kind == Kind::Register { "registration" } else { "heartbeat" }, why()); }
+                                listed = Some(ok);
+                            }
+                        }
+                        Kind::Unlist => println!("[master] unlist: {}", if status == 200 { "done".to_string() } else { why() }),
+                        Kind::SaveProfile | Kind::SaveMastering => {
+                            let what = if job.kind == Kind::SaveProfile { "profile save" } else { "mastering save" };
+                            if status == 200 && !body.contains("\"result\":1") { println!("[master] {what} {}: ok", job.path); }
+                            else { println!("[master] {what} {} FAILED: {}", job.path, why()); }
+                        }
+                        Kind::VerifyPlayer | Kind::LoadProfile | Kind::LoadMastering | Kind::GameData if status != 200 && status != 404 => {
+                            println!("[master] {} {}: {}", job.method, job.path, why());
+                        }
+                        _ => {}
+                    }
                     if answers.send(Answer { ticket: job.ticket, kind: job.kind, status, body, error }).is_err() {
                         break;
                     }

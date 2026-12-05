@@ -12,16 +12,20 @@ import base64
 import json
 import sys
 import zlib
-from urllib.parse import parse_qsl, quote, urlsplit, urlunsplit
+from urllib.parse import parse_qsl, urlsplit, urlunsplit
 
 SECRET_PARAMS = {"email", "password", "pass", "hash", "sessionhash", "sig", "ss", "token", "secret", "auth_key", "access_token"}
 SECRET_ANSWER_FIELDS = {"hash": "", "sessionHash": "", "ss": "none", "user_id": 0}
 
 
 def scrub_query(q: str) -> str:
+    # every other parameter stays byte for byte as recorded: the master matches recordings on the raw text, so even a
+    # harmless re-encoding (q=setting/getWeaponsEn -> setting%2FgetWeaponsEn) makes the recording unreachable
     out = []
-    for k, v in parse_qsl(q, keep_blank_values=True):
-        out.append(quote(k, safe="") + "=" + ("x" if k.lower() in SECRET_PARAMS and v else quote(v, safe="")))
+    for part in q.split("&"):
+        k, sep, v = part.partition("=")
+        name = parse_qsl(k + "=", keep_blank_values=True)[0][0] if k else ""
+        out.append(k + sep + ("x" if sep and v and name.lower() in SECRET_PARAMS else v))
     return "&".join(out)
 
 

@@ -139,9 +139,14 @@ impl V1 {
 			body,
 			raw: &http.body,
 		};
+		let t = std::time::Instant::now();
 		let res = self.route(&r);
-		// never the body: it can hold passwords
-		util::log(&format!("[v1] {} /{} -> {} ({})", r.method, r.seg.join("/"), res.status, r.ip));
+		// never the body: it can hold passwords. A match server's heartbeat (POST /servers every few seconds) is only
+		// logged when it fails: servers.rs logs when a server is listed or dropped.
+		let heartbeat = r.method == "POST" && r.seg.len() == 1 && r.seg[0] == "servers" && res.status == 200;
+		if !heartbeat {
+			util::log(&format!("[v1] {} /{} -> {} ({}, {} ms)", r.method, r.seg.join("/"), res.status, r.ip, t.elapsed().as_millis()));
+		}
 		res
 	}
 
@@ -294,9 +299,13 @@ impl V1 {
 			return error(429, "too many wrong passwords for this account; try again in 15 minutes", 1006);
 		}
 		match self.accounts.login(&email, &r.str("password")) {
-			Some((a, token)) => ok_with(obj([("token", s(&token)), ("id", json::int(a.id)), ("nick", s(&a.nick))])),
+			Some((a, token)) => {
+				util::log(&format!("[v1] login: account {} {} ({})", a.id, a.nick, r.ip));
+				ok_with(obj([("token", s(&token)), ("id", json::int(a.id)), ("nick", s(&a.nick))]))
+			}
 			None => {
 				g.failures_per_email.hit(&email);
+				util::log(&format!("[v1] login refused: account {}, wrong password ({})", self.accounts.id_of(&email).unwrap_or(0), r.ip));
 				error(401, "wrong email or password", 0)
 			}
 		}

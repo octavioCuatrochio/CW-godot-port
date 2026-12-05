@@ -18,3 +18,4 @@ cw-anim = { path = "../cw-anim" }
 cw-data = { path = "../cw-data" }
 cw-net = { path = "../cw-net" }
 cw-backend = { path = "../cw-backend" }
+libc = "0.2"

@@ -151,6 +151,7 @@ impl<T: Transport, B: BackendApi> World<T, B> {
 
     /// `Chat(player, msg, info)`
     pub(crate) fn game_chat(&mut self, k: PlayerKey, msg: &str, info_in: i32) {
+        self.ev_chat(k, msg, info_in);
         let now = self.now_f();
         let mut info = info_in;
         let p = &mut self.players[k];

@@ -220,13 +220,25 @@ fn days_from_civil(y: i64, m: u32, d: u32) -> i64 {
 	era * 146097 + doe - 719468
 }
 
-/// Log.Line: stderr, local time
+static LOG_FILE: std::sync::Mutex<Option<crate::logfile::LogFile>> = std::sync::Mutex::new(None);
+
+/// main: from now on every log line also goes to this file (date + time stamped, one file per day)
+pub fn set_log_file(f: crate::logfile::LogFile) {
+	*LOG_FILE.lock().unwrap_or_else(|e| e.into_inner()) = Some(f);
+}
+
+/// Log.Line: stderr (local time), and the log file when there is one
 pub fn log(line: &str) {
-	let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
-	let t = now.as_secs() as libc::time_t;
-	let mut tm: libc::tm = unsafe { std::mem::zeroed() };
-	unsafe { libc::localtime_r(&t, &mut tm) };
-	eprintln!("[cwmaster {:02}:{:02}:{:02}.{:03}] {line}", tm.tm_hour, tm.tm_min, tm.tm_sec, now.subsec_millis());
+	let (_, time, _) = crate::logfile::local_now();
+	eprintln!("[cwmaster {time}] {line}");
+	log_file_only(line);
+}
+
+/// the log file only (the panic hook: the default hook prints to stderr itself)
+pub fn log_file_only(line: &str) {
+	if let Some(f) = LOG_FILE.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
+		f.line(line);
+	}
 }
 
 pub fn random_bytes(n: usize) -> Vec<u8> {

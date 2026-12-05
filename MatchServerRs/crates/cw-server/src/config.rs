@@ -120,6 +120,9 @@ pub struct Config {
     /// `$XDG_CACHE_HOME/cw-match-server/navmesh` or `~/.cache/cw-match-server/navmesh`; `off` (or no home) = always bake.
     /// Never used with `--cw-oracle-clock`, so the oracle gate always bakes.
     pub nav_cache: Option<std::path::PathBuf>,
+    /// `--cw-log-dir DIR`: the log files (logs.rs); none = the terminal only. `--cw-log-keep-days N` (default 30, 0 = all)
+    pub log_dir: Option<std::path::PathBuf>,
+    pub log_keep_days: u32,
     /// `--cw-match "<game args>"`, repeatable (Rust only): one process hosts several matches, one thread each, every
     /// one with its own game args (as `--cw-game-args`; each needs its own `--port`) and the shared rest of the switches
     pub matches: Vec<String>,
@@ -184,7 +187,7 @@ impl Config {
             debug: false, bots: BotCli::default(), threads: 4, login_email: None, login_pass: None, converted_root: None, cdn_dir: None,
             dev: DevFlags { net_log: false, anti_cheat: "1".into(), anti_cheat_log: false, anti_cheat_server: "1".into() },
             oracle_clock: false, oracle_dump: None, oracle_replay: None, oracle_game_frame: None, oracle_utc: None, run_frames: None, enet_stub: false, perf: None,
-            user_args: args.clone(), nav_cache: None, matches: Vec::new(),
+            user_args: args.clone(), nav_cache: None, matches: Vec::new(), log_dir: None, log_keep_days: 30,
         };
         let mut nav_cache = env_nonempty("CW_NAV_CACHE");
         // env first (Jobs.Init: env then the switch overrides)
@@ -228,6 +231,8 @@ impl Config {
                 "--cw-run-frames" => c.run_frames = next.and_then(|v| v.parse().ok()),
                 "--cw-nav-cache" => if let Some(v) = next { nav_cache = Some(v.to_string()); },
                 "--cw-match" => if let Some(v) = next { c.matches.push(v.to_string()); },
+                "--cw-log-dir" => if let Some(v) = next { c.log_dir = (v != "off" && !v.is_empty()).then(|| v.into()); },
+                "--cw-log-keep-days" => if let Some(v) = next.and_then(|v| v.parse().ok()) { c.log_keep_days = v; },
                 _ => {}
             }
             i += 1;

@@ -52,6 +52,7 @@ impl<T: Transport, B: BackendApi> World<T, B> {
     fn server_net_player_keys(&self) -> Vec<PlayerKey> { self.game.as_ref().map(|g| g.server_net_players.clone()).unwrap_or_default() }
 
     pub(crate) fn admin_command_from_client(&mut self, k: PlayerKey, cmd: &str, user_id: i32) {
+        self.ev_admin(k, cmd);
         if let Err(e) = self.admin_command_outer(k, cmd, user_id) { self.print(format!("[cw] exception: AdminCommandFromClient: {e}")); }
     }
 

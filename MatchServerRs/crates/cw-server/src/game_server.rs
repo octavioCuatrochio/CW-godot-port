@@ -106,6 +106,7 @@ pub fn run(cfg: &Config, pfx: &str) -> i32 {
     // Peer.InitServer
     say!("[cw] Starting server at {}{}", info.port, if info.force_nat { " (NAT)" } else { "" });
     let start = Instant::now();
+    let mut last_status = start;
     let mut net: GameNet<EnetServer> = GameNet::new(Box::new(move || start.elapsed().as_secs_f64()));
     net.set_send_rate(cw_game::cvars::N_UPDATERATE as f32);
     let max = cw_game::cvars::N_SERVER_MAX_CONNECTIONS as usize;
@@ -157,6 +158,11 @@ pub fn run(cfg: &Config, pfx: &str) -> i32 {
             if let Some(line) = p.frame(work, cpu, || w.frame_profile.as_ref().map(|f| f.describe()).unwrap_or_default(), start.elapsed().as_secs_f64(), || crate::perf::players(&w)) { say!("{line}"); }
         }
         if let Some(t) = w.net.transport_mut() { for l in t.log.drain(..) { say!("{l}"); } }
+        // a [status] line every 5 minutes (events.rs; not under the oracle's virtual clock)
+        if !cfg.oracle_clock && last_status.elapsed() >= Duration::from_secs(300) {
+            last_status = Instant::now();
+            say!("{}", w.ev_status(start.elapsed().as_secs_f64()));
+        }
         frame += 1;
         if let Some(n) = cfg.run_frames { if frame >= n { break; } }
         w.net.pace_frame(fps, true, cfg.oracle_clock, || std::thread::sleep(Duration::from_millis(1)));

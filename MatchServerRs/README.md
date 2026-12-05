@@ -22,6 +22,23 @@ it). Open the UDP `PORT` in the firewall. Protocol: ENet + Jolt, listed with `"p
 players). `tools/soak/soak.sh <backend> [seconds] [map] [mode] [bots]` runs a server with bots and
 checks those lines (no frame over 50 ms after the warm-up, no RSS growth, no exceptions).
 
+Logs: everything the server prints also goes to `logs/match-<PORT>-YYYY-MM-DD.log` (`LOG_DIR`, `LOG_KEEP_DAYS`;
+binary: `--cw-log-dir DIR --cw-log-keep-days N`), every line stamped with the local date and time; one file per day,
+files older than 30 days are deleted. The terminal output is unchanged. What to look for:
+
+| prefix | what |
+|---|---|
+| `[net]` | a connection: `peer 4 connected from 203.0.113.7:51234`, `peer 4 (...) disconnected after 12.5 min` |
+| `[event]` | `join: nick (account 1000000003, peer 4)`, `leave: ... after 12.5 min, 9 kills 4 deaths`, `disconnecting ...: reason` (kicks, refused logins), `verification refused`, `match start`, `match end` (rounds, top players) |
+| `[chat]` | what players type (team / all / spectators; radio commands and bots are left out) |
+| `[admin]` | admin console commands, with who sent them |
+| `[master]` | the master server: `listed at ...`, `heartbeat failed: ...` (once, until it recovers), every profile save and its result |
+| `[status]` | every 5 minutes: map, mode, humans, bots, players still joining, uptime |
+| `[cw]`, `[bots]`, `[perf]` | the game's own lines (exceptions start with `[cw] exception:`) |
+
+The `peer` number links a player's `[event]` lines to their address in the `[net]` line. A panic is written to the file
+before the process ends.
+
 Navmesh cache: the bots' navmesh is baked once per map and kept in `~/.cache/cw-match-server/navmesh` (one file per
 map and settings, keyed by a hash of the bake's input; ~0.5 MB for interchange). The next boot of that map loads it
 (interchange: ~6 s bake -> ~0.1 s). `NAV_CACHE=<dir>` puts it elsewhere, `NAV_CACHE=off` always bakes. A changed map or

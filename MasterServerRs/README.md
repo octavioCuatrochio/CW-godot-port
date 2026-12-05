@@ -24,6 +24,7 @@ program (its CDN mirror, offline accounts).
 ```sh
 cd ~/Desktop/CW/MasterServerRs && cargo build --release
 target/release/cw-master-server --port 8080 [--data ./data] [--root ~/Desktop/CW] [--lan] [--trusted-proxy IP]...
+                                 [--log-dir DIR|off] [--log-keep-days 30]
 target/release/cw-master-server --selftest     # /v1, the game API's protections, in process (also: cargo test)
 python3 -I tools/scrub_archive.py in.jsonl out.jsonl   # an archive without the recorder's credentials (HARDENING.md)
 ```
@@ -32,6 +33,20 @@ client: HARDENING.md); `--csharp-compat` (tests only) drops the protections that
 `CW_Godot/data/server/archive.jsonl` (the recorded game data behind `/v1/gamedata/` and the first mastering state) and
 `profile_local.json` (the seed of `fresh_profile.json`). `data/config.json` has the same settings
 (`matchServerAccounts` is kept but unused: it is for the legacy match servers' calls).
+
+## Logs
+Every log line goes to stderr and to `data/logs/master-YYYY-MM-DD.log` (`--log-dir DIR`, `off` for stderr only;
+`--log-keep-days N`, default 30, 0 = keep all), stamped with the local date and time; one file per day, older ones are
+deleted. Accounts appear by id and nick, never by email; passwords and tokens are never logged (HARDENING.md, 10).
+
+| prefix | what |
+|---|---|
+| `[master]` | startup: version, accounts, official keys, community servers allowed or not, trusted proxies, warnings |
+| `[v1]` | every `/v1` request: method, path, status, client address, time taken (a match server's successful heartbeat is left out) |
+| `[v1] login`, `[game] login` | logins and refusals (wrong password, unknown email, too many attempts), with account and address |
+| `[servers]` | a match server listed, unlisted, or dropped because its heartbeat stopped |
+| game API lines | `GET /path action [account] -> local / recorded` with the client address; `MISS` for what nothing answered |
+| `ERROR`, `PANIC` | a failed file write, a request that panicked (the server keeps running) |
 
 ## Files
 The data dir (`API.md`, Data): `config.json`, `accounts.json` (PBKDF2-SHA256, 210,000 iterations), `profiles/<id>.json`,

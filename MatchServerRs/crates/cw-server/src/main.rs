@@ -2,6 +2,8 @@
 //! `--cw-enet-stub` runs the Phase 2 transport stub instead.
 mod config;
 mod game_server;
+mod logfile;
+mod logs;
 mod perf;
 mod stub;
 
@@ -13,17 +15,36 @@ fn main() {
         Ok(c) => c,
         Err(e) => { eprintln!("[boot] bad arguments: {e}"); std::process::exit(2); }
     };
-    log!("[cw] cw-match-server {} (rust)", env!("CARGO_PKG_VERSION"));
+    // log files: from here on everything printed also goes to the file (logs.rs)
+    let capture = cfg.log_dir.as_ref().and_then(|dir| {
+        let port = if cfg.matches.is_empty() { cfg.game.try_get_value("--port") }
+            else { cfg.matches.first().and_then(|m| cfg.for_match(m).ok()).map(|m| m.game.try_get_value("--port")).unwrap_or_default() };
+        let prefix = if port.is_empty() { "match".to_string() } else { format!("match-{port}") };
+        let started = logfile::LogFile::new(dir.clone(), &prefix, cfg.log_keep_days).and_then(logs::start);
+        match started {
+            Ok(c) => Some((c, dir.join(format!("{prefix}-YYYY-MM-DD.log")))),
+            Err(e) => { eprintln!("[cw] --cw-log-dir {}: {e} (terminal only)", dir.display()); None }
+        }
+    });
+    let code = run(&cfg, capture.as_ref().map(|c| c.1.display().to_string()));
+    if let Some((c, _)) = capture { c.finish(); }
+    std::process::exit(code);
+}
+
+fn run(cfg: &config::Config, log_file: Option<String>) -> i32 {
+    log!("[cw] cw-match-server {} (rust), pid {}", env!("CARGO_PKG_VERSION"), std::process::id());
+    if let Some(f) = log_file { log!("[cw] log file {f}"); }
     log!("[cw] dedicated={} transport={:?} threads={} backend={:?} debug={}", cfg.dedicated, cfg.transport, cfg.threads, cfg.backend, cfg.debug);
     log!("[cw] game args: {}", cfg.game_args);
     // the `[bots] quota` line is BotSettings.ParseCommandLine's (the first BotManager tick)
     if !cfg.dedicated {
         eprintln!("[cw] this binary is the dedicated match server: pass --cw-dedicated");
-        std::process::exit(2);
+        return 2;
     }
-    if cfg.enet_stub { stub::run(&cfg); return; }
-    if cfg.matches.is_empty() { std::process::exit(game_server::run(&cfg, "")); }
-    std::process::exit(run_matches(&cfg));
+    if cfg.enet_stub { stub::run(cfg); return 0; }
+    let code = if cfg.matches.is_empty() { game_server::run(cfg, "") } else { run_matches(cfg) };
+    log!("[cw] exit code {code}");
+    code
 }
 
 /// `--cw-match` x N: every match on its own thread (no state is shared between `World`s: each has its own level,

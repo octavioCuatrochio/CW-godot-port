@@ -34,6 +34,13 @@ internal static class StandaloneCacher
 			CW.Port.Log.Warning("cant cache " + fileName + ", from " + url);
 			return null;
 		}
+		// port: a file with the version and no bundle (the port's download hands over no bytes once the content is
+		// converted, so Cache wrote 4 bytes) is not a cached bundle: download again, as on the first start. Without this a
+		// second start on a machine without the original game's own cache stopped at the splash (DownloadBuild, 0 bytes).
+		if (array.Length <= 4)
+		{
+			return null;
+		}
 		byte[] array2 = new byte[4];
 		Array.Copy(array, array2, 4);
 		int num = BitConverter.ToInt32(array2, 0);

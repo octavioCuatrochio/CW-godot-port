@@ -110,12 +110,31 @@ impl ServerList {
 		if !official && !crate::util::compat() && !m.contains_key(&key) && m.values().filter(|e| !e.official).count() >= MAX_COMMUNITY {
 			return Err("the community server list is full".into());
 		}
+		if !m.contains_key(&key) {
+			// the Rust match server sends its details in hostInfo (the game's HostInfo), others as plain fields
+			let f = |k: &str| json::text(e.info.get(k)).unwrap_or_default();
+			let n = |k: &str| json::int32(e.info.get(k)).unwrap_or(0);
+			let desc = match &e.host_info {
+				Some(h) => {
+					let hn = |k: &str| json::int32(h.get(k)).unwrap_or(-1);
+					let mode = ["Deathmatch", "TeamElimination", "TargetDesignation", "TacticalConquest"].get(hn("gameMode") as usize).copied().unwrap_or("?");
+					format!("\"{}\" map #{} {mode} {}/{} players", json::text(h.get("name")).unwrap_or_default(), hn("mapIndex"), hn("playerCount"), hn("maxPlayers"))
+				}
+				None => format!("\"{}\" {} {} {}/{} players", f("name"), f("map"), f("mode"), n("players"), n("maxPlayers")),
+			};
+			crate::util::log(&format!("[servers] listed {key} {desc}, {} ({} listed)", if official { "official" } else { "community" }, m.len() + 1));
+		}
 		m.insert(key, e.clone());
 		Ok(public(&e))
 	}
 
 	pub fn unregister(&self, ip: &str, port: i32) -> bool {
-		self.by_key.lock().unwrap().shift_remove(&format!("{ip}:{port}")).is_some()
+		let mut m = self.by_key.lock().unwrap();
+		let gone = m.shift_remove(&format!("{ip}:{port}")).is_some();
+		if gone {
+			crate::util::log(&format!("[servers] unlisted {ip}:{port} (shut down) ({} listed)", m.len()));
+		}
+		gone
 	}
 
 	/// official first, then by name
@@ -152,7 +171,14 @@ impl ServerList {
 
 	fn expire(&self, m: &mut IndexMap<String, Entry>) {
 		let cutoff = Utc::now().plus_secs(-(self.config.server_ttl_seconds as i64));
-		m.retain(|_, e| e.seen >= cutoff);
+		let ttl = self.config.server_ttl_seconds;
+		m.retain(|k, e| {
+			let keep = e.seen >= cutoff;
+			if !keep {
+				crate::util::log(&format!("[servers] dropped {k}: no heartbeat for {ttl} s"));
+			}
+			keep
+		});
 	}
 }
 
