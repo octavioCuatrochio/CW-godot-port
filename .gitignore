@@ -24,6 +24,9 @@ obj/
 *.log
 /_baseline/
 
+# README screenshots
+!/docs/images/*.png
+
 # launcher assets are redistributed with the port (override the global *.png rule)
 !/CW_Godot/launcherAssets/
 !/CW_Godot/launcherAssets/**
