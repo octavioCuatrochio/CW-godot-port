@@ -36,6 +36,8 @@ pub struct V1 {
 	verified: Mutex<HashMap<String, Utc>>,
 	/// set by the game API: what an account deletion must also clear there (clan membership, game sessions)
 	pub on_delete: std::sync::OnceLock<OnDelete>,
+	/// the data dir: /welcome re-reads config.json there (unset in tests: the loaded config's message)
+	pub data_dir: std::sync::OnceLock<std::path::PathBuf>,
 }
 
 struct Req<'a> {
@@ -108,6 +110,7 @@ impl V1 {
 			tickets: Mutex::new(HashMap::new()),
 			verified: Mutex::new(HashMap::new()),
 			on_delete: std::sync::OnceLock::new(),
+			data_dir: std::sync::OnceLock::new(),
 		}
 	}
 
@@ -156,6 +159,13 @@ impl V1 {
 		match (r.method, r.seg.first().copied().unwrap_or(""), r.seg.len()) {
 			("GET", "health", 1) => {
 				ok_with(obj([("ok", Value::Bool(true)), ("protocols", Value::Array(self.config.protocols.iter().map(|p| s(p)).collect()))]))
+			}
+			("GET", "welcome", 1) => {
+				let msg = match self.data_dir.get() {
+					Some(d) => Config::welcome_now(d, &self.config.welcome_login_popup),
+					None => self.config.welcome_login_popup.trim().to_string(),
+				};
+				ok_with(obj([("message", s(&msg))]))
 			}
 			("POST", "auth", 2) if seg1 == "register" => self.register(r),
 			("POST", "auth", 2) if seg1 == "import" => self.import(r),

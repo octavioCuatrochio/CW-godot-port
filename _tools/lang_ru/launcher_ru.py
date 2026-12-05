@@ -106,6 +106,25 @@ RU = {
     "couldn't sign in to your account here": "не удалось войти в ваш аккаунт здесь",
     "the server answered {0}": "сервер ответил {0}",
     "no answer from the server": "сервер не отвечает",
+    # update popup (Launcher.Update.cs, Updater.cs)
+    "Update available": "Доступно обновление",
+    "Version {0} is out (you have {1}). Update now? The game downloads it and restarts by itself.": "Вышла версия {0} (у вас {1}). Обновить сейчас? Игра скачает её и перезапустится сама.",
+    "Update now": "Обновить",
+    "Open download page": "Страница загрузки",
+    "Skip this version": "Пропустить версию",
+    "Later": "Позже",
+    "Try again": "Повторить",
+    "Installing… the game restarts by itself.": "Установка… игра перезапустится сама.",
+    "Preparing…": "Подготовка…",
+    "Checking the download…": "Проверка загрузки…",
+    "Downloading…": "Загрузка…",
+    "Unpacking…": "Распаковка…",
+    "Can't write to the game's folder: ": "Нет доступа на запись в папку игры: ",
+    "The release has no checksum for this download.": "У выпуска нет контрольной суммы для этой загрузки.",
+    "The download is damaged (checksum mismatch). Try again.": "Загрузка повреждена (контрольная сумма не совпадает). Попробуйте снова.",
+    "The download has no game in it.": "В загрузке нет игры.",
+    "Update cancelled.": "Обновление отменено.",
+    "Update failed: ": "Ошибка обновления: ",
 }
 
 out = os.path.join(os.path.dirname(__file__), "..", "..", "CW_Godot", "data", "lang", "ru", "launcher.json")

@@ -148,6 +148,7 @@ void fragment() {
 			LoadConfig();
 			BuildUi();
 			ShowWelcome();
+			StartUpdateCheck();
 			m_ManifestOk = m_Files.LoadManifest();
 			if (m_ManifestOk) { if (NeedFolder) ShowFolderPrompt(); else StartCheck(); }
 			else
@@ -160,6 +161,7 @@ void fragment() {
 		public override void _ExitTree()
 		{
 			m_Files.Cancel();
+			m_Updater.Cancel();
 			if (Instance == this) Instance = null;
 		}
 
@@ -170,7 +172,7 @@ void fragment() {
 			m_Servers = new[]
 			{
 				new Server { Name = "Official", Mode = "official" },
-				new Server { Name = "Remastered", Mode = "server", Address = "127.0.0.1:80" },
+				new Server { Name = "Remastered", Mode = "server", Address = RemasteredAddress },
 			};
 			m_Server = 0;
 			try
@@ -179,7 +181,10 @@ void fragment() {
 				{
 					if (o["servers"] is JsonArray a && a.Count > 0)
 						m_Servers = a.OfType<JsonObject>().Select(s => new Server { Name = (string)s["name"], Mode = (string)s["mode"], Address = (string)s["address"] }).Where(s => s.Name != null && s.Mode != null).ToArray();
+					// the Remastered entry's old default (a server on this machine) -> the public server
+					foreach (var s in m_Servers) if (s.Name == "Remastered" && s.Address == OldLocalAddress) s.Address = RemasteredAddress;
 					if (o["server"] is JsonNode n) m_Server = Math.Clamp((int)n, 0, m_Servers.Length - 1);
+					if (o["skipUpdate"] is JsonNode su) m_SkipUpdate = (string)su;
 					if (o["importPending"] is JsonArray ip) foreach (var e in ip) if ((string)e is { Length: > 0 } em) m_ImportPending.Add(em);
 				}
 			}
@@ -198,10 +203,14 @@ void fragment() {
 			}
 			var root = new JsonObject { ["server"] = m_Server, ["servers"] = servers };
 			if (InstallDir.Dir != null) root["installDir"] = InstallDir.Dir;
+			if (m_SkipUpdate != null) root["skipUpdate"] = m_SkipUpdate;
 			if (m_ImportPending.Count > 0) root["importPending"] = new JsonArray(m_ImportPending.Select(e => (JsonNode)e).ToArray());
 			using var f = G.FileAccess.Open(ConfigPath, G.FileAccess.ModeFlags.Write);
 			f?.StoreString(root.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
 		}
+
+		/// the project's public master server (MasterServerRs behind HTTPS, LOCAL_SERVER.md); "127.0.0.1:80" was the default before
+		const string RemasteredAddress = "https://cwremastered.duckdns.org", OldLocalAddress = "127.0.0.1:80";
 
 		Server Current => m_Servers[m_Server];
 		bool IsOfficial => Current.Mode == "official";
@@ -610,7 +619,7 @@ void fragment() {
 				|| e is G.InputEventMouseButton { Pressed: true, ButtonIndex: G.MouseButton.Left };
 			if (!go) return;
 			// the language picker (and its list / restart dialog) is clicked, not the welcome screen
-			if (m_RestartDialog != null || m_LangPick.GetPopup().Visible) return;
+			if (m_RestartDialog != null || UpdateDialogOpen || m_LangPick.GetPopup().Visible) return;
 			if (e is G.InputEventMouseButton mb && m_LangPick.GetGlobalRect().HasPoint(mb.Position)) return;
 			GetViewport().SetInputAsHandled();
 			LeaveWelcome();
@@ -825,7 +834,7 @@ void fragment() {
 			m_Stage = Stage.Login;
 			m_FilesPage.Visible = false;
 			m_LoginPage.Visible = true;
-			m_LoginServer.Text = Current.Name + (IsOfficial ? "" : "  (" + (Current.Address ?? "127.0.0.1:80") + ")");
+			m_LoginServer.Text = Current.Name + (IsOfficial ? "" : "  (" + (Current.Address ?? RemasteredAddress) + ")");
 			m_SignUp.Visible = IsOfficial;
 			m_LoginHint.Visible = !IsOfficial;
 			m_ShowGame.Visible = false;
@@ -943,6 +952,8 @@ void fragment() {
 		{
 			if (m_Stage == Stage.Leaving) return;
 			SetStage(Stage.Leaving);
+			// logged in, the main menu is up: the Remastered server's welcome message, if it has one
+			if (WebArchive.Current == WebArchive.Mode.Server) WelcomeBanner.Fetch(GetTree().Root, WebArchive.ServerBase);
 			var tw = CreateTween();
 			tw.TweenProperty(m_Root, "modulate:a", 0f, 0.4f);
 			tw.TweenCallback(G.Callable.From(QueueFree));
@@ -956,6 +967,7 @@ void fragment() {
 			TickWelcome();
 			TickFiles(delta);
 			TickLogin();
+			TickUpdate();
 		}
 	}
 }

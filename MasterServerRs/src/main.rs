@@ -91,6 +91,7 @@ fn main() {
 	let store = profiles::Store::open(&data_dir, &server_data.join("profile_local.json"), archive.clone());
 	let original = original::OriginalServers::new(&config.original_api, &config.original_version);
 	let v1 = Arc::new(v1::V1::new(config, accounts, store, original, archive.clone()));
+	let _ = v1.data_dir.set(data_dir.clone());
 	let game = game::Game::new(v1.clone(), &data_dir);
 	for k in &v1.config.official_server_keys {
 		if k.len() < 32 {

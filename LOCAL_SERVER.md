@@ -18,9 +18,9 @@ No passwords are in this file.
 |---|---|
 | Master server | Rust (`cw-master`), systemd service, `127.0.0.1:8080` only, behind Caddy (`--trusted-proxy 127.0.0.1`) |
 | HTTPS (Caddy) | on, `https://cwremastered.duckdns.org`, Let's Encrypt certificate (renewed by Caddy); http redirects to https |
-| Match server | UDP 27015, started by hand from `~/cw/MatchServer`, registers at `https://cwremastered.duckdns.org` |
-| Firewall | ufw on: 80, 443, UDP 27015 from anywhere; SSH from the LAN only |
-| Router | UPnP off; forwards TCP 80, 443 and UDP 27015 to `.46`; no DMZ |
+| Match servers | two, official (server key), systemd `cw-match@terminal` (UDP 27015, map terminal) and `cw-match@bay7` (UDP 27016, map bay7), from `~/cw/MatchServerRs` |
+| Firewall | ufw on: 80, 443, UDP 27015 and 27016 from anywhere; SSH from the LAN only |
+| Router | UPnP off; forwards TCP 80, 443 and UDP 27015 to `.46`; no DMZ. **UDP 27016 (bay7) not forwarded yet** |
 | Automatic security updates | on, Ubuntu security archive and Caddy included |
 | Backups | daily, 04:15 |
 | DuckDNS updater | systemd timer, every 5 minutes |
@@ -64,7 +64,8 @@ ufw's service was running but the firewall itself was **inactive**. Now:
 | port | from | for |
 |---|---|---|
 | 22/tcp | `192.168.1.0/24`, rate limited | SSH |
-| 27015/udp | anywhere | match server |
+| 27015/udp | anywhere | match server (terminal) |
+| 27016/udp | anywhere | match server (bay7) |
 | 80/tcp, 443/tcp | anywhere | Caddy (certificates, HTTPS) |
 
 Everything else incoming is dropped; outgoing is allowed. Check with `sudo ufw status verbose`.
@@ -140,6 +141,37 @@ What was switched over:
   `cw-backend` (`ureq` with `tls`). Tested: it registers, and the master sees it at the public IP.
 - players: `launcher.json` server `address` = `https://cwremastered.duckdns.org`.
 
+## Match servers (Rust)
+
+Since 2026-12-05 (replacing the one started by hand from `~/cw/MatchServer`, which is no longer used):
+
+| what | where |
+|---|---|
+| source and build (`./build.sh` on the server) | `~/cw/MatchServerRs`, copied from this repo with `rsync` |
+| settings, one file per server (private, 600: they hold the server key) | `~/cw/MatchServerRs/terminal.env`, `bay7.env` |
+| service (template, runs `run.sh <name>.env` as `homeserver`, restarts on exit) | `/etc/systemd/system/cw-match@.service` |
+| logs | `~/cw/MatchServerRs/logs/match-<port>-<date>.log`, and `journalctl -u cw-match@terminal` |
+
+Both are official servers: the key in their env files is the one in the master's `officialServerKeys`, so they load
+full profiles and save match results. `allowCommunityServers` is `false`: nobody else can list a server here.
+
+```sh
+systemctl status cw-match@terminal cw-match@bay7
+sudo systemctl restart cw-match@bay7
+journalctl -u cw-match@bay7 -f
+```
+
+Another server: copy an env file with a new `PORT`, `MAP` and `NAME`, open the UDP port in ufw and on the router,
+then `sudo systemctl enable --now cw-match@<name>`. Update the code: `rsync -a --exclude target --exclude fixtures
+--exclude logs --exclude build --exclude '*.env' MatchServerRs/ homeserver@192.168.1.46:cw/MatchServerRs/`, then
+`./build.sh` there and restart both.
+
+Checked from the LAN with `python3 -I MatchServerRs/tools/enet_probe.py <host> <port>...` (an ENet connect; a VERIFY_CONNECT answer = reachable): terminal on `192.168.1.46` and on the public
+address, bay7 on `192.168.1.46` only (no router forward for 27016 yet).
+
+**Welcome banner**: `welcomeLoginPopup` in `/var/lib/cw-master/config.json` (read on each request, no restart),
+shown to players on the main menu after login. Edit as root; keep the file's owner `cwmaster` and mode 600.
+
 ## DuckDNS
 
 The name follows the home's public IP when the provider changes it: `duckdns.timer` runs `duckdns.service`
@@ -155,14 +187,13 @@ sudo systemctl start duckdns.service && journalctl -u duckdns.service -n 5
 
 ## Left to do
 
-1. **Match server key**: `config.json` in `/var/lib/cw-master` still has `allowCommunityServers: true` and no
-   `officialServerKeys`. Generate one (`openssl rand -hex 32`), put it in `officialServerKeys` and in
-   `~/cw/MatchServer/match.env` (`SERVER_KEY`), set `allowCommunityServers` to `false`, restart both.
+1. **Router**: forward UDP 27016 to `192.168.1.46` on the PPPoE WAN (`CW-match-bay7`), like `CW-match`.
 2. **SSH**: set `PasswordAuthentication no` in `/etc/ssh/sshd_config.d/` (key login already works).
 3. **The original archive** at `~/cw/root/CW_Godot/data/server/archive.jsonl` still has the recording account's
    email and password in plain text; nothing uses it now. Delete it (the scrubbed copy is in `/opt/cw-master/root`).
 4. **Passwords**: change the server's sudo password (`passwd`) and the router's admin password.
-5. Match server as a systemd service under its own user, like the master (it is started by hand).
+5. Match servers run as `homeserver` (systemd, `cw-match@`); a user of their own and the master's sandbox options
+   would limit what a bug in them could reach.
 6. Copy the backups off the machine.
 7. A wired connection is more reliable than Wi-Fi for a server.
 

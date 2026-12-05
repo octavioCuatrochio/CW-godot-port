@@ -18,7 +18,7 @@ account (LegacyBackend falls back to the first account); passwords are PBKDF2 ha
 ## Data (`data/`, private, not in git)
 | file | what |
 |---|---|
-| `config.json` | created on first run: `protocols`, `serverTtlSeconds`, `officialServerKeys`, `matchServerAccounts`, `allowCommunityServers`, `maxServersPerIp`, `originalApi`, `originalVersion`, `importsPerIpPerHour` |
+| `config.json` | created on first run: `protocols`, `serverTtlSeconds`, `officialServerKeys`, `matchServerAccounts`, `allowCommunityServers`, `maxServersPerIp`, `originalApi`, `originalVersion`, `importsPerIpPerHour`, `welcomeLoginPopup` (a message for logged-in players, shown as a banner on top of the main menu for 30 s; empty = none; read on each `/welcome`, so it can change without a restart) |
 | `accounts.json` | id (from 1,000,000,000, above every original id), email, nick, PBKDF2-SHA256 password hash + salt, SHA-256 of the /v1 tokens and of the game's sessionHash, original user id if imported |
 | `profiles/<id>.json` | each player's profile in the game's own `load` format (+ `server_mastering`, `imported_from`) |
 | `fresh_profile.json` | what "start fresh" gives: made on first run from the seed profile with all progress reset. **Edit its money and unlocks** (`data.cr`, `gp`, `sp`, `weapons`...): the original servers' new-player values were never recorded, so they are the seed's |
@@ -29,6 +29,7 @@ The server list and join tickets are in memory only (servers re-register every f
 | call | who | what |
 |---|---|---|
 | `GET /health` | anyone | `{ok, protocols}` |
+| `GET /welcome` | anyone | `{message}`: config.json's `welcomeLoginPopup` (`""` = none); the client shows it as a banner on the main menu |
 | `POST /auth/register` `{email, password, nick?}` | anyone | start fresh: new account with `fresh_profile.json` (nick defaults to the email's name) |
 | `POST /auth/import` `{email, password, consent: true}` | anyone | import from the original servers (below); the account gets the same email + password |
 | `POST /auth/login` `{email, password}` | anyone | `{token, id, nick}`; token valid 30 days; unknown email: 404 `code 2001` |

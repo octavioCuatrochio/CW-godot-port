@@ -213,6 +213,11 @@ fn body(dir: &std::path::Path, t: &mut T) {
 	t.check(bearer("POST", "/v1/auth/logout", "", &token).status == 200 && bearer("GET", "/v1/profile", "", &token).status == 401, "logout ends the session");
 	let reopened = Accounts::open(dir).unwrap();
 	t.check(reopened.verify("new@example.test", "long-enough").is_some(), "accounts.json reads back");
+	// welcome message: none by default; config.json in the data dir is read on each request (edit without a restart)
+	t.check(text(&call("GET", "/v1/welcome", host, None, "")) == r#"{"message":""}"#, "welcome: none by default");
+	let _ = v1.data_dir.set(dir.to_path_buf());
+	std::fs::write(dir.join("config.json"), r#"{"welcomeLoginPopup":"  Double XP this weekend!  "}"#).unwrap();
+	t.check(text(&call("GET", "/v1/welcome", host, None, "")) == r#"{"message":"Double XP this weekend!"}"#, "welcome: read from config.json");
 	t.check(call("GET", "/v1/nothing", host, None, "").status == 404 && call("POST", "/v1/health", host, None, "{").status == 400, "404 / bad JSON");
 
 	// 7. unlist and TTL

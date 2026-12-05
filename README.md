@@ -56,6 +56,16 @@ Builds for **Windows** and **Linux** (64-bit) are on the [Releases](../../releas
 
 Unzip anywhere and keep the files together. A graphics card with **Vulkan** support is required.
 
+**Updates.** At start the launcher checks this repository's releases. When a newer one is out it offers to update: it
+downloads the zip, checks it against `SHA256SUMS.txt`, replaces the game's files and restarts. Keep the game in a
+folder you can write to (not `Program Files`) for this; otherwise the popup links to the download page. `--cw-no-update`
+or the environment variable `CW_NO_UPDATE=1` turns the check off.
+
+**Making a release** (what the updater expects): raise `config/version` in `CW_Godot/project.godot`, build both
+platforms, zip each build folder as `CWRecomp-linux-x86_64.zip` / `CWRecomp-windows-x86_64.zip` (one folder inside,
+the game in it), add `SHA256SUMS.txt` (`sha256sum *.zip`), and publish a GitHub release tagged `v<version>` with the
+three files. The repository must be public: the launcher reads the releases without signing in.
+
 ### First start
 
 1. **Server.** Pick where to play:
@@ -67,8 +77,9 @@ Unzip anywhere and keep the files together. A graphics card with **Vulkan** supp
    **Import my profile** (copies your progress from the original servers once, with your consent) or **Start fresh**.
 4. Pick a match from **Quick Match** or the **Gamelist Browser**.
 
-The Remastered entry points at a local server by default. To play on a public one, set its `address` in the
-`servers` list of the launcher's settings file (created at the first start) and restart:
+The Remastered entry points at the project's public server, `https://cwremastered.duckdns.org`. To play on another
+one (your own, e.g. `127.0.0.1:8080`), set its `address` in the `servers` list of the launcher's settings file
+(created at the first start) and restart:
 
 | Platform | Settings file |
 |---|---|
