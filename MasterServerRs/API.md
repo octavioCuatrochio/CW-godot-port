@@ -1,38 +1,19 @@
-# MasterServer/: the remaster's own backend
+# MasterServerRs: data and API
 
 What the remaster hosts centrally: **accounts and login, player profiles, the match-server list**. Match servers
-(`../MatchServer/`) and players talk to it over HTTP + JSON. Independent of `../LegacyBackend/` (the original game's
-API, kept for compatibility) and free to change: it is versioned under `/v1/`.
+(`../MatchServerRs/`) and players talk to it over HTTP + JSON. Independent of `../LegacyBackend/` (the original game's
+API, kept for compatibility) and free to change: it is versioned under `/v1/`. How to run it: `README.md`; what it
+protects against on a public server: `HARDENING.md`.
 
 It serves the game directly: one port, two APIs.
-- **The game's own web API** (everything outside `/v1/`): login (`init`), profile `load`/`save`, shop, clans... This is
-  LegacyBackend's code compiled in (`MasterServer.csproj` includes `../LegacyBackend/src`), running on this server's
-  account store (`MasterAccounts`) instead of LegacyBackend's. The launcher's "Remastered" server points here.
+- **The game's own web API** (everything outside `/v1/`): login (`init`), profile `load`/`save`, shop, clans... the
+  same answers as LegacyBackend's code, on this server's account store instead of LegacyBackend's. The launcher's
+  "Remastered" server points here.
 - **`/v1/`**: this server's own JSON API (below).
 
 Differences from LegacyBackend's account handling: an unknown email does **not** create an account (the game's login
 answers `result 2001`, and the launcher asks the player to import or start fresh); requests without a session get no
-account (LegacyBackend falls back to the first account); only match-server accounts (`matchServerAccounts`) can load or
-save another player's profile (`idload` / `idsave`); passwords are PBKDF2 hashes, not SHA-256.
-
-## Run
-```sh
-cd ~/Desktop/CW/MasterServer && dotnet build 2>&1 | grep -E ' error |Error\(s\)'
-dotnet bin/Debug/net10.0/CWMasterServer.dll --port 8080 [--data ./data] [--root ~/Desktop/CW] [--lan]   # loopback unless --lan
-```
-Plain .NET (no ASP.NET runtime needed). `--root` = the repo, for the game data recorded from the original servers
-(`CW_Godot/data/server/archive.jsonl`: prices, maps, weapons...) and the seed profile. Game files come from the original CDN.
-Point the launcher's "Remastered" server (`user://launcher.json`, `address`) at `host:port`. For the internet, put TLS in front (Caddy/nginx reverse proxy): passwords and
-tokens travel in the request bodies/headers.
-
-## On an Android device (ADB)
-`./android_deploy.sh [adb serial]` builds this server for Android (arm64, NativeAOT with the Android NDK in
-`~/Android/Sdk/ndk`) and installs it in `/data/local/tmp/cwmaster` over ADB (no root): the server binary, OpenSSL 3
-(Termux's aarch64 build, hash-checked: Android's own libssl lacks what .NET's crypto needs), the game data
-(`archive.jsonl`, `profile_local.json`, pushed only when changed) and `start.sh`/`stop.sh` (port 8080, all interfaces,
-log `server.log`). `data/` (accounts) is kept across deploys. It is not started at boot: `adb shell
-/data/local/tmp/cwmaster/start.sh`. The files it writes use System.Text.Json source generation (`MasterJson`), which
-NativeAOT needs; keep new JSON code on `JsonNode` or add the type to `MasterJson`.
+account (LegacyBackend falls back to the first account); passwords are PBKDF2 hashes, not SHA-256.
 
 ## Data (`data/`, private, not in git)
 | file | what |
@@ -77,9 +58,7 @@ server list. Official = `X-Server-Key` from `officialServerKeys`.
 | `POST /profiles/<id>/mastering` | official only (403 otherwise) | body of `adm.php?q=customization/player/save`; answers `{"result":0}` and, as the game API does for that call, keeps nothing (no merge code exists for it) |
 | `GET /gamedata/<name>` | anyone | the recorded `adm.php?q=<name>` answer, bytes as recorded (e.g. `setting/getGlobals`); 404 if not recorded |
 
-Tests for these routes: `dotnet bin/Debug/net10.0/CWMasterServer.dll --selftest` (in process, no sockets, throw-away data dir; exit code 0 = all pass).
-
-`../MasterServerRs/` is this server in Rust (`/v1` and the game API; same data dir, same bytes). It leaves out the legacy match servers' calls (`ms/?action=register`, `idload`/`idsave`, `customization/server/load`, `wtask/server_unlock`), so the Godot match server still needs this one.
+Tests for these routes: `target/release/cw-master-server --selftest` (in process, no sockets, throw-away data dir; exit code 0 = all pass).
 
 Auth: players send `Authorization: Bearer <token>`; official match servers send `X-Server-Key: <key>` (a key from
 `config.json`). A request with an unknown key is refused; with no key a server is listed as a community server.

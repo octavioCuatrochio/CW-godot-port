@@ -1,11 +1,11 @@
 #!/bin/bash
-# Play against server-side bots on this machine: starts MasterServer (the remaster's backend: the game's web API and
+# Play against server-side bots on this machine: starts MasterServerRs (the remaster's backend: the game's web API and
 # /v1 on one port; create the account in the launcher with "start fresh") and one Rust match server with bots, both on
 # loopback. Then pick "Local (bots)" in the launcher and join CW_Server.
 #   ./local_bots.sh [map] [mode] [bots] [difficulty]
 #   ./local_bots.sh interchange TeamElimination 8 hard
 # Modes: Deathmatch (free-for-all), TeamElimination (team deathmatch), TargetDesignation, TacticalConquest.
-# Ctrl+C stops both. Data (accounts/profiles of this local master) stays in MatchServer/local/.
+# Ctrl+C stops both. Data (accounts/profiles of this local master) stays in MatchServerRs/local/.
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
 MAP=${1:-bay7}; MODE=${2:-Deathmatch}; BOTS=${3:-7}; DIFF=${4:-normal}
@@ -21,13 +21,13 @@ if [ ! -f "$root/CW_Godot/data/server/archive.jsonl" ]; then
   ln -sf "$alt" "$root/CW_Godot/data/server/archive.jsonl"
 fi
 
-(cd "$here/../MasterServer" && dotnet build 2>&1 | grep -E ' error |Error\(s\)' | grep -v ' 0 Error' || true)
-dotnet "$here/../MasterServer/bin/Debug/net10.0/CWMasterServer.dll" --port $BPORT --data "$here/local/master" --root "$root" > "$here/local/master.log" 2>&1 &
+(cd "$here/../MasterServerRs" && cargo build --release -q)
+"$here/../MasterServerRs/target/release/cw-master-server" --port $BPORT --data "$here/local/master" --root "$root" > "$here/local/master.log" 2>&1 &
 BACK=$!
 trap 'kill $BACK 2>/dev/null' EXIT
 until curl -s -o /dev/null http://127.0.0.1:$BPORT/v1/health; do sleep 1; kill -0 $BACK 2>/dev/null || { echo "master failed: $here/local/master.log"; exit 1; }; done
 echo "master on 127.0.0.1:$BPORT"
-[ -x "$here/build/cw-match-server" ] || [ -x "$here/../MatchServerRs/target/release/cw-match-server" ] || "$here/build.sh"
+[ -x "$here/build/cw-match-server" ] || [ -x "$here/target/release/cw-match-server" ] || "$here/build.sh"
 
 # the launcher entry (added once; the launcher's other servers are left alone)
 cfg="$HOME/.local/share/godot/app_userdata/CW Recomp/launcher.json"

@@ -1,7 +1,7 @@
 <Project Sdk="Godot.NET.Sdk/4.7.2">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <!-- Android (the match server on the box, MatchServer/android_build.sh): Godot's prebuilt Android template runs .NET 9 -->
+    <!-- Android (the Godot match server app for Android): Godot's prebuilt Android template runs .NET 9 -->
     <TargetFramework Condition=" '$(GodotTargetPlatform)' == 'android' ">net9.0</TargetFramework>
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <RootNamespace>CW</RootNamespace>

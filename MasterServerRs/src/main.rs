@@ -1,7 +1,8 @@
 //! CW master server in Rust (README.md): one port, two APIs, like the C# MasterServer. /v1/... = its own JSON API
 //! (accounts and login, player profiles, the match-server list, profile import); everything else = the game's web API in
 //! its original format (LegacyBackend's code on this server's account store), minus the legacy match servers' calls.
-//!   cw-master-server [--port 8080] [--data ./data] [--root ~/Desktop/CW] [--lan] [--selftest]
+//!   cw-master-server [--port 8080] [--data ./data] [--root ~/Desktop/CW] [--lan] [--trusted-proxy IP]... [--selftest]
+//! A public server: HARDENING.md.
 mod accounts;
 mod archive;
 mod clans;
@@ -34,6 +35,25 @@ fn main() {
 	let exe_dir = std::env::current_exe().ok().and_then(|e| e.parent().map(|p| p.to_path_buf())).unwrap_or_default();
 	let data_dir = PathBuf::from(arg("--data", exe_dir.join("data").to_string_lossy().into_owned()));
 	let lan = args.iter().any(|a| a == "--lan");
+	// the reverse proxy in front (HARDENING.md): only it may name the client address (X-Forwarded-For)
+	let mut trusted_proxies = vec![];
+	for (i, a) in args.iter().enumerate() {
+		if a == "--trusted-proxy" {
+			match args.get(i + 1).and_then(|v| v.parse::<IpAddr>().ok()) {
+				Some(ip) => trusted_proxies.push(ip),
+				None => {
+					eprintln!("--trusted-proxy: an IP address");
+					std::process::exit(1);
+				}
+			}
+		}
+	}
+	if args.iter().any(|a| a == "--csharp-compat") {
+		util::set_compat(true);
+		util::log("[master] --csharp-compat: the C# server's behaviour, WITHOUT the public-server protections (tests only)");
+	}
+	// accounts, profiles and logs are private: files this process creates are readable by its user only
+	unsafe { libc::umask(0o077) };
 
 	if let Err(e) = std::fs::create_dir_all(&data_dir) {
 		eprintln!("{}: {e}", data_dir.display());
@@ -54,6 +74,18 @@ fn main() {
 	let original = original::OriginalServers::new(&config.original_api, &config.original_version);
 	let v1 = Arc::new(v1::V1::new(config, accounts, store, original, archive.clone()));
 	let game = game::Game::new(v1.clone(), &data_dir);
+	for k in &v1.config.official_server_keys {
+		if k.len() < 32 {
+			util::log("[master] WARNING: an officialServerKeys entry is shorter than 32 characters (use `openssl rand -hex 32`)");
+		}
+	}
+	let credentials = archive.entries.iter().any(|e| ["email", "password"].iter().any(|k| e.query.get(*k).is_some_and(|v| !v.is_empty() && v != "x")));
+	if credentials && !util::compat() {
+		util::log("[master] WARNING: archive.jsonl holds the recording account's email/password: on a public server use a copy made by tools/scrub_archive.py (HARDENING.md)");
+	}
+	if lan && trusted_proxies.is_empty() {
+		util::log("[master] --lan without --trusted-proxy: fine on a LAN; a public server belongs behind a TLS proxy (HARDENING.md)");
+	}
 
 	util::log(&format!(
 		"[master] {} recorded responses, data {}, port {port}{}",
@@ -70,7 +102,7 @@ fn main() {
 			game.handle(r)
 		}
 	});
-	if let Err(e) = http::serve(bind, port, handler) {
+	if let Err(e) = http::serve(bind, port, http::Options { trusted_proxies }, handler) {
 		eprintln!("port {port}: {e}");
 		std::process::exit(1);
 	}

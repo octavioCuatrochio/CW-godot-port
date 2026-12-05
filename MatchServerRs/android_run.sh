@@ -1,6 +1,6 @@
 #!/bin/bash
 # Starts the Rust match server on an Android device over ADB, as a plain binary in /data/local/tmp/cwmatch (no app, no
-# root; the same place MasterServer/android_deploy.sh uses for the master).
+# root).
 #   ./android_run.sh [env file] [adb serial]       defaults: android.env, the only connected device
 #   ./android_run.sh --stop [adb serial]
 # Build first: ./build.sh android (build/android/cw-match-server). Same settings as match.env (match.env.example);

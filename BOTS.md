@@ -2,9 +2,9 @@
 
 How the remaster's bots work, where the code is, how to run and debug them, and what is still open. Code:
 `CW_Godot/src/Port/Bots/` (~2,350 lines, namespace `CW.Bots`), ported line for line to the Rust match server in
-`MatchServerRs/crates/cw-game/src/bots/` + `crates/cw-bots` (the server `MatchServer/run.sh` runs; any change goes into both).
+`MatchServerRs/crates/cw-game/src/bots/` + `crates/cw-bots` (the server `MatchServerRs/run.sh` runs; any change goes into both).
 `--cw-bot-seed N` seeds BotManager's and BotSkill's generators (N, N + 1) in both, for comparing runs.
-Server setup for operators: `MatchServer/README.md` (Bots).
+Server setup for operators: `MatchServerRs/README.md` (Bots).
 Dated record of the work: `HISTORY.md`, entry "2026-12-01 Server-side bots".
 
 Goal (user's words): realistic, intelligent bots on the remastered server side; behave like CS:GO bots, but smarter.
@@ -29,7 +29,7 @@ positions except through sight, sound, being hit, or a teammate's callout.
 | `BotBrain.Decide.cs` | What to do: modes, target choice, chase/hold, investigate, roam, objectives (Tactical Conquest, Target Designation), cover, grenade throws, fight movement plan |
 | `BotBrain.Motor.cs` | How to do it: view-angle maths, aim model, path following, stuck recovery, movement keys, stance, trigger discipline, reload/weapon switching, building and pushing the `PlayerCmd` |
 
-Related tools and scripts: `MatchServer/local_bots.sh` (play locally), `_tools/plot_botnav.py` (navmesh/trail picture).
+Related tools and scripts: `MatchServerRs/local_bots.sh` (play locally), `_tools/plot_botnav.py` (navmesh/trail picture).
 
 ## 3. Life cycle
 
@@ -272,7 +272,7 @@ Per bot, reaction, spot time, lag, turn speed and aim error vary ±15 %, and agg
 
 ## 10. Settings and commands
 
-**Command line.** These are the game's switches; `MatchServer/run.sh` builds them from `match.env`.
+**Command line.** These are the game's switches; `MatchServerRs/run.sh` builds them from `match.env`.
 
 | switch | match.env | default |
 |---|---|---|
@@ -317,12 +317,13 @@ Bugs found while building it:
 
 ## 12. Playing locally, testing, debugging
 
-**Play.** `MatchServer/local_bots.sh [map] [mode] [bots] [difficulty]`, for example
+**Play.** `MatchServerRs/local_bots.sh [map] [mode] [bots] [difficulty]`, for example
 `./local_bots.sh interchange TeamElimination 8 hard`.
-- It starts LegacyBackend on 127.0.0.1:18090 (accounts created on first login, data in `MatchServer/local/`) and a
+- It starts MasterServerRs on 127.0.0.1:18090 (create the account in the launcher with "start fresh"; data in
+  `MatchServerRs/local/`) and a
   match server on UDP 27015 with `PUBLIC_IP=127.0.0.1`.
 - It adds a "Local (bots)" server to the launcher (`user://launcher.json`; the other entries are left alone).
-- In the game: pick "Local (bots)", log in with any email and password, join `CW_Server`.
+- In the game: pick "Local (bots)", log in (or start fresh), join `CW_Server`.
 - `DEBUG=1 ./local_bots.sh ...` turns on the frame timing (`[cw-fps]`) and the bot logs.
 - Modes: `Deathmatch` (free-for-all), `TeamElimination` (team deathmatch: teams, respawns, no rounds),
   `TargetDesignation`, `TacticalConquest`.
@@ -415,7 +416,7 @@ What changed:
   would cast this tick is cast in parallel (`PhysicsBridge.LinecastForJobs`: Jolt queries while the main thread waits,
   physics never steps then). Perception takes a precomputed answer only for bit-identical endpoints, else casts on the
   main thread as before (a few per 10 s). `CW_BOT_PARALLEL=0` turns it off.
-- **Whole server** (not bot code): `MatchServer/run.sh` runs the optimised GodotSharp (REWRITE.md stage 7), the 20 fps
+- **Whole server** (not bot code): the Godot dedicated server runs the optimised GodotSharp (REWRITE.md stage 7), the 20 fps
   cap of the original dedicated build is applied (the port set the dedicated flag after the game's init had taken the
   client branch: uncapped), render-only work is skipped headless (camera sync, LOD, lights, terrain grass), and the GC is
   workstation/concurrent with `SustainedLowLatency` (server GC paused the whole server 0.8–2 s per young collection on the

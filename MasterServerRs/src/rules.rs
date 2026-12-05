@@ -269,6 +269,13 @@ impl Rules<'_> {
 			}
 			let Some(suits) = suits(p, g) else { return Some((fail("no suits"), false)) };
 			let Some(mut j) = json::parse_obj(&decode(body)) else { return Some((fail("bad body"), false)) };
+			// a suit = a weapon id and a suit slot (numbers) and a small object of scalars (HARDENING.md)
+			let small = |t: &str| t.len() <= 4 && !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit());
+			if !util::compat()
+				&& (!small(parts[3]) || !small(parts[4]) || j.len() > 64 || j.values().any(|v| !(v.is_number() || v.is_boolean() || v.as_str().is_some_and(|t| t.len() <= 64))))
+			{
+				return Some((fail("bad suit"), false));
+			}
 			j.insert("changed".into(), int(now()));
 			obj_or_new(suits, parts[4]).insert(parts[3].into(), Value::Object(j));
 			Some((ok([]), true))
@@ -655,7 +662,9 @@ impl Rules<'_> {
 				}
 				let wl = d.get_mut("wl_list").and_then(Value::as_array_mut).unwrap();
 				let existing = wl.iter().position(|x| json::text(Some(x)).as_deref() == Some(uid.as_str()));
-				if action == "wl_add" && existing.is_none() && !uid.is_empty() {
+				// player ids only, 100 at most (HARDENING.md)
+				let valid = util::compat() || (uid.len() <= 20 && uid.bytes().all(|b| b.is_ascii_digit()) && wl.len() < 100);
+				if action == "wl_add" && existing.is_none() && !uid.is_empty() && valid {
 					wl.push(Value::String(uid));
 				}
 				if action == "wl_remove"
@@ -808,6 +817,10 @@ impl Rules<'_> {
 			let d = data(p);
 			if json::int_of(d.get("gp")) < price {
 				return Some(fail("not enough GP"));
+			}
+			// a colour, nothing else: every other player's game shows it (HARDENING.md)
+			if !util::compat() && !(color.len() == 6 && color.bytes().all(|b| b.is_ascii_hexdigit())) {
+				return Some(fail("bad color"));
 			}
 			add(d, "gp", -price);
 			d.insert("nickname_color".into(), Value::String(format!("#{color}")));

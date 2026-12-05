@@ -1,0 +1,38 @@
+# cw-master-server under systemd (HARDENING.md, item 11): its own user, loopback only behind Caddy, read-only system,
+# only its data dir writable. /etc/systemd/system/cw-master.service, then `systemctl enable --now cw-master`.
+[Unit]
+Description=CW master server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=cwmaster
+Group=cwmaster
+ExecStart=/opt/cw-master/cw-master-server --port 8080 --data /var/lib/cw-master --root /opt/cw-master/root --trusted-proxy 127.0.0.1
+Restart=on-failure
+RestartSec=2
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/cw-master
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+LimitNOFILE=8192
+MemoryMax=2G
+
+[Install]
+WantedBy=multi-user.target

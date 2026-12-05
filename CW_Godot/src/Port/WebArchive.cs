@@ -27,7 +27,7 @@ namespace CW.Port
 		internal static Mode Current = Mode.Replay;
 		internal static bool Offline => Current != Mode.Record;   // replay and server mode never reach the live servers
 		/// data/server of the project (archive.jsonl, profile_local.json); CW_ARCHIVE_DIR elsewhere: an exported build has no
-		/// project folder (the Android match server keeps them in its app folder, MatchServer/README.md, Android)
+		/// project folder (the Android match server app keeps them in its app folder)
 		internal static readonly string Dir = System.Environment.GetEnvironmentVariable("CW_ARCHIVE_DIR") is { Length: > 0 } d ? d : Godot.ProjectSettings.GlobalizePath("res://data/server");
 		static string FilePath => Path.Combine(Dir, "archive.jsonl");
 		static readonly string[] Volatile = { "expire", "sig" };
@@ -46,7 +46,7 @@ namespace CW.Port
 			int i = Array.IndexOf(args, "--cw-net");
 			if (i >= 0 && i + 1 < args.Length && args[i + 1] == "record") Current = Mode.Record;
 			// --cw-net server=<host:port>: every web API request goes to the offline backend (server/), cookies included
-			if (i >= 0 && i + 1 < args.Length && args[i + 1].StartsWith("server=")) { Current = Mode.Server; s_ServerBase = "http://" + args[i + 1][7..].TrimEnd('/'); }
+			if (i >= 0 && i + 1 < args.Length && args[i + 1].StartsWith("server=")) { Current = Mode.Server; s_ServerBase = BaseUrl(args[i + 1][7..]); }
 			// the game starts ~20 web requests at once and each waits synchronously on HttpClient's async work; with the
 			// default minimum (= cores) new pool threads come at ~1/s and the requests hit the 30 s timeout
 			ThreadPool.GetMinThreads(out int w, out int io);
@@ -61,8 +61,16 @@ namespace CW.Port
 		internal static void Select(Mode mode, string serverAddress = null)
 		{
 			Current = mode;
-			if (mode == Mode.Server) s_ServerBase = "http://" + (serverAddress ?? "127.0.0.1:80").TrimEnd('/');
+			if (mode == Mode.Server) s_ServerBase = BaseUrl(serverAddress ?? "127.0.0.1:80");
 			CW.Port.Log.Info($"[WebArchive] launcher selected mode={Current}" + (mode == Mode.Server ? " " + s_ServerBase : ""));
+		}
+
+		/// a server address as the base URL: "host:port" = plain http (local / LAN); a full "https://host[:port]" (a public
+		/// server behind a TLS proxy, MasterServerRs/HARDENING.md) or "http://..." is kept as given
+		static string BaseUrl(string address)
+		{
+			address = address.Trim().TrimEnd('/');
+			return address.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || address.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ? address : "http://" + address;
 		}
 
 		// ------------------------------------------------------------------ game socket client (Request.Send)
@@ -82,7 +90,9 @@ namespace CW.Port
 				return Make(method, uri.AbsoluteUri, "", rs, rm, rh, rd);
 			}
 			// REWRITE 3.2: Godot's HTTP client (GodotHttp); the Host header names the game's server, the connection goes to server/
-			var hdr = new List<string> { "Host: " + uri.Host };
+			// (over https the proxy in front routes by Host, so there Godot sends the server's own host)
+			var hdr = new List<string>();
+			if (!s_ServerBase.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) hdr.Add("Host: " + uri.Host);
 			lock (HtmlLayer.Cookies) foreach (var c in HtmlLayer.Cookies) hdr.Add("Cookie: " + c);
 			var resp = GodotHttp.Send(method, s_ServerBase + uri.PathAndQuery, hdr, body != null && body.Length > 0 ? body : null);
 			var data = resp.Body;

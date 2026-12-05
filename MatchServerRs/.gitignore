@@ -2,3 +2,7 @@ target/
 fixtures/
 tools/dotnet-gen/bin/
 tools/dotnet-gen/obj/
+# run.sh / local_bots.sh: configs (hold the server key), builds, the local bot setup
+/*.env
+/build/
+/local/

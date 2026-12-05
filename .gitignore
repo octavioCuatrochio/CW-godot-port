@@ -32,9 +32,6 @@ obj/
 # local profiling / scratch
 perf.data*
 /.disk_check.txt
-# match-server configs (hold the server account password) and the local bot setup (MatchServer/local_bots.sh)
-/MatchServer/*.env
-/MatchServer/local/
 
 # compile_linux.sh / compile_windows.bat: downloaded tools and the exported game
 /CW_Godot/.tools/

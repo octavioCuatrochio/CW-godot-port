@@ -284,6 +284,46 @@ impl Clans {
 	}
 }
 
+impl Clans {
+	/// account deletion: out of its clan (a leader with members must hand the clan over first) and its join requests
+	/// withdrawn
+	pub fn forget(&self, store: &Store, accounts: &Accounts, g: &Archive, uid: i64) -> Result<(), String> {
+		let none = HashMap::new();
+		if let Some(r) = self.handle(store, accounts, g, uid, "exit_from_clan", &none)
+			&& r.get("error").and_then(Value::as_str) == Some("leader must hand over the clan first") {
+				return Err("this account leads a clan with members: hand the clan over (or kick them) first".into());
+			}
+		self.handle(store, accounts, g, uid, "resetClanRequests", &none);
+		let mut guard = self.world.lock().unwrap();
+		if let Some(Value::Object(rq)) = guard.as_mut().and_then(|w| w.get_mut("requests"))
+			&& rq.shift_remove(&uid.to_string()).is_some()
+			&& let Err(e) = util::write_file(&self.world_file, &json::compact(guard.as_ref().unwrap())) {
+				util::log(&format!("ERROR writing {}: {e}", self.world_file.display()));
+			}
+		Ok(())
+	}
+}
+
+/// text a player writes that every clan member and list shows (HARDENING.md): a length cap per field, in characters
+/// after URL decoding; None = fine
+fn too_long(action: &str, q: &HashMap<String, String>) -> Option<&'static str> {
+	if util::compat() {
+		return None;
+	}
+	let len = |k: &str| util::chars(&util::unescape(&sq(q, k).replace('+', " ")));
+	let limits: &[(&str, usize)] = match action {
+		"create_clan" => &[("clan_tag", 8), ("clan_name", 32), ("clan_color", 16), ("clan_url", 256)],
+		"set_color" => &[("color", 16)],
+		"set_link" => &[("link", 256)],
+		"post_message" => &[("text", 512)],
+		_ => &[],
+	};
+	limits.iter().any(|(k, max)| len(k) > *max).then_some("text too long")
+}
+
+/// clan transactions kept (newest first); the oldest drop off
+const MAX_TRANSACTIONS: usize = 500;
+
 fn check(ctx: &Ctx, w: &Obj, needle: &str, ty: i64) -> bool {
 	let field = match ty {
 		1 => "tag",
@@ -313,6 +353,9 @@ fn apply(ctx: &Ctx, w: &mut Obj, action: &str, q: &HashMap<String, String>, p: &
 		obj(clans(w), key).unwrap()
 	}
 	let info_of = |w: &Obj| -> Obj { w["clans"][ok_key.as_str()]["claninfo"].as_object().cloned().unwrap_or_default() };
+	if let Some(why) = too_long(action, q) {
+		return Some(fail(why, 0));
+	}
 	Some(match action {
 		// ---- reads, patched with the store
 		"list_clans" => {
@@ -495,6 +538,9 @@ fn apply(ctx: &Ctx, w: &mut Obj, action: &str, q: &HashMap<String, String>, p: &
 					}
 					arr(o, "transactions").insert(0, Value::Object(t));
 				}
+			}
+			if !util::compat() {
+				arr(o, "transactions").truncate(MAX_TRANSACTIONS);
 			}
 			ok([("new_cr", int(ncr)), ("new_gp", int(ngp))])
 		}

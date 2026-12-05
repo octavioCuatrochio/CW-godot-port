@@ -4,7 +4,7 @@ using G = Godot;
 namespace CW.Bots
 {
 	/// Server-side bot settings. Set from the command line (the match server's `match.env` BOTS_* values become these
-	/// switches in `MatchServer/run.sh`) or at run time from the server console (CVars bot_*).
+	/// switches in `MatchServerRs/run.sh`) or at run time from the server console (CVars bot_*).
 	///   --cw-bot-quota N            bots to keep in the match (0 = no bots)
 	///   --cw-bot-quota-mode M       fill   = humans + bots = N (a bot leaves when a human joins; the default)
 	///                               normal = always N bots (still leaves room for humans when the server is full)

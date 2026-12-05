@@ -49,7 +49,7 @@ namespace CW
 			CW.Port.WebArchive.Install(CW.Port.CmdLine.UserArgs);
 		}
 		/// `--cw-env KEY=VALUE` and `--cw-env-file PATH` (KEY=VALUE lines, # comments): environment variables for platforms
-		/// that start the game without an environment: the Android match server (MatchServer/android_run.sh starts it with
+		/// that start the game without an environment: the Android match server app (started with
 		/// `am start ... --esa command_line_params`), which needs CW_LOGIN_EMAIL/PASS, CW_CONVERTED_ROOT, CW_CDN_DIR...
 		/// Secrets go in the file: Android prints the command line to its log.
 		static void ApplyEnvArgs(string[] args)
@@ -185,7 +185,7 @@ namespace CW
 				var pg = CW.Port.Object.FindObjectOfType<PopupGUI>();
 				if (pg != null) { Main.PassHashed = false; s_PassField.SetValue(pg, s_LoginPass); s_UseHashed.SetValue(pg, false); }
 			}
-			// dedicated (MatchServer/): nobody clicks Sign In, so send the login popup's own login as soon as it can be sent
+			// dedicated: nobody clicks Sign In, so send the login popup's own login as soon as it can be sent
 			// (SendStandaloneLogin returns false until then, and again during its 2 s retry cooldown after a failure)
 			// (after the game's "Login" step plus the same 1.5 s the test scripts waited before clicking: Main has built Login)
 			if (s_Dedicated && !Main.StandaloneLogined && ConsoleSeen.TryGetValue("Login", out float loginAt) && CW.Port.GameTime.realtimeSinceStartup - loginAt > 1.5f

@@ -6,7 +6,7 @@ namespace CW.Port
 	/// The game's own command-line switches (after "--"), plus those in `--cw-args-file PATH` (one argument per line, empty
 	/// lines and # comments skipped). The file is for platforms where the game can't be started with arguments: the
 	/// Android match server's APK has `--cw-args-file <its folder>/server.args` built in (export preset "Match Server
-	/// (Android app)", extra args) and MatchServer/android_run.sh writes the file. Read it instead of
+	/// (Android app)", extra args) and whoever starts it writes the file. Read it instead of
 	/// OS.GetCmdlineUserArgs().
 	internal static class CmdLine
 	{

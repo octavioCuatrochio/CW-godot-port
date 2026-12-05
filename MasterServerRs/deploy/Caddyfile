@@ -1,0 +1,33 @@
+# Caddy in front of cw-master-server (HARDENING.md, items 4 and 5). Replace your.domain; Caddy gets and renews the TLS
+# certificate itself (ports 80 and 443 open). /etc/caddy/Caddyfile, then `systemctl reload caddy`.
+your.domain {
+	# bodies over 1 MiB never reach the server (it refuses them too)
+	request_body {
+		max_size 1MB
+	}
+	reverse_proxy 127.0.0.1:8080 {
+		# whole bodies with a Content-Length (the server refuses chunked uploads)
+		request_buffers 1MB
+		# Caddy sets X-Forwarded-For to the client it sees (it trusts no incoming one); the server reads it because
+		# it runs with --trusted-proxy 127.0.0.1
+	}
+	# an access log without credentials: the game sends its password in the login URL
+	log {
+		output file /var/log/caddy/cw-master.log {
+			roll_keep 7
+		}
+		format filter {
+			wrap json
+			fields {
+				request>uri query {
+					replace password REDACTED
+					replace email REDACTED
+					replace hash REDACTED
+					replace sessionHash REDACTED
+					replace sig REDACTED
+				}
+				request>headers>X-Server-Key delete
+			}
+		}
+	}
+}

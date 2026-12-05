@@ -16,6 +16,11 @@ use std::sync::{Arc, Mutex};
 
 const TICKET_SECS: i64 = 60;
 
+/// what an account deletion must also clear in the game API; Err = refused (the message says why)
+pub type OnDelete = Box<dyn Fn(i64) -> Result<(), String> + Send + Sync>;
+/// a community server may read the profile of a player it verified (or redeemed a ticket for) this long ago at most
+const VERIFIED_SECS: i64 = 12 * 3600;
+
 pub struct V1 {
 	pub config: Config,
 	pub accounts: Arc<Accounts>,
@@ -25,8 +30,12 @@ pub struct V1 {
 	pub archive: Arc<Archive>,
 	/// ticket -> (account id, "ip:port" it is for, expiry)
 	tickets: Mutex<HashMap<String, (i64, String, Utc)>>,
-	/// ip -> import attempts (rate limit)
-	imports: Mutex<HashMap<String, Vec<Utc>>>,
+	/// import attempts per client address (rate limit)
+	imports: util::Limiter,
+	/// "ip:port id" -> when that listed server last verified that player (community profile reads: HARDENING.md)
+	verified: Mutex<HashMap<String, Utc>>,
+	/// set by the game API: what an account deletion must also clear there (clan membership, game sessions)
+	pub on_delete: std::sync::OnceLock<OnDelete>,
 }
 
 struct Req<'a> {
@@ -90,13 +99,15 @@ impl V1 {
 	pub fn new(config: Config, accounts: Arc<Accounts>, store: Store, original: OriginalServers, archive: Arc<Archive>) -> V1 {
 		V1 {
 			servers: ServerList::new(config.clone()),
+			imports: util::Limiter::always(config.imports_per_ip_per_hour.max(0) as usize, 3600),
 			config,
 			accounts,
 			store,
 			original,
 			archive,
 			tickets: Mutex::new(HashMap::new()),
-			imports: Mutex::new(HashMap::new()),
+			verified: Mutex::new(HashMap::new()),
+			on_delete: std::sync::OnceLock::new(),
 		}
 	}
 
@@ -146,6 +157,8 @@ impl V1 {
 			("POST", "auth", 2) if seg1 == "login" => self.login(r),
 			("POST", "auth", 2) if seg1 == "logout" => self.logout(r),
 			("POST", "account", 2) if seg1 == "import" => self.import_into_self(r),
+			("GET", "account", 1) => self.export_account(r),
+			("POST", "account", 2) if seg1 == "delete" => self.delete_account(r),
 			("GET", "profile", 1) => self.own_profile(r),
 			("GET", "profiles", 2) => self.read_profile(r, seg1),
 			("PATCH", "profiles", 2) => self.write_profile(r, seg1),
@@ -171,11 +184,15 @@ impl V1 {
 
 	/// start fresh: a new account with the fresh-player profile
 	fn register(&self, r: &Req) -> Response {
+		if !self.accounts.guard.registers_per_ip.allows(r.ip) {
+			return error(429, "too many new accounts from this address; try again later", 1006);
+		}
 		let nick = r.str("nick");
 		let a = match self.accounts.register(&r.str("email"), &r.str("password"), (!nick.is_empty()).then_some(nick.as_str()), None) {
 			Ok(a) => a,
 			Err(e) => return error(if e == "email already registered" { 409 } else { 400 }, &e, 0),
 		};
+		self.accounts.guard.registers_per_ip.hit(r.ip);
 		if let Err(e) = self.store.create_profile(&a, None) {
 			util::log(&format!("ERROR {e}"));
 			return Response::internal_error();
@@ -187,15 +204,8 @@ impl V1 {
 	/// sign in to the original servers with these credentials and return the profile, or an error response (rate-limited
 	/// per IP so this server is not a password-guessing proxy). `imported_from` is stamped on the profile.
 	fn fetch_original(&self, ip: &str, email: &str, password: &str) -> Result<Fetched, Response> {
-		{
-			let mut imports = self.imports.lock().unwrap();
-			let list = imports.entry(ip.to_string()).or_default();
-			let hour_ago = Utc::now().plus_secs(-3600);
-			list.retain(|t| *t >= hour_ago);
-			if list.len() as i64 >= self.config.imports_per_ip_per_hour as i64 {
-				return Err(error(429, "too many import attempts from this address; try again later", 1006));
-			}
-			list.push(Utc::now());
+		if !self.imports.take(ip) {
+			return Err(error(429, "too many import attempts from this address; try again later", 1006));
 		}
 		let mut res = match self.original.fetch(email, password) {
 			Ok(f) => f,
@@ -272,13 +282,81 @@ impl V1 {
 	}
 
 	fn login(&self, r: &Req) -> Response {
-		if !self.accounts.is_registered(&r.str("email")) {
+		let email = accounts::norm_email(&r.str("email"));
+		let g = &self.accounts.guard;
+		if !g.logins_per_ip.take(r.ip) {
+			return error(429, "too many logins from this address; try again later", 1006);
+		}
+		if !self.accounts.is_registered(&email) {
 			return error(404, "not registered", 2001);
 		}
-		match self.accounts.login(&r.str("email"), &r.str("password")) {
-			Some((a, token)) => ok_with(obj([("token", s(&token)), ("id", json::int(a.id)), ("nick", s(&a.nick))])),
-			None => error(401, "wrong email or password", 0),
+		if !g.failures_per_email.allows(&email) {
+			return error(429, "too many wrong passwords for this account; try again in 15 minutes", 1006);
 		}
+		match self.accounts.login(&email, &r.str("password")) {
+			Some((a, token)) => ok_with(obj([("token", s(&token)), ("id", json::int(a.id)), ("nick", s(&a.nick))])),
+			None => {
+				g.failures_per_email.hit(&email);
+				error(401, "wrong email or password", 0)
+			}
+		}
+	}
+
+	/// GET /v1/account: everything this server keeps about the logged-in account (HARDENING.md, privacy): the account
+	/// minus its secrets, and the profile
+	fn export_account(&self, r: &Req) -> Response {
+		let Some(a) = self.accounts.by_session(r.bearer) else { return error(401, "not logged in", 0) };
+		let profile = self.store.profile_of(a.id).load().and_then(|t| json::parse(&t)).unwrap_or(Value::Null);
+		ok_with(obj([
+			("id", json::int(a.id)),
+			("email", s(&a.email)),
+			("nick", s(&a.nick)),
+			("created", a.created.map_or(Value::Null, |c| s(&c.json()))),
+			("originalUserId", a.original_user_id.map_or(Value::Null, json::int)),
+			("profile", profile),
+		]))
+	}
+
+	/// POST /v1/account/delete {password}: the logged-in account, its profile, its sessions and its clan membership go
+	/// for good (the password again, so a stolen session token alone cannot do it)
+	fn delete_account(&self, r: &Req) -> Response {
+		let Some(a) = self.accounts.by_session(r.bearer) else { return error(401, "not logged in", 0) };
+		let g = &self.accounts.guard;
+		if !g.logins_per_ip.take(r.ip) || !g.failures_per_email.allows(&a.email) {
+			return error(429, "too many attempts; try again later", 1006);
+		}
+		if self.accounts.verify(&a.email, &r.str("password")).is_none() {
+			g.failures_per_email.hit(&a.email);
+			return error(401, "wrong password", 0);
+		}
+		if let Some(f) = self.on_delete.get()
+			&& let Err(e) = f(a.id) {
+				return error(409, &e, 0);
+			}
+		self.accounts.delete(a.id);
+		self.store.delete(a.id);
+		self.verified.lock().unwrap().retain(|k, _| !k.ends_with(&format!(" {}", a.id)));
+		util::log(&format!("[v1] account {} deleted by its owner", a.id));
+		ok()
+	}
+
+	/// a listed server verified this player (or redeemed a ticket for them): it may read their profile for a while
+	fn mark_verified(&self, server: &str, id: i64) {
+		let now = Utc::now();
+		let mut v = self.verified.lock().unwrap();
+		if v.len() > 50_000 {
+			let cutoff = now.plus_secs(-VERIFIED_SECS);
+			v.retain(|_, t| *t >= cutoff);
+		}
+		v.insert(format!("{server} {id}"), now);
+	}
+
+	fn was_verified(&self, server: &str, id: i64) -> bool {
+		if util::compat() {
+			return true;
+		}
+		let cutoff = Utc::now().plus_secs(-VERIFIED_SECS);
+		self.verified.lock().unwrap().get(&format!("{server} {id}")).is_some_and(|t| *t >= cutoff)
 	}
 
 	fn logout(&self, r: &Req) -> Response {
@@ -306,11 +384,16 @@ impl V1 {
 
 	/// a community match server (no official key) that names its own listed ip:port (`?port=` or body `port`)
 	fn is_listed_caller(&self, r: &Req) -> bool {
+		self.listed_caller(r).is_some()
+	}
+
+	/// the "ip:port" of a listed caller
+	fn listed_caller(&self, r: &Req) -> Option<String> {
 		let port = match r.query.get("port").and_then(|q| q.parse::<i32>().ok()) {
 			Some(p) => p,
 			None => r.body.as_ref().and_then(|b| json::int32(b.get("port"))).unwrap_or(0),
 		};
-		port > 0 && self.servers.is_listed(r.ip, port)
+		(port > 0 && self.servers.is_listed(r.ip, port)).then(|| format!("{}:{port}", r.ip))
 	}
 
 	/// anyone: the public part; a listed community server: the game format minus private parts; an official server: all
@@ -320,9 +403,11 @@ impl V1 {
 		if self.official(r) {
 			return raw(text.as_deref().unwrap_or("{}"));
 		}
-		if self.is_listed_caller(r) {
-			return raw(&community_profile(text.as_deref().unwrap_or("{}")));
-		}
+		// a listed community server: only players it verified (they joined it); others get the public part below
+		if let Some(server) = self.listed_caller(r)
+			&& self.was_verified(&server, id) {
+				return raw(&community_profile(text.as_deref().unwrap_or("{}")));
+			}
 		let root = text.as_deref().and_then(json::parse);
 		let d = root.as_ref().and_then(|p| p.get("data"));
 		let f = |k: &str| d.and_then(|d| d.get(k)).cloned().unwrap_or(Value::Null);
@@ -368,6 +453,9 @@ impl V1 {
 		if !util::fixed_eq(r.str("hash").as_bytes(), want.as_bytes()) {
 			return error(404, "no such player or wrong hash", 0);
 		}
+		if let Some(server) = self.listed_caller(r) {
+			self.mark_verified(&server, a.id);
+		}
 		let text = self.store.profile_of(a.id).load().unwrap_or_else(|| "{}".into());
 		let permission = json::parse(&text).and_then(|p| json::int32(p.get("data").and_then(|d| d.get("permission")))).unwrap_or(0);
 		ok_with(obj([("id", json::int(a.id)), ("nick", s(&a.nick)), ("permission", json::int(permission as i64))]))
@@ -379,6 +467,9 @@ impl V1 {
 			return error(403, "match servers only", 0);
 		}
 		let Some(id) = self.player_id(id_text) else { return error(404, "no such player", 0) };
+		if !self.official(r) && !self.listed_caller(r).is_some_and(|sv| self.was_verified(&sv, id)) {
+			return error(403, "only for players who joined this server", 0);
+		}
 		let profile = self.store.profile_of(id);
 		match (crate::rules::Rules { profile: &profile, g: &self.archive }).handle_adm("customization/player/load") {
 			Some(m) => raw(&json::compact(&m)),
@@ -419,6 +510,10 @@ impl V1 {
 	/// GET /v1/gamedata/<adm query, e.g. setting/getGlobals>: the recorded adm.php?q=<name> answer, bytes as recorded
 	fn game_data(&self, r: &Req) -> Response {
 		let name = r.seg[1..].join("/");
+		// the game's tables only: other recordings (customization/player/...) are the recording account's own
+		if !util::compat() && !(name.starts_with("setting/") || name.starts_with("customization/client/")) {
+			return error(404, "no such game data", 0);
+		}
 		match self.archive.adm_bytes(&name) {
 			Some(b) => with_type(200, "OK", b.to_vec()),
 			None => error(404, "no such game data", 0),
@@ -447,6 +542,9 @@ impl V1 {
 		let now = Utc::now();
 		let mut t = self.tickets.lock().unwrap();
 		t.retain(|_, v| v.2 >= now);
+		if !util::compat() && t.values().filter(|v| v.0 == a.id).count() >= 10 {
+			return error(429, "too many open tickets; try again in a minute", 1006);
+		}
 		t.insert(ticket.clone(), (a.id, server, now.plus_secs(TICKET_SECS)));
 		ok_with(obj([("ticket", s(&ticket)), ("expiresIn", json::int(TICKET_SECS))]))
 	}
@@ -459,7 +557,10 @@ impl V1 {
 			return error(403, "ticket was issued for another server", 0);
 		}
 		match self.accounts.by_id(id) {
-			Some(a) => ok_with(obj([("id", json::int(a.id)), ("nick", s(&a.nick))])),
+			Some(a) => {
+				self.mark_verified(&server, a.id);
+				ok_with(obj([("id", json::int(a.id)), ("nick", s(&a.nick))]))
+			}
 			None => error(404, "unknown or expired ticket", 0),
 		}
 	}

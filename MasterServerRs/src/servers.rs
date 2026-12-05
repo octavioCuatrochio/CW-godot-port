@@ -22,6 +22,46 @@ struct Entry {
 /// fields a match server may set; anything else in the body is ignored
 const FIELDS: [&str; 11] = ["name", "map", "mode", "players", "maxPlayers", "passworded", "minLevel", "maxLevel", "hardcore", "region", "version"];
 
+/// HostInfo.Convert's fields: all a hostInfo may carry (HARDENING.md). Values: strings up to 64 characters, numbers,
+/// booleans; anything else is dropped, so a community server cannot put megabytes or odd types into every player's list
+const HOST_INFO_FIELDS: [&str; 21] = [
+	"name", "playerCount", "spectatorCount", "loadPlayerCount", "maxPlayers", "minLevel", "maxLevel", "mapIndex", "gameMode", "ranked",
+	"hardcore", "skip", "testVip", "hidden", "forceNAT", "password", "debug", "ip", "port", "proto", "platform",
+];
+/// community servers listed at once, from all addresses together
+const MAX_COMMUNITY: usize = 500;
+
+fn clean_host_info(hi: &Obj) -> Obj {
+	if crate::util::compat() {
+		return hi.clone();
+	}
+	let mut h = Obj::new();
+	for f in HOST_INFO_FIELDS {
+		match hi.get(f) {
+			Some(v @ (Value::Number(_) | Value::Bool(_))) => {
+				h.insert(f.into(), v.clone());
+			}
+			Some(Value::String(t)) if crate::util::chars(t) <= 64 => {
+				h.insert(f.into(), Value::String(t.clone()));
+			}
+			_ => {}
+		}
+	}
+	h
+}
+
+/// a listing field: short scalars only
+fn clean_field(v: &Value) -> Option<Value> {
+	if crate::util::compat() {
+		return Some(v.clone());
+	}
+	match v {
+		Value::Number(_) | Value::Bool(_) => Some(v.clone()),
+		Value::String(t) if crate::util::chars(t) <= 64 => Some(v.clone()),
+		_ => None,
+	}
+}
+
 pub struct ServerList {
 	config: Config,
 	by_key: Mutex<IndexMap<String, Entry>>,
@@ -47,13 +87,13 @@ impl ServerList {
 		let mut info = Obj::new();
 		info.insert("proto".into(), Value::String(proto));
 		for f in FIELDS {
-			if let Some(v) = body.get(f).filter(|v| !v.is_null()) {
-				info.insert(f.into(), v.clone());
+			if let Some(v) = body.get(f).filter(|v| !v.is_null()).and_then(clean_field) {
+				info.insert(f.into(), v);
 			}
 		}
 		let host_info = match body.get("hostInfo") {
 			Some(Value::Object(hi)) => {
-				let mut h = hi.clone();
+				let mut h = clean_host_info(hi);
 				h.insert("ip".into(), Value::String(ip.into()));
 				h.insert("port".into(), json::int(port as i64));
 				Some(h)
@@ -66,6 +106,9 @@ impl ServerList {
 		self.expire(&mut m);
 		if !official && !m.contains_key(&key) && m.values().filter(|e| e.ip == ip).count() >= self.config.max_servers_per_ip.max(0) as usize {
 			return Err("too many servers from this address".into());
+		}
+		if !official && !crate::util::compat() && !m.contains_key(&key) && m.values().filter(|e| !e.official).count() >= MAX_COMMUNITY {
+			return Err("the community server list is full".into());
 		}
 		m.insert(key, e.clone());
 		Ok(public(&e))

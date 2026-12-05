@@ -1,4 +1,4 @@
-//! Configuration: the drop-in CLI and env of the Godot match server (PLAN.md 4.3, MatchServer/run.sh).
+//! Configuration: the drop-in CLI and env of the Godot match server (PLAN.md 4.3, MatchServerRs/run.sh).
 //! Sources: `Port/Runtime/CWBoot.cs` (--cw-dedicated, --cw-game-args, --cw-env, --cw-env-file), `Port/Runtime/CmdLine.cs`
 //! (--cw-args-file), `Port/WebArchive.cs` (--cw-net server=), `Port/Runtime/Jobs.cs` (--cw-threads / CW_THREADS),
 //! `Port/Bots/BotSettings.cs`, `Port/Net/RakNet/UnityNet.cs` (--cw-transport), `Port/Dev/DevFlags.cs` (CW_* switches),

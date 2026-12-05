@@ -3,7 +3,7 @@
 # virtual clock (--cw-oracle-clock: 50 ms frames, no pacing, synchronous bake and path answers on the next bot tick) and
 # the same --cw-bot-seed, then tools/oracle/state_diff.py on their state.jsonl.
 #   tools/oracle/bots_replay.sh <outdir> [map=bay7] [mode=Deathmatch] [bots=4] [seed=1] [ticks=1200]
-# Backends on loopback: LegacyBackend (the Godot server logs in with a local account) and MasterServer (/v1, Rust).
+# Backends on loopback: LegacyBackend (the Godot server logs in with a local account) and MasterServerRs (/v1, Rust).
 # No human joins: the bots play alone (--cw-bot-join-after-player 0). TICKS counts state lines with players.
 OUT=${1:?outdir}; MAP=${2:-bay7}; MODE=${3:-Deathmatch}; BOTS=${4:-4}; SEED=${5:-1}; TICKS=${6:-1200}
 LPORT=${LPORT:-18092}; MPORT=${MPORT:-18093}; GPORT=${GPORT:-27017}; RPORT=${RPORT:-27018}; WAIT=${WAIT:-900}
@@ -15,7 +15,7 @@ ARCH=${ARCHIVE:-$(ls "$CW/CW_Godot/data/server/archive.jsonl" "$CW/CW_Godot/buil
 mkdir -p "$OUT/root/CW_Godot/data/server" && ln -sf "$ARCH" "$OUT/root/CW_Godot/data/server/archive.jsonl"
 PIDS=(); trap 'kill ${PIDS[*]} 2>/dev/null' EXIT
 (cd "$CW/LegacyBackend" && exec dotnet bin/Debug/net10.0/CWServer.dll --port $LPORT --root "$OUT/root" --data "$OUT/legacy" > "$OUT/legacy.log" 2>&1) & PIDS+=($!)
-(cd "$CW/MasterServer" && exec dotnet bin/Debug/net10.0/CWMasterServer.dll --port $MPORT --root "$OUT/root" --data "$OUT/master" > "$OUT/master.log" 2>&1) & PIDS+=($!)
+(cd "$CW/MasterServerRs" && cargo build --release -q && exec target/release/cw-master-server --port $MPORT --root "$OUT/root" --data "$OUT/master" > "$OUT/master.log" 2>&1) & PIDS+=($!)
 for p in $LPORT $MPORT; do until curl -s -o /dev/null http://127.0.0.1:$p/; do sleep 0.5; done; done
 (cd "$HERE" && cargo build --release -q -p cw-server 2>"$OUT/cargo.log") || { cat "$OUT/cargo.log"; exit 1; }
 godot=$("$CW/CW_Godot/godot_release_api.sh") || exit 1

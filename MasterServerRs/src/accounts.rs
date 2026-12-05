@@ -8,7 +8,7 @@ use base64::engine::general_purpose::STANDARD as B64;
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 #[serde(rename_all = "camelCase", default)]
@@ -34,10 +34,36 @@ pub struct Account {
 const FIRST_ID: i64 = 1_000_000_000;
 const ITERATIONS: u32 = 210_000;
 const SESSION_DAYS: i64 = 30;
+/// /v1 sessions kept per account (the oldest go first)
+const MAX_SESSIONS: usize = 10;
+
+/// the brakes on guessing and on spending this server's CPU (each password check is 210,000 hash rounds): HARDENING.md
+pub struct Guard {
+	/// password logins (/v1/auth/login, the game's init) per client address: 30 per 10 minutes
+	pub logins_per_ip: util::Limiter,
+	/// wrong passwords per account: 10 per 15 minutes, then that account refuses password logins until the window passes
+	pub failures_per_email: util::Limiter,
+	/// new accounts per address: 5 per hour
+	pub registers_per_ip: util::Limiter,
+}
+
+impl Default for Guard {
+	fn default() -> Guard {
+		Guard {
+			logins_per_ip: util::Limiter::new(30, 600),
+			failures_per_email: util::Limiter::new(10, 900),
+			registers_per_ip: util::Limiter::new(5, 3600),
+		}
+	}
+}
+
+/// password hashes running at once: one per CPU core (more would only queue inside the OS and starve the rest)
+static HASHING: (Mutex<usize>, Condvar) = (Mutex::new(0), Condvar::new());
 
 pub struct Accounts {
 	path: PathBuf,
 	all: Mutex<Vec<Account>>,
+	pub guard: Guard,
 }
 
 pub fn norm_email(email: &str) -> String {
@@ -52,12 +78,27 @@ pub fn check_new(email: &str, password: &str) -> Option<&'static str> {
 	if password.encode_utf16().count() < 8 {
 		return Some("password must be at least 8 characters");
 	}
+	if !util::compat() && password.len() > 1024 {
+		return Some("password too long");
+	}
 	None
 }
 
 fn hash(password: &str, salt: &[u8]) -> [u8; 32] {
+	let cores = std::thread::available_parallelism().map_or(2, |n| n.get());
+	{
+		let mut running = HASHING.0.lock().unwrap();
+		while *running >= cores {
+			running = HASHING.1.wait(running).unwrap();
+		}
+		*running += 1;
+	}
 	let mut out = [0u8; 32];
-	pbkdf2::pbkdf2_hmac::<sha2::Sha256>(password.as_bytes(), salt, ITERATIONS, &mut out);
+	// passwords longer than this are cut (the check stays the same for the same input; no hashing megabytes)
+	let pw = &password.as_bytes()[..password.len().min(1024)];
+	pbkdf2::pbkdf2_hmac::<sha2::Sha256>(pw, salt, ITERATIONS, &mut out);
+	*HASHING.0.lock().unwrap() -= 1;
+	HASHING.1.notify_one();
 	out
 }
 
@@ -73,7 +114,7 @@ impl Accounts {
 			Ok(t) => serde_json::from_str::<Option<Vec<Account>>>(&t).map_err(|e| format!("{}: {e}", path.display()))?.unwrap_or_default(),
 			Err(_) => vec![],
 		};
-		Ok(Arc::new(Accounts { path, all: Mutex::new(all) }))
+		Ok(Arc::new(Accounts { path, all: Mutex::new(all), guard: Guard::default() }))
 	}
 
 	fn save(&self, all: &[Account]) {
@@ -170,6 +211,11 @@ impl Accounts {
 		let acc = all.iter_mut().find(|x| x.id == a.id)?;
 		let now = Utc::now();
 		acc.sessions.retain(|_, exp| *exp >= now);
+		if !util::compat() {
+			while acc.sessions.len() >= MAX_SESSIONS {
+				acc.sessions.shift_remove_index(0);
+			}
+		}
 		acc.sessions.insert(sha(&token), now.plus_secs(SESSION_DAYS * 86400));
 		let out = acc.clone();
 		self.save(&all);
@@ -194,6 +240,11 @@ impl Accounts {
 		let mut all = self.all.lock().unwrap();
 		let acc = all.iter_mut().find(|x| x.id == a.id)?;
 		acc.game_session_hash = Some(sha(&session));
+		// a new HashID (what the player hands to the match servers they join, /v1/players/verify) at every login: one
+		// that a server kept stops working once its player logs in again (the C# server keeps it for good)
+		if !util::compat() {
+			acc.auth_hash = Some(util::token(16));
+		}
 		let out = acc.clone();
 		self.save(&all);
 		Some((out, session))
@@ -212,6 +263,22 @@ impl Accounts {
 		if all.iter_mut().any(|a| a.sessions.shift_remove(&key).is_some()) {
 			self.save(&all);
 		}
+	}
+
+	pub fn exists(&self, id: i64) -> bool {
+		self.all.lock().unwrap().iter().any(|a| a.id == id)
+	}
+
+	/// account deletion: gone from accounts.json (its sessions with it)
+	pub fn delete(&self, id: i64) -> bool {
+		let mut all = self.all.lock().unwrap();
+		let n = all.len();
+		all.retain(|a| a.id != id);
+		let gone = all.len() != n;
+		if gone {
+			self.save(&all);
+		}
+		gone
 	}
 
 	pub fn by_id(&self, id: i64) -> Option<Account> {

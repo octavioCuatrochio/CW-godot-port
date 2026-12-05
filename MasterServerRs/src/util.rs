@@ -2,8 +2,92 @@
 //! Uri.UnescapeDataString, atomic file writes.
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use sha2::{Digest, Sha256};
+use std::collections::{HashMap, VecDeque};
 use std::path::Path;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
+
+static COMPAT: AtomicBool = AtomicBool::new(false);
+
+/// --csharp-compat (tests only): behave exactly like the former C# MasterServer, without the public-server
+/// protections that change answers (HARDENING.md: client-save filter, secret scrubbing, recorded answers to anyone,
+/// rotating HashID, rate limits, caps). Never for a server players use.
+pub fn compat() -> bool {
+	COMPAT.load(Ordering::Relaxed)
+}
+
+pub fn set_compat(on: bool) {
+	COMPAT.store(on, Ordering::Relaxed);
+}
+
+/// at most `max` events per key in a sliding window; keys with nothing left in the window are dropped (bounded memory)
+pub struct Limiter {
+	/// false: applies in --csharp-compat too (a limit the C# server has as well)
+	public_only: bool,
+	max: usize,
+	window_secs: i64,
+	hits: Mutex<HashMap<String, VecDeque<Utc>>>,
+}
+
+impl Limiter {
+	pub fn new(max: usize, window_secs: i64) -> Limiter {
+		Limiter { public_only: true, max, window_secs, hits: Mutex::new(HashMap::new()) }
+	}
+
+	/// a limit the C# server has too: kept in --csharp-compat
+	pub fn always(max: usize, window_secs: i64) -> Limiter {
+		Limiter { public_only: false, ..Limiter::new(max, window_secs) }
+	}
+
+	fn prune(&self, m: &mut HashMap<String, VecDeque<Utc>>, now: Utc) {
+		let cutoff = now.plus_secs(-self.window_secs);
+		m.retain(|_, q| {
+			while q.front().is_some_and(|t| *t < cutoff) {
+				q.pop_front();
+			}
+			!q.is_empty()
+		});
+	}
+
+	/// is there room for one more event (without counting one)
+	pub fn allows(&self, key: &str) -> bool {
+		if self.public_only && compat() {
+			return true;
+		}
+		let now = Utc::now();
+		let m = self.hits.lock().unwrap();
+		let cutoff = now.plus_secs(-self.window_secs);
+		m.get(key).is_none_or(|q| q.iter().filter(|t| **t >= cutoff).count() < self.max)
+	}
+
+	/// count one event
+	pub fn hit(&self, key: &str) {
+		if self.public_only && compat() {
+			return;
+		}
+		let now = Utc::now();
+		let mut m = self.hits.lock().unwrap();
+		if m.len() > 10_000 {
+			self.prune(&mut m, now);
+		}
+		let q = m.entry(key.to_string()).or_default();
+		q.push_back(now);
+		while q.len() > self.max {
+			q.pop_front();
+		}
+	}
+
+	/// count one event if there is room: false = over the limit
+	pub fn take(&self, key: &str) -> bool {
+		if !self.allows(key) {
+			return false;
+		}
+		self.hit(key);
+		true
+	}
+
+}
 
 /// a UTC time as .NET ticks (100 ns) since the Unix epoch (DateTime, Kind = Utc)
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -200,12 +284,18 @@ pub fn write_atomic(path: &Path, text: &str) -> std::io::Result<()> {
 	std::fs::rename(&tmp, path)
 }
 
-/// File.WriteAllText after Directory.CreateDirectory (the profile store's plain write)
+/// File.WriteAllText after Directory.CreateDirectory (the profile store's write), but atomic: a crash mid-write never
+/// leaves a cut profile (the C# server writes in place)
 pub fn write_file(path: &Path, text: &str) -> std::io::Result<()> {
 	if let Some(dir) = path.parent() {
 		std::fs::create_dir_all(dir)?;
 	}
-	std::fs::write(path, text)
+	write_atomic(path, text)
+}
+
+/// a length in characters (UTF-16 units, as the game counts them)
+pub fn chars(s: &str) -> usize {
+	s.encode_utf16().count()
 }
 
 #[cfg(test)]
@@ -221,6 +311,13 @@ mod tests {
 		assert_eq!(Utc::parse("2026-12-04T01:02:03.1234567Z").unwrap().0, t.0 + 1_234_567);
 		assert_eq!(Utc::parse("2026-12-03T22:02:03-03:00").unwrap(), t);
 		assert_eq!(t.unix_secs(), 1796346123);
+	}
+
+	#[test]
+	fn limiter() {
+		let l = Limiter::new(2, 60);
+		assert!(l.take("a") && l.take("a") && !l.take("a") && l.take("b"));
+		assert!(!l.allows("a") && l.allows("c"));
 	}
 
 	#[test]

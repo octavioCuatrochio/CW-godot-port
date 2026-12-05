@@ -1,8 +1,9 @@
 //! `cw-master-server --selftest` (also `cargo test`): the /v1 routes in process, no sockets, on a throw-away data dir with
 //! a tiny test profile and two test "recordings". The C# server's SelfTest.cs checks, minus the game API's host lists,
-//! plus the player routes (register, login, tickets, consent). Exit code 0 = all pass.
+//! plus the player routes (register, login, tickets, consent), plus the public-server protections (HARDENING.md), the
+//! game API included. Exit code 0 = all pass.
 use crate::accounts::Accounts;
-use crate::archive::Archive;
+use crate::archive::{Archive, Entry};
 use crate::config::Config;
 use crate::http::{Request, Response};
 use crate::json;
@@ -59,18 +60,36 @@ fn body(dir: &std::path::Path, t: &mut T) {
 	let seed = dir.join("seed.json");
 	std::fs::write(
 		&seed,
-		r#"{"result":0,"data":{"username":"Seed","permission":2,"currentLevel":5,"email":"private@example.test","gp":10},"stats":{"kills":[1,2]},"class":{"c":1}}"#,
+		r#"{"result":0,"hops_secret_key":"recorder-key","social":{"first_name":"Rec"},"data":{"username":"Seed","permission":2,"currentLevel":5,"email":"private@example.test","gp":10,"cr":10,"weapons":[{"unlocked":true},{"unlocked":false}],"settings":{"a":1},"info0":{"suitName":"S0","chosenGun":127,"unlocked":true},"info1":{"suitName":"S1","chosenGun":127,"unlocked":false},"suitNameIndex":0},"stats":{"kills":[1,2]},"class":{"c":1}}"#,
 	)
 	.unwrap();
 	let config = Config { official_server_keys: vec!["official-key".into()], server_ttl_seconds: 1, ..Default::default() };
-	let archive = Arc::new(Archive::with_adm(&[
+	let mut archive = Archive::with_adm(&[
 		("setting/getGlobals", r#"{"result":0,"data":{"a":1},"roulette":{"bonus":{"cr":[{"amount":10}]}}}"#),
 		("setting/getRoulette", r#"{"bonus":{"cr":[{"chance":1}]},"dailyCount":3,"attemptCost":2}"#),
 		("customization/player/load", r#"{"result":0,"data":{"m":1}}"#),
-	]));
+	]);
+	// the game API's recorded login and a per-player recording (whoever recorded them: their own)
+	for (action, data) in [
+		("init", r#"{"data":true,"hash":"rec","result":0,"ss":"recorder01","message":null,"time":"1","user_id":10139740,"updated":true,"sessionHash":"rec"}"#),
+		("recordfriends", r#"{"result":0,"friends":["the recorder's"]}"#),
+	] {
+		archive.push(Entry {
+			method: "POST".into(),
+			path: "/".into(),
+			query: [("action".to_string(), action.to_string())].into(),
+			body: String::new(),
+			status: 200,
+			message: "OK".into(),
+			headers: vec![],
+			data: data.as_bytes().to_vec(),
+		});
+	}
+	let archive = Arc::new(archive);
 	let accounts = Accounts::open(dir).unwrap();
 	let store = Store::open(dir, &seed, archive.clone());
-	let v1 = V1::new(config, accounts.clone(), store, OriginalServers::new("http://127.0.0.1:1", "0"), archive);
+	let v1 = Arc::new(V1::new(config, accounts.clone(), store, OriginalServers::new("http://127.0.0.1:1", "0"), archive));
+	let game = crate::game::Game::new(v1.clone(), dir);
 	let call = |m: &str, target: &str, ip: &str, key: Option<&str>, b: &str| v1.handle(&req(m, target, ip, key, b.as_bytes()));
 
 	let acc = accounts.register("player@example.test", "password-for-test", Some("Tester"), None).unwrap();
@@ -102,7 +121,9 @@ fn body(dir: &std::path::Path, t: &mut T) {
 		&format!("verify ok (community server): {}", text(&ok)),
 	);
 	t.check(call("POST", "/v1/players/verify", host, Some("official-key"), &vb(&hash, 7777)).status == 200, "verify ok (official server)");
-	t.check(call("POST", "/v1/players/verify", host, None, &vb(&format!("0{}", &hash[1..]), 7778)).status == 404, "verify wrong hash -> 404");
+	// one character changed (to one it is not: the hash is random, so it can start with '0')
+	let wrong = format!("{}{}", if hash.starts_with('0') { '1' } else { '0' }, &hash[1..]);
+	t.check(call("POST", "/v1/players/verify", host, None, &vb(&wrong, 7778)).status == 404, "verify wrong hash -> 404");
 	t.check(call("POST", "/v1/players/verify", host, None, &vb(&hash, 9999)).status == 403, "verify unlisted port -> 403");
 	t.check(call("POST", "/v1/players/verify", "10.9.9.9", None, &vb(&hash, 7778)).status == 403, "verify unlisted ip -> 403");
 
@@ -151,14 +172,14 @@ fn body(dir: &std::path::Path, t: &mut T) {
 	t.check(gd.status == 200 && text(&gd) == r#"{"result":0,"data":{"a":1},"roulette":{"bonus":{"cr":[{"amount":10}]}}}"#, &format!("gamedata: {}", text(&gd)));
 	t.check(call("GET", "/v1/gamedata/setting/none", host, None, "").status == 404, "gamedata unknown -> 404");
 
-	// 5b. the roulette (random, so not in tools/diff_csharp.sh): one attempt spent, the only prize applied (10 CR x level 10)
+	// 5b. the roulette (random, so checked here): one attempt spent, the only prize applied (10 CR x level 10, on the seed's 10)
 	let profile = v1.store.profile_of(acc.id);
 	let rules = crate::rules::Rules { profile: &profile, g: &v1.archive };
 	let q = std::collections::HashMap::new();
 	let a = rules.handle("getAttempts", &q).unwrap();
 	let spin = rules.handle("spinRoulette", &q).unwrap();
 	let p = json::parse(&profile.load().unwrap()).unwrap();
-	t.check(a["attempts"] == json::int(3) && spin["index"] == "cr_0" && p["server_attempts"] == json::int(2) && p["data"]["cr"] == json::int(100), &format!("roulette: {spin:?}"));
+	t.check(a["attempts"] == json::int(3) && spin["index"] == "cr_0" && p["server_attempts"] == json::int(2) && p["data"]["cr"] == json::int(110), &format!("roulette: {spin:?}"));
 
 	// 6. players: register, login, tickets, consent
 	let r = call("POST", "/v1/auth/register", "1.2.3.4", None, r#"{"email":"New@Example.test","password":"long-enough"}"#);
@@ -203,6 +224,113 @@ fn body(dir: &std::path::Path, t: &mut T) {
 	t.check(j(&call("GET", "/v1/servers", host, None, ""))["servers"].as_array().is_some_and(|a| a.is_empty()), "heartbeat TTL: expired server leaves /v1/servers");
 	call("POST", "/v1/servers", host, Some("official-key"), &format!(r#"{{"proto":"cw-enet/1","port":7777,"hostInfo":{host_info}}}"#));
 	t.check(j(&call("GET", "/v1/servers", host, None, ""))["servers"].as_array().is_some_and(|a| a.len() == 1), "re-register (heartbeat) lists it again");
+
+	public_server(t, &v1, &game, &accounts, acc.id);
+}
+
+/// HARDENING.md, one check per protection
+fn public_server(t: &mut T, v1: &V1, game: &crate::game::Game, accounts: &Accounts, uid: i64) {
+	let call = |m: &str, target: &str, ip: &str, key: Option<&str>, b: &str| v1.handle(&req(m, target, ip, key, b.as_bytes()));
+	let g = |target: &str, cookie: Option<&str>, b: &[u8]| {
+		let mut r = req("POST", target, "7.7.7.7", None, b);
+		if let Some(c) = cookie {
+			r.headers.insert("cookie".into(), format!("PHPSESSID={c}"));
+		}
+		game.handle(&r)
+	};
+	let id = uid.to_string();
+
+	// game login: a fresh `ss`, a new HashID (the old one stops verifying), a session cookie
+	let old_hash = accounts.by_id(uid).unwrap().auth_hash.unwrap();
+	let init = g("/?action=init&email=player%40example.test&password=password-for-test&passHashed=False", None, b"");
+	let ij = j(&init);
+	let cookie = init.headers.iter().find(|h| h.0 == "Set-Cookie").and_then(|h| h.1.strip_prefix("PHPSESSID=")).and_then(|c| c.split(';').next()).unwrap_or("").to_string();
+	t.check(ij["result"] == json::int(0) && ij["ss"] != "recorder01" && ij["ss"].as_str().is_some_and(|s| s.len() == 10) && !cookie.is_empty(), &format!("init: own ss + cookie: {ij}"));
+	let new_hash = accounts.by_id(uid).unwrap().auth_hash.unwrap();
+	t.check(new_hash != old_hash && ij["hash"] == Value::String(new_hash.clone()), "init rotates the HashID");
+	call("POST", "/v1/servers", "10.0.0.9", None, r#"{"proto":"cw-enet/1","port":7790}"#);
+	let vb = |h: &str| format!(r#"{{"id":{id},"hash":"{h}","port":7790}}"#);
+	t.check(call("POST", "/v1/players/verify", "10.0.0.9", None, &vb(&old_hash)).status == 404, "the old HashID no longer verifies");
+
+	// community reads: public part until this server verified the player, then the game format
+	let before = j(&call("GET", &format!("/v1/profiles/{id}?port=7790"), "10.0.0.9", None, ""));
+	t.check(before.get("nick").is_some() && before.get("data").is_none(), &format!("unverified player: public part only: {before}"));
+	t.check(call("GET", &format!("/v1/profiles/{id}/mastering?port=7790"), "10.0.0.9", None, "").status == 403, "unverified player: no mastering");
+	t.check(call("POST", "/v1/players/verify", "10.0.0.9", None, &vb(&new_hash)).status == 200, "the new HashID verifies");
+	let after = j(&call("GET", &format!("/v1/profiles/{id}?port=7790"), "10.0.0.9", None, ""));
+	t.check(after.get("data").is_some(), "verified player: game format");
+
+	// secrets: no original-platform key, no recorder's social identity, game data = tables only
+	let load = g("/?action=load", Some(&cookie), b"");
+	let lj = j(&load);
+	t.check(lj.get("hops_secret_key").is_none() && lj["social"]["first_name"].is_null() && lj["data"]["username"] == "Tester", &format!("load scrubbed: {}", text(&load)));
+	t.check(call("GET", "/v1/gamedata/customization/player/load", "1.1.1.1", None, "").status == 404, "gamedata: the recorder's mastering is not served");
+
+	// recordings: per-player ones only with a session; tables for anyone
+	t.check(g("/?action=recordfriends", None, b"").status == 404, "anonymous: no recorded per-player answer");
+	t.check(g("/?action=recordfriends", Some(&cookie), b"").status == 200, "logged in: the recorded fallback");
+	t.check(g("/adm.php?q=setting/getGlobals", None, b"").status == 200, "anonymous: game tables");
+
+	// the client's own save: player choices only
+	let save = br#"{"data":{"gp":999999,"currentXP":99999,"permission":9,"settings":{"b":2},"info0":{"suitName":"Mine","chosenGun":0,"unlocked":true},"info1":{"suitName":"X","chosenGun":1,"unlocked":true},"suitNameIndex":1},"stats":{"kills":[9,9]},"class":2}"#;
+	t.check(text(&g("/?action=save", Some(&cookie), save)) == r#"{"result":0}"#, "client save answered");
+	let p = json::parse(&v1.store.profile_of(uid).load().unwrap()).unwrap();
+	let d = &p["data"];
+	t.check(
+		d["gp"] == json::int(10) && d["currentXP"].is_null() && d["permission"] == json::int(0) && p["stats"]["kills"] == serde_json::json!([0, 0]),
+		&format!("client save: money, XP, permission, stats untouched: {d}"),
+	);
+	t.check(d["settings"]["a"] == json::int(1) && d["settings"]["b"] == json::int(2) && p["class"] == json::int(2), "client save: settings + class kept");
+	t.check(d["info0"]["suitName"] == "Mine" && d["info0"]["chosenGun"] == json::int(0), "client save: own suit, owned weapon");
+	t.check(d["info1"]["unlocked"] == Value::Bool(false) && d["info1"]["chosenGun"] == json::int(127) && d["suitNameIndex"] == json::int(0), "client save: no locked suit, no locked weapon");
+
+	// caps: nick colour, watch list, suits, clan text, zlib bombs
+	v1.store.profile_of(uid).mutate(|p| {
+		p.get_mut("data").and_then(Value::as_object_mut).unwrap().insert("gp".into(), json::int(5000));
+		Some(((), true))
+	});
+	t.check(j(&g("/adm.php?q=customization/player/nicknamecolor/%3Cb%3E", Some(&cookie), b""))["result"] == json::int(1), "nick colour: hex only");
+	t.check(j(&g("/adm.php?q=customization/player/nicknamecolor/ff00aa", Some(&cookie), b""))["result"] == json::int(0), "nick colour: a colour is fine");
+	g("/?action=wl_add&user_id=abc", Some(&cookie), b"");
+	t.check(j(&g("/?action=wl_list", Some(&cookie), b""))["list"].as_array().is_some_and(Vec::is_empty), "watch list: ids only");
+	let long = "x".repeat(600);
+	let clan = j(&g(&format!("/clans.php?action=create_clan&clan_type=1&clan_tag=AB&clan_name={long}"), Some(&cookie), b""));
+	t.check(clan["result"] == json::int(1) && clan["error"] == "text too long", &format!("clan name: capped: {clan}"));
+	let bomb = {
+		let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::best());
+		z.write_all(&vec![b' '; 64 << 20]).unwrap();
+		z.finish().unwrap()
+	};
+	t.check(bomb.len() < 1 << 20 && crate::profiles::decode(&bomb).len() < 1 << 20, "zlib bomb: not inflated past the cap");
+
+	// rate limits (each its own address / account, so the rest above is not affected)
+	let reg = |n: i32| call("POST", "/v1/auth/register", "9.9.9.9", None, &format!(r#"{{"email":"r{n}@example.test","password":"long-enough"}}"#)).status;
+	let codes: Vec<u16> = (0..6).map(reg).collect();
+	t.check(codes[..5].iter().all(|c| *c == 200) && codes[5] == 429, &format!("registrations per address: {codes:?}"));
+	let wrong = |ip: &str| call("POST", "/v1/auth/login", ip, None, r#"{"email":"r0@example.test","password":"wrong-password"}"#).status;
+	let fails: Vec<u16> = (0..11).map(|n| wrong(&format!("6.6.6.{n}"))).collect();
+	let right = call("POST", "/v1/auth/login", "6.6.7.1", None, r#"{"email":"r0@example.test","password":"long-enough"}"#).status;
+	t.check(fails[..10].iter().all(|c| *c == 401) && fails[10] == 429 && right == 429, &format!("wrong passwords per account: {fails:?} then {right}"));
+	let per_ip: Vec<u16> = (0..31).map(|_| call("POST", "/v1/auth/login", "5.5.5.5", None, r#"{"email":"r1@example.test","password":"wrong-password"}"#).status).collect();
+	t.check(per_ip[30] == 429, "logins per address");
+
+	// the account's own data: export, then deletion (password again), clan and sessions with it
+	let li = j(&call("POST", "/v1/auth/login", "4.4.4.4", None, r#"{"email":"r2@example.test","password":"long-enough"}"#));
+	let token = json::text(li.get("token")).unwrap_or_default();
+	let del_id = json::int_of(li.get("id"));
+	let bearer = |m: &str, target: &str, b: &str| {
+		let mut r = req(m, target, "4.4.4.4", None, b.as_bytes());
+		r.headers.insert("authorization".into(), format!("Bearer {token}"));
+		v1.handle(&r)
+	};
+	let ex = j(&bearer("GET", "/v1/account", ""));
+	t.check(ex["email"] == "r2@example.test" && ex["profile"].get("data").is_some() && ex.get("passHash").is_none(), "export: account + profile, no secrets");
+	t.check(bearer("POST", "/v1/account/delete", r#"{"password":"wrong-password"}"#).status == 401, "delete: needs the password");
+	t.check(bearer("POST", "/v1/account/delete", r#"{"password":"long-enough"}"#).status == 200, "delete: done");
+	t.check(
+		!accounts.exists(del_id) && bearer("GET", "/v1/account", "").status == 401 && call("POST", "/v1/auth/login", "4.4.4.5", None, r#"{"email":"r2@example.test","password":"long-enough"}"#).status == 404,
+		"delete: account, session and login gone",
+	);
 }
 
 #[cfg(test)]

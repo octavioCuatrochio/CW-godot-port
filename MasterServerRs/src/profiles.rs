@@ -72,7 +72,73 @@ impl Profile {
 		if rolled {
 			self.write(p);
 		}
-		Some(json::compact(p))
+		if util::compat() {
+			return Some(json::compact(p));
+		}
+		let mut out = p.clone();
+		scrub(&mut out);
+		Some(json::compact(&out))
+	}
+
+	/// the client's own `?action=save` (SaveProfile: UserInfo.ToJSON(WPAK: false) + "class"). It carries the whole
+	/// `data` part, money and XP included, and the original server's rules for it are unknown: so only what a player
+	/// picks in the menus is taken (the suits' names and loadouts, the selected suit, settings, class). Money, XP,
+	/// unlocks and stats change only through this server's rules and the official match servers (HARDENING.md).
+	pub fn save_client(&self, body: &[u8]) -> Result<(), SaveError> {
+		if util::compat() {
+			return self.save(body, "save");
+		}
+		let mut slot = self.p.lock().unwrap();
+		let p = self.get(&mut slot).ok_or(SaveError::NoProfile)?;
+		let saved = match serde_json::from_str::<Value>(&decode(body)) {
+			Ok(Value::Object(o)) => o,
+			Ok(_) => return Err(SaveError::NotObject),
+			Err(_) => return Err(SaveError::NotJson),
+		};
+		let mut taken = 0;
+		if let Some(c) = saved.get("class").and_then(Value::as_i64).filter(|c| (0..=16).contains(c)) {
+			p.insert("class".into(), json::int(c));
+			taken += 1;
+		}
+		let (Some(Value::Object(sd)), Some(Value::Object(d))) = (saved.get("data"), p.get_mut("data")) else {
+			self.write(p);
+			return Ok(());
+		};
+		let owned = |d: &Obj, w: i64| -> bool {
+			w == 127 || w == -1 || d.get("weapons").and_then(|ws| ws.get(w as usize)).is_some_and(|ws| ws.get("unlocked") == Some(&Value::Bool(true)))
+		};
+		if let Some(v @ (Value::Object(_) | Value::Array(_))) = sd.get("settings")
+			&& json::compact(v).len() <= 16 * 1024 {
+				let merged = merge(d.get("settings"), v);
+				d.insert("settings".into(), merged);
+				taken += 1;
+			}
+		for (k, v) in sd {
+			let Some(Value::Object(si)) = (k.starts_with("info") && k.len() <= 6).then_some(v) else { continue };
+			let Some(Value::Object(mut suit)) = d.get(k).cloned() else { continue };
+			if let Some(Value::String(n)) = si.get("suitName").filter(|n| n.as_str().is_some_and(|n| util::chars(n) <= 32)) {
+				suit.insert("suitName".into(), Value::String(n.clone()));
+			}
+			for f in ["chosenPistol", "chosenGun"] {
+				if let Some(w) = si.get(f).and_then(Value::as_i64).filter(|w| owned(d, *w)) {
+					suit.insert(f.into(), json::int(w));
+				}
+			}
+			if let Some(Value::Array(ws)) = si.get("WtaskStates").filter(|a| a.as_array().is_some_and(|a| a.len() <= 1024 && a.iter().all(Value::is_boolean))) {
+				suit.insert("WtaskStates".into(), Value::Array(ws.clone()));
+			}
+			d.insert(k.clone(), Value::Object(suit));
+			taken += 1;
+		}
+		if let Some(n) = sd.get("suitNameIndex").map(|v| json::num(Some(v)) as i64).filter(|n| (0..10).contains(n))
+			&& d.get(&format!("info{n}")).is_some_and(|s| s.get("unlocked") == Some(&Value::Bool(true)) || n == 0) {
+				let keep_text = d.get("suitNameIndex").is_some_and(Value::is_string);
+				d.insert("suitNameIndex".into(), if keep_text { Value::String(n.to_string()) } else { json::int(n) });
+				taken += 1;
+			}
+		self.write(p);
+		util::log(&format!("save: client save, {taken} player choices kept (money, XP, unlocks: server only)"));
+		Ok(())
 	}
 
 	/// runs a rule on the stored profile (root object: data/stats/class...) and persists it when the rule changed it
@@ -109,14 +175,18 @@ impl Profile {
 	}
 }
 
+/// what a save may decompress to (profiles are ~20 KB)
+const MAX_DECODED: usize = 4 << 20;
+
 /// Profile.Decode: a zlib stream (ComponentAce SimpleZlib, as HtmlLayer sends saves), else plain text; optionally
 /// `json=<urlencoded>`
 pub fn decode(body: &[u8]) -> String {
 	let mut text = String::new();
 	if body.len() > 1 {
-		let mut z = flate2::read::ZlibDecoder::new(body);
+		// at most MAX_DECODED bytes come out (a few KB of zlib can expand to gigabytes)
+		let mut z = flate2::read::ZlibDecoder::new(body).take(MAX_DECODED as u64 + 1);
 		let mut out = Vec::new();
-		if z.read_to_end(&mut out).is_ok() {
+		if z.read_to_end(&mut out).is_ok() && out.len() <= MAX_DECODED {
 			text = String::from_utf8_lossy(&out).into_owned();
 		}
 	}
@@ -191,6 +261,13 @@ impl Store {
 			.clone()
 	}
 
+	/// account deletion: the profile file and its cached copy
+	pub fn delete(&self, id: i64) {
+		let mut profiles = self.profiles.lock().unwrap();
+		profiles.remove(&id);
+		let _ = std::fs::remove_file(self.profile_dir.join(format!("{id}.json")));
+	}
+
 	/// a new account's profile: `root` (an imported original profile) or the fresh-player one, made this account's
 	pub fn create_profile(&self, a: &Account, root: Option<Obj>) -> Result<(), String> {
 		let mut root = match root {
@@ -227,12 +304,34 @@ impl Store {
 	}
 }
 
+/// what the original servers put in a load answer that is not the player's to see on this server: keys for the
+/// original platform's services (whoever recorded the seed profile had theirs in it)
+const SECRET_KEYS: [&str; 3] = ["hops_secret_key", "hops_roulette_prize_key", "xsolla_token"];
+
+/// a profile as served to its player (HARDENING.md): no original-platform keys; a profile not imported from the
+/// original servers shows no social identity (the fresh profile came from the recorder's own)
+pub fn scrub(p: &mut Obj) {
+	for k in SECRET_KEYS {
+		json::remove(p, k);
+	}
+	if !p.contains_key("imported_from")
+		&& let Some(Value::Object(so)) = p.get_mut("social") {
+			for v in so.values_mut() {
+				*v = Value::Null;
+			}
+		}
+}
+
 /// the profile a new player starts with. The original servers' new-player profile was never recorded, so it is the seed
 /// profile (a level-0 account) with every bit of progress reset: XP, counters, stats, achievements, awards, clan, contracts.
 /// Money and unlocks stay the seed's: set them in data/fresh_profile.json to the remaster's starting values.
 pub fn fresh_profile(seed: &Obj) -> Obj {
 	let mut p = seed.clone();
 	p.retain(|k, _| !k.starts_with("server_"));
+	if !util::compat() {
+		json::remove(&mut p, "imported_from");
+		scrub(&mut p);
+	}
 	p.insert("newUser".into(), Value::Bool(true));
 	if let Some(Value::Object(d)) = p.get_mut("data") {
 		for k in [
