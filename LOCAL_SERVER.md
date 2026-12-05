@@ -20,7 +20,7 @@ No passwords are in this file.
 | HTTPS (Caddy) | on, `https://cwremastered.duckdns.org`, Let's Encrypt certificate (renewed by Caddy); http redirects to https |
 | Match servers | two, official (server key), systemd `cw-match@terminal` (UDP 27015, map terminal) and `cw-match@bay7` (UDP 27016, map bay7), from `~/cw/MatchServerRs` |
 | Firewall | ufw on: 80, 443, UDP 27015 and 27016 from anywhere; SSH from the LAN only |
-| Router | UPnP off; forwards TCP 80, 443 and UDP 27015 to `.46`; no DMZ. **UDP 27016 (bay7) not forwarded yet** |
+| Router | UPnP off; forwards TCP 80, 443 and UDP 27015, 27016 to `.46`; no DMZ |
 | Automatic security updates | on, Ubuntu security archive and Caddy included |
 | Backups | daily, 04:15 |
 | DuckDNS updater | systemd timer, every 5 minutes |
@@ -39,7 +39,7 @@ Changed on 2026-12-05:
 - DMZ: was already off.
 
 Added the same day, all to `192.168.1.46`, on the PPPoE connection: `CW-web` (TCP 80 and 443, Caddy) and
-`CW-match` (UDP 27015, match server). Never forward 8080 or 22.
+`CW-match` (UDP 27015, match server terminal), later `CW-match-bay7` (UDP 27016). Never forward 8080 or 22.
 
 **Forward on the right WAN.** The router has three WAN connections: `WANConnectionDevice.1.WANPPPConnection.1` (PPPoE,
 the internet: almost all the traffic), `WANConnectionDevice.2.WANIPConnection.1` and `.3` (little traffic; provider
@@ -47,7 +47,8 @@ services such as phone, IPTV or management). A forward on `.2` does nothing: the
 so was the first try at these two (no connection from outside reached the server, Let's Encrypt timed out). In the web
 page, pick the internet / PPPoE connection in the interface list.
 
-Scripted login, for reference: `POST /asp/GetRandCount.asp` gives a token (strip the UTF-8 BOM), then
+The admin pages are **HTTPS on port 80** (`https://192.168.1.1:80`, self-signed certificate): plain `http://192.168.1.1`
+only answers with a page that redirects the browser there. Scripted login, for reference: `POST /asp/GetRandCount.asp` gives a token (strip the UTF-8 BOM), then
 `POST /login.cgi` with `UserName=admin`, `PassWord=<base64 of the password>`, `Language=english`,
 `x.X_HW_Token=<token>`; the session is the `CookieHttps` cookie. Three wrong passwords lock the login for a while.
 Pages: `/html/bbsp/upnp/upnp.asp`, `/html/bbsp/portmapping/portmappingnew.asp`, `/html/bbsp/dmz/dmz.asp`.
@@ -167,7 +168,7 @@ then `sudo systemctl enable --now cw-match@<name>`. Update the code: `rsync -a -
 `./build.sh` there and restart both.
 
 Checked from the LAN with `python3 -I MatchServerRs/tools/enet_probe.py <host> <port>...` (an ENet connect; a VERIFY_CONNECT answer = reachable): terminal on `192.168.1.46` and on the public
-address, bay7 on `192.168.1.46` only (no router forward for 27016 yet).
+address, bay7 the same, on both (2026-12-05).
 
 **Welcome banner**: `welcomeLoginPopup` in `/var/lib/cw-master/config.json` (read on each request, no restart),
 shown to players on the main menu after login. Edit as root; keep the file's owner `cwmaster` and mode 600.
@@ -187,15 +188,14 @@ sudo systemctl start duckdns.service && journalctl -u duckdns.service -n 5
 
 ## Left to do
 
-1. **Router**: forward UDP 27016 to `192.168.1.46` on the PPPoE WAN (`CW-match-bay7`), like `CW-match`.
-2. **SSH**: set `PasswordAuthentication no` in `/etc/ssh/sshd_config.d/` (key login already works).
-3. **The original archive** at `~/cw/root/CW_Godot/data/server/archive.jsonl` still has the recording account's
+1. **SSH**: set `PasswordAuthentication no` in `/etc/ssh/sshd_config.d/` (key login already works).
+2. **The original archive** at `~/cw/root/CW_Godot/data/server/archive.jsonl` still has the recording account's
    email and password in plain text; nothing uses it now. Delete it (the scrubbed copy is in `/opt/cw-master/root`).
-4. **Passwords**: change the server's sudo password (`passwd`) and the router's admin password.
-5. Match servers run as `homeserver` (systemd, `cw-match@`); a user of their own and the master's sandbox options
+3. **Passwords**: change the server's sudo password (`passwd`) and the router's admin password.
+4. Match servers run as `homeserver` (systemd, `cw-match@`); a user of their own and the master's sandbox options
    would limit what a bug in them could reach.
-6. Copy the backups off the machine.
-7. A wired connection is more reliable than Wi-Fi for a server.
+5. Copy the backups off the machine.
+6. A wired connection is more reliable than Wi-Fi for a server.
 
 ## Notes
 
