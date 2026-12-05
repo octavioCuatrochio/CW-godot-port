@@ -28,7 +28,8 @@ namespace CW.Port
 		internal static bool Offline => Current != Mode.Record;   // replay and server mode never reach the live servers
 		/// data/server of the project (archive.jsonl, profile_local.json); CW_ARCHIVE_DIR elsewhere: an exported build has no
 		/// project folder (the Android match server app keeps them in its app folder)
-		internal static readonly string Dir = System.Environment.GetEnvironmentVariable("CW_ARCHIVE_DIR") is { Length: > 0 } d ? d : Godot.ProjectSettings.GlobalizePath("res://data/server");
+		internal static string Dir { get; private set; } = DefaultDir;
+		internal static string DefaultDir => System.Environment.GetEnvironmentVariable("CW_ARCHIVE_DIR") is { Length: > 0 } d ? d : Godot.ProjectSettings.GlobalizePath("res://data/server");
 		static string FilePath => Path.Combine(Dir, "archive.jsonl");
 		static readonly string[] Volatile = { "expire", "sig" };
 
@@ -47,6 +48,8 @@ namespace CW.Port
 			if (i >= 0 && i + 1 < args.Length && args[i + 1] == "record") Current = Mode.Record;
 			// --cw-net server=<host:port>: every web API request goes to the offline backend (server/), cookies included
 			if (i >= 0 && i + 1 < args.Length && args[i + 1].StartsWith("server=")) { Current = Mode.Server; s_ServerBase = BaseUrl(args[i + 1][7..]); }
+			// --cw-net offline: what the launcher's Offline choice does (replay from the offline copy, OfflineCache)
+			if (i >= 0 && i + 1 < args.Length && args[i + 1] == "offline" && OfflineCache.Source is { } src) { Dir = src; OfflineCache.Active = true; }
 			// the game starts ~20 web requests at once and each waits synchronously on HttpClient's async work; with the
 			// default minimum (= cores) new pool threads come at ~1/s and the requests hit the 30 s timeout
 			ThreadPool.GetMinThreads(out int w, out int io);
@@ -63,6 +66,17 @@ namespace CW.Port
 			Current = mode;
 			if (mode == Mode.Server) s_ServerBase = BaseUrl(serverAddress ?? "127.0.0.1:80");
 			CW.Port.Log.Info($"[WebArchive] launcher selected mode={Current}" + (mode == Mode.Server ? " " + s_ServerBase : ""));
+		}
+
+		/// the launcher's Offline choice: replay mode answered from `dir` (OfflineCache.Source: the copy kept from the last
+		/// Remastered sign-in, or a developer's recorded archive), before the game's first web request
+		internal static void SelectOffline(string dir)
+		{
+			Current = Mode.Replay;
+			OfflineCache.Active = true;
+			lock (s_Lock) { Dir = dir; s_Entries.Clear(); }
+			Load();
+			CW.Port.Log.Info($"[WebArchive] launcher selected offline: {dir} recorded={s_Entries.Count}");
 		}
 
 		/// a server address as the base URL: "host:port" = plain http (local / LAN); a full "https://host[:port]" (a public
@@ -120,6 +134,7 @@ namespace CW.Port
 						Entry e;
 						try { e = ToServer(req.method, req.uri, body); }
 						catch (IOException) { e = ToServer(req.method, req.uri, body); }   // a failed connection: once more
+						if (Current == Mode.Server && !CW.Dev.Oracle.Replaying) OfflineCache.Keep(e, req.method, req.uri.AbsoluteUri, RequestBody(req));
 						req.response = new Response(new MemoryStream(Serialize(e)), string.Empty);
 					}
 					catch (Exception ex) { req.exception = ex; }
@@ -172,7 +187,7 @@ namespace CW.Port
 			"overview", "hall_of_fame_unit", "check", "customization/client/mod", "customization/client/rarity_colors",
 			"customization/client/weapon/", "customization/player/load_suits", "customization/server/load/", "ladder/info",
 			"ladder/profileinfo", "ladder/rating", "ladder/rating/prev", "ladder/selfrating" };
-		static bool IsWrite(string url)
+		internal static bool IsWrite(string url)
 		{
 			var m = s_Action.Match(url);
 			if (!m.Success) return false;
@@ -220,6 +235,7 @@ namespace CW.Port
 				try
 				{
 					var e2 = ToServer(method, new Uri(url), post);
+					if (Current == Mode.Server && !CW.Dev.Oracle.Replaying) OfflineCache.Keep(e2, method, url, body);
 					data = e2.Data;
 					if (e2.Status >= 400) error = e2.Status + " " + e2.Message;
 				}
@@ -254,9 +270,7 @@ namespace CW.Port
 			if (url.Contains("passHashed=False"))
 				url = System.Text.RegularExpressions.Regex.Replace(url, @"([?&]password=)[^&]*", "$1REDACTED");
 			var e = Make(method, url, body, status, message, headers, data);
-			string line = JsonSerializer.Serialize(new Dictionary<string, object> {
-				["method"] = method, ["url"] = url, ["body"] = body, ["status"] = status, ["message"] = message,
-				["headers"] = headers, ["data"] = Convert.ToBase64String(data ?? Array.Empty<byte>()) });
+			string line = Line(e);
 			lock (s_Lock)
 			{
 				Directory.CreateDirectory(Dir);
@@ -265,6 +279,10 @@ namespace CW.Port
 			}
 			CW.Port.Log.Info($"[WebArchive] recorded {method} {Strip(url)} -> {status} ({data?.Length ?? 0} bytes)");
 		}
+		/// one archive.jsonl line
+		internal static string Line(Entry e) => JsonSerializer.Serialize(new Dictionary<string, object> {
+			["method"] = e.Method, ["url"] = e.Url, ["body"] = e.Body, ["status"] = e.Status, ["message"] = e.Message,
+			["headers"] = e.Headers, ["data"] = Convert.ToBase64String(e.Data ?? Array.Empty<byte>()) });
 		internal static Entry Make(string method, string url, string body, int status, string message, List<string[]> headers, byte[] data)
 		{
 			var u = new Uri(url);
@@ -273,15 +291,20 @@ namespace CW.Port
 		}
 		static void Load()
 		{
-			if (!File.Exists(FilePath)) return;
-			foreach (var line in File.ReadLines(FilePath))
+			Load(FilePath, e => { lock (s_Lock) s_Entries.Add(e); });
+		}
+		/// the entries of an archive file (archive.jsonl format), in order
+		internal static void Load(string filePath, Action<Entry> add)
+		{
+			if (!File.Exists(filePath)) return;
+			foreach (var line in File.ReadLines(filePath))
 			{
 				if (string.IsNullOrWhiteSpace(line)) continue;
 				JsonDocument d;
 				try { d = JsonDocument.Parse(line); } catch (JsonException) { CW.Port.Log.Warning("[WebArchive] skipping truncated line"); continue; }
 				using var _d = d; var r = d.RootElement;
 				var hs = r.GetProperty("headers").EnumerateArray().Select(h => h.EnumerateArray().Select(x => x.GetString()).ToArray()).ToList();
-				s_Entries.Add(Make(r.GetProperty("method").GetString(), r.GetProperty("url").GetString(), r.GetProperty("body").GetString(),
+				add(Make(r.GetProperty("method").GetString(), r.GetProperty("url").GetString(), r.GetProperty("body").GetString(),
 					r.GetProperty("status").GetInt32(), r.GetProperty("message").GetString(), hs, Convert.FromBase64String(r.GetProperty("data").GetString())));
 			}
 		}
@@ -295,7 +318,7 @@ namespace CW.Port
 			}
 			return d;
 		}
-		static string Strip(string url)
+		internal static string Strip(string url)
 		{
 			var u = new Uri(url); var q = Query(u.Query);
 			return u.Host + u.AbsolutePath + (q.Count > 0 ? "?" + string.Join("&", q.Select(kv => kv.Key + "=" + kv.Value)) : "");
@@ -360,7 +383,7 @@ namespace CW.Port
 		/// `?action=idsave` (server, after a match: UserInfo.ToJSON(WPAK:true) = data + stats + class) and `?action=save`
 		/// (client: WPAK:false = data + class) are merged into it per top-level key and written to
 		/// data/server/profile_local.json; `load` and `idload` then return it. (Same reader both ways: UserInfo.Read/Convert.)
-		static readonly string ProfilePath = Path.Combine(WebArchive.Dir, "profile_local.json");
+		static string ProfilePath => Path.Combine(WebArchive.Dir, "profile_local.json");
 		static System.Text.Json.Nodes.JsonObject s_Profile;
 		static System.Text.Json.Nodes.JsonObject Profile(string baseUrl)
 		{

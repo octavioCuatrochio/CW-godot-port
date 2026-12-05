@@ -71,11 +71,21 @@ three files. The repository must be public: the launcher reads the releases with
 1. **Server.** Pick where to play:
    - **Remastered**: this project's own servers (accounts, profiles and match servers run by the project).
    - **Official**: the original game's servers, as the original client used them.
+   - **Offline**: no server; play locally against bots (below). Needs one Remastered sign-in first.
 2. **Game files.** Choose a folder (about 1 GB). The launcher downloads the original game files from the original
    content servers and converts them once; later starts only check them.
 3. **Sign in.** On Remastered, sign in with your email. An email the server does not know yet offers two choices:
    **Import my profile** (copies your progress from the original servers once, with your consent) or **Start fresh**.
 4. Pick a match from **Quick Match** or the **Gamelist Browser**.
+
+### Play offline against bots
+
+Each time you sign in on Remastered, the game keeps a copy of the game data it was sent (settings, game data, your
+profile; never your password) in `offline/` of its settings folder (table below). After that, pick **Offline** in the
+launcher: it starts without a server or an account form, and the main menu shows **Play locally**. There you choose the
+map, the mode, how many bots (0-29) and their difficulty (easy, normal, hard, expert or mixed; a click on the button picks
+the next one), and **Start** hosts the match in the game itself. The bots are the same server-side bots as on the
+Remastered servers ([`BOTS.md`](BOTS.md)). What you earn offline stays on this computer, apart from your online profile.
 
 The Remastered entry points at the project's public server, `https://cwremastered.duckdns.org`. To play on another
 one (your own, e.g. `127.0.0.1:8080`), set its `address` in the `servers` list of the launcher's settings file

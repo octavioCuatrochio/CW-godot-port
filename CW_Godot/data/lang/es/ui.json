@@ -1430,5 +1430,19 @@
  "The download is damaged (checksum mismatch). Try again.": "La descarga está dañada (la suma de verificación no coincide). Inténtalo de nuevo.",
  "The download has no game in it.": "La descarga no contiene el juego.",
  "Update cancelled.": "Actualización cancelada.",
- "Update failed: ": "Error al actualizar: "
+ "Update failed: ": "Error al actualizar: ",
+ "Offline": "Sin conexión",
+ "Offline play needs the game data from one sign-in: sign in on Remastered once, then choose Offline.": "Para jugar sin conexión hacen falta los datos del juego de un inicio de sesión: inicia sesión una vez en Remastered y luego elige Sin conexión.",
+ "Offline: play locally against bots, no server needed. What you earn offline stays on this computer.": "Sin conexión: juega en local contra bots, sin servidor. Lo que ganes sin conexión se queda en este equipo.",
+ "The offline copy of the game data could not sign you in. Sign in on Remastered once more, then try Offline again.": "La copia sin conexión de los datos del juego no pudo iniciar tu sesión. Inicia sesión otra vez en Remastered y vuelve a probar Sin conexión.",
+ "Play locally": "Jugar en local",
+ "Local game": "Partida local",
+ "Start": "Empezar",
+ "Bots": "Bots",
+ "Difficulty": "Dificultad",
+ "Easy": "Fácil",
+ "Normal": "Normal",
+ "Hard": "Difícil",
+ "Expert": "Experto",
+ "Mixed": "Mixta"
 }

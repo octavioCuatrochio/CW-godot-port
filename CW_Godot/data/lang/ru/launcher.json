@@ -105,5 +105,19 @@
  "The download is damaged (checksum mismatch). Try again.": "Загрузка повреждена (контрольная сумма не совпадает). Попробуйте снова.",
  "The download has no game in it.": "В загрузке нет игры.",
  "Update cancelled.": "Обновление отменено.",
- "Update failed: ": "Ошибка обновления: "
+ "Update failed: ": "Ошибка обновления: ",
+ "Offline": "Офлайн",
+ "Offline play needs the game data from one sign-in: sign in on Remastered once, then choose Offline.": "Для игры офлайн нужны данные игры с одного входа: один раз войдите на Remastered, затем выберите «Офлайн».",
+ "Offline: play locally against bots, no server needed. What you earn offline stays on this computer.": "Офлайн: локальная игра против ботов, без сервера. Заработанное офлайн остаётся на этом компьютере.",
+ "The offline copy of the game data could not sign you in. Sign in on Remastered once more, then try Offline again.": "Офлайн-копия данных игры не смогла выполнить вход. Войдите на Remastered ещё раз и снова выберите «Офлайн».",
+ "Play locally": "Играть локально",
+ "Local game": "Локальная игра",
+ "Start": "Начать",
+ "Bots": "Боты",
+ "Difficulty": "Сложность",
+ "Easy": "Лёгкая",
+ "Normal": "Обычная",
+ "Hard": "Сложная",
+ "Expert": "Эксперт",
+ "Mixed": "Смешанная"
 }

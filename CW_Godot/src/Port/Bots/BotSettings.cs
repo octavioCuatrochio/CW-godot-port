@@ -46,6 +46,17 @@ namespace CW.Bots
 				CW.Port.Log.Info($"[bots] quota {Quota} ({(FillMode ? "fill" : "normal")}), difficulty {DifficultyName(Difficulty)}, join after player {JoinAfterPlayer}");
 		}
 
+		/// offline play (ServerGUI's "Play locally"): always `bots` bots in the match the player hosts, while they are in it
+		internal static void SetLocal(int bots, int difficulty)
+		{
+			ParseCommandLine();
+			Quota = Math.Max(0, bots);
+			Difficulty = Math.Clamp(difficulty, -1, 3);
+			FillMode = false;
+			JoinAfterPlayer = true;
+			CW.Port.Log.Info($"[bots] local match: {Quota} bots, difficulty {DifficultyName(Difficulty)}");
+		}
+
 		internal static int ParseDifficulty(string v)
 		{
 			switch (v.Trim().ToLowerInvariant())

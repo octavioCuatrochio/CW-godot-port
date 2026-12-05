@@ -1021,6 +1021,17 @@ internal class MainGUI : Form
 				Loader.DownloadAdditionalGameData(currentSuit);
 			}
 		}
+		else if (CW.Port.OfflineCache.Active)
+		{
+			// port: offline play (the launcher's Offline choice): no servers to join; "Play locally" hosts a match in the game
+			// against bots (ServerGUI's local mode: map, mode, bots)
+			ui.Picture(new Vector2(35f, 69f), fastgame);
+			if (IncrementedHeightButton(ref pos, mainMenuButtons[11], mainMenuButtons[12], null, SpanishText.L("Play locally"), 15, "#FFFFFF").Clicked)
+			{
+				_alreadyQuit = false;
+				EventFactory.Call("ShowCreateServer");
+			}
+		}
 		else
 		{
 			ui.Picture(new Vector2(35f, 69f), fastgame);

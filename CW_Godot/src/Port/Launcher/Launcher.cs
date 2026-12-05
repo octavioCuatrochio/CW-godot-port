@@ -13,7 +13,9 @@ namespace CW.Port
 	///     WebArchive set to the chosen server, sends the game's own login (PopupGUI.SendStandaloneLogin; the game's login
 	///     popup is not drawn while the launcher is up), presses the splash's START once the profile is loaded, and fades
 	///     out into the main menu. Game input is blocked while it is up (CWBoot._Input).
-	/// Servers live in user://launcher.json (edit "address" to point Remastered at another host).
+	/// Servers live in user://launcher.json (edit "address" to point Remastered at another host). "Offline" signs in from the
+	/// copy of the game's web data kept at the last Remastered sign-in (OfflineCache) and the main menu offers "Play locally"
+	/// (a match hosted in the game, against bots).
 	public partial class Launcher : G.CanvasLayer
 	{
 		internal static Launcher Instance { get; private set; }
@@ -130,6 +132,7 @@ void fragment() {
 		/// player picks one ("Install here")
 		bool NeedFolder => InstallDir.Dir == null && string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("CW_CDN_DIR"));
 		G.CheckBox m_Remember;
+		G.Control m_EmailBox, m_PassBox;
 		G.LinkButton m_SignUp;
 
 		/// the language picker (top right, every stage) and its "restart to apply" dialog. The launcher and the game read the
@@ -173,6 +176,7 @@ void fragment() {
 			{
 				new Server { Name = "Official", Mode = "official" },
 				new Server { Name = "Remastered", Mode = "server", Address = RemasteredAddress },
+				new Server { Name = "Offline", Mode = "offline" },
 			};
 			m_Server = 0;
 			try
@@ -183,6 +187,8 @@ void fragment() {
 						m_Servers = a.OfType<JsonObject>().Select(s => new Server { Name = (string)s["name"], Mode = (string)s["mode"], Address = (string)s["address"] }).Where(s => s.Name != null && s.Mode != null).ToArray();
 					// the Remastered entry's old default (a server on this machine) -> the public server
 					foreach (var s in m_Servers) if (s.Name == "Remastered" && s.Address == OldLocalAddress) s.Address = RemasteredAddress;
+					// settings from before offline play: the Offline entry is added to the player's own list
+					if (!m_Servers.Any(s => s.Mode == "offline")) m_Servers = m_Servers.Append(new Server { Name = "Offline", Mode = "offline" }).ToArray();
 					if (o["server"] is JsonNode n) m_Server = Math.Clamp((int)n, 0, m_Servers.Length - 1);
 					if (o["skipUpdate"] is JsonNode su) m_SkipUpdate = (string)su;
 					if (o["importPending"] is JsonArray ip) foreach (var e in ip) if ((string)e is { Length: > 0 } em) m_ImportPending.Add(em);
@@ -214,6 +220,7 @@ void fragment() {
 
 		Server Current => m_Servers[m_Server];
 		bool IsOfficial => Current.Mode == "official";
+		bool IsOffline => Current.Mode == "offline";
 
 		// ------------------------------------------------------------------ UI
 
@@ -351,11 +358,13 @@ void fragment() {
 			loginServerBox.AddChild(m_LoginServer);
 			m_Back = Btn(loginServerBox, "Back", ShowFiles);
 			var emailBox = Section(m_LoginPage, "Email", 1.4f);
+			m_EmailBox = (G.Control)emailBox.GetParent();
 			m_Email = new G.LineEdit { PlaceholderText = "you@example.com", CustomMinimumSize = new G.Vector2(0, 30) };
 			m_Email.TextSubmitted += _ => m_Password.GrabFocus();
 			StyleField(m_Email);
 			emailBox.AddChild(m_Email);
 			var passBox = Section(m_LoginPage, "Password", 1.2f);
+			m_PassBox = (G.Control)passBox.GetParent();
 			m_Password = new G.LineEdit { Secret = true, CustomMinimumSize = new G.Vector2(0, 30) };
 			m_Password.TextSubmitted += _ => OnLogin();
 			StyleField(m_Password);
@@ -831,12 +840,22 @@ void fragment() {
 		void ShowLogin()
 		{
 			if (m_CheckRunning || m_DownloadRunning || m_ConvRunning) return;
+			if (IsOffline && OfflineCache.Source == null)
+			{
+				SetStatus(m_FilesStatus, "Offline play needs the game data from one sign-in: sign in on Remastered once, then choose Offline.", Gold);
+				return;
+			}
 			m_Stage = Stage.Login;
 			m_FilesPage.Visible = false;
 			m_LoginPage.Visible = true;
-			m_LoginServer.Text = Current.Name + (IsOfficial ? "" : "  (" + (Current.Address ?? RemasteredAddress) + ")");
+			m_LoginServer.Text = SpanishText.L(Current.Name) + (IsOfficial || IsOffline ? "" : "  (" + (Current.Address ?? RemasteredAddress) + ")");
 			m_SignUp.Visible = IsOfficial;
 			m_LoginHint.Visible = !IsOfficial;
+			m_EmailBox.Visible = m_PassBox.Visible = !IsOffline;
+			m_LoginHint.Text = SpanishText.L(IsOffline
+				? "Offline: play locally against bots, no server needed. What you earn offline stays on this computer."
+				: "New here? Log in with your original Contract Wars email to bring your profile over, or start fresh.");
+			if (IsOffline) { StartOffline(); return; }
 			m_ShowGame.Visible = false;
 			if (string.IsNullOrEmpty(m_Email.Text)) m_Email.Text = CW.Port.Prefs.GetString("Login") ?? "";
 			// dev runs only (--cw-launcher, driven by --cw-click / --cw-shot): CW_FILL_EMAIL / CW_FILL_PASS fill the fields
@@ -848,6 +867,16 @@ void fragment() {
 			SetStatus(m_LoginStatus, "", G.Colors.White);
 			SetLoginEnabled(true);
 			if (string.IsNullOrEmpty(m_Email.Text)) m_Email.GrabFocus(); else m_Password.GrabFocus();
+		}
+
+		/// Offline: no account to type; the game signs in from the offline copy as the account it was kept for
+		void StartOffline()
+		{
+			SaveConfig();
+			WebArchive.SelectOffline(OfflineCache.Source);
+			string mail = CW.Port.Prefs.GetString("Login") is { Length: > 0 } l ? l : "offline";
+			m_LastLogin = (mail, "", CW.Port.Prefs.GetInt("SavePass") != 0);
+			ProceedLogin();
 		}
 
 		void SetLoginEnabled(bool on)
@@ -915,6 +944,12 @@ void fragment() {
 		{
 			m_Pending = null;
 			SetStage(Stage.Login);
+			if (IsOffline)
+			{
+				SetStatus(m_LoginStatus, "The offline copy of the game data could not sign you in. Sign in on Remastered once more, then try Offline again.", Red);
+				m_Back.Disabled = false;
+				return;
+			}
 			if (code == 2001 && !IsOfficial) { SetLoginEnabled(true); ShowImportDialog(); return; }   // not registered here: import or start fresh
 			string msg = code switch
 			{

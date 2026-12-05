@@ -24,6 +24,19 @@ internal class ServerGUI : Form, CW.UI.INativeDraw
 
 	private int localMapIndex => (Main.HostInfo.MapIndex != -1) ? Main.HostInfo.MapIndex : 0;
 
+	// port: offline play (the launcher's Offline choice, CW.Port.OfflineCache.Active): this window is "Play locally": the map,
+	// the mode, how many bots and how good they are; START hosts the match in the game (the original's own hosting below)
+	// with the server-side bots (CW.Bots). The last choices are kept (Prefs LocalMap / LocalMode / LocalBots / LocalBotDifficulty).
+	private static bool Local => CW.Port.OfflineCache.Active;
+
+	private string _botsText = "7";
+
+	private int _botDifficulty = 1;
+
+	private static readonly int[] BotDifficulties = { 0, 1, 2, 3, -1 };
+
+	private static string DifficultyText(int d) => SpanishText.L(d switch { 0 => "Easy", 1 => "Normal", 2 => "Hard", 3 => "Expert", _ => "Mixed" });
+
 	public override Rect Rect => new Rect(CW.Port.Display.width / 2 - gui.settings_window[8].width / 2, CW.Port.Display.height / 2 - gui.settings_window[8].height / 2, gui.settings_window[8].width, gui.settings_window[8].height + 100);
 
 	[Obfuscation(Exclude = true)]
@@ -36,6 +49,30 @@ internal class ServerGUI : Form, CW.UI.INativeDraw
 		Main.HostInfo.MapName = Globals.I.maps[Main.HostInfo.MapIndex].Name;
 		Peer.Info.GameMode = Globals.I.maps[Main.HostInfo.MapIndex].Modes[0];
 		Show();
+		if (Local)
+		{
+			if (Array.FindIndex(Globals.I.maps, m => m.Name == CW.Port.Prefs.GetString("LocalMap")) is int last and >= 0)
+			{
+				Main.HostInfo.MapIndex = last;
+				tempIndex = Math.Clamp(CW.Port.Prefs.GetInt("LocalMode"), 0, Globals.I.maps[last].Modes.Count - 1);
+			}
+			_botsText = (CW.Port.Prefs.HasKey("LocalBots") ? CW.Port.Prefs.GetInt("LocalBots") : 7).ToString();
+			_botDifficulty = CW.Port.Prefs.HasKey("LocalBotDifficulty") ? CW.Port.Prefs.GetInt("LocalBotDifficulty") : 1;
+		}
+	}
+
+	/// "Play locally": the bots for the match about to be hosted, and the choices kept for next time
+	private void StartLocal()
+	{
+		int bots = int.TryParse(_botsText, out int b) ? Math.Clamp(b, 0, 29) : 0;
+		Main.HostInfo.Name = SpanishText.L("Local game");
+		Main.HostInfo.MaxPlayers = Math.Max(2, bots + 1);
+		CW.Bots.BotSettings.SetLocal(bots, _botDifficulty);
+		CW.Port.Prefs.SetString("LocalMap", Main.HostInfo.MapName);
+		CW.Port.Prefs.SetInt("LocalMode", Math.Max(0, tempIndex));
+		CW.Port.Prefs.SetInt("LocalBots", bots);
+		CW.Port.Prefs.SetInt("LocalBotDifficulty", _botDifficulty);
+		CW.Port.Prefs.Save();
 	}
 
 	[Obfuscation(Exclude = true)]
@@ -80,37 +117,59 @@ internal class ServerGUI : Form, CW.UI.INativeDraw
 			Peer.Info = null;
 			return;
 		}
-		ui.TextField(new Rect(35f, 13f, gui.weapon_info.width, 50f), Language.ServerGUICreatingServer, 18, "#000000", TextAnchor.MiddleLeft);
-		ui.TextField(new Rect(35f, 12f, gui.weapon_info.width, 50f), Language.ServerGUICreatingServer, 18, "#FFFFFF", TextAnchor.MiddleLeft);
-		if (ui.Button(new Vector2(140f, 153f), gui.mainMenuButtons[0], gui.mainMenuButtons[1], gui.mainMenuButtons[1], Language.ServerGUICreate, 15, "#adb0af").Clicked)
+		string title = Local ? SpanishText.L("Play locally") : Language.ServerGUICreatingServer;
+		ui.TextField(new Rect(35f, 13f, gui.weapon_info.width, 50f), title, 18, "#000000", TextAnchor.MiddleLeft);
+		ui.TextField(new Rect(35f, 12f, gui.weapon_info.width, 50f), title, 18, "#FFFFFF", TextAnchor.MiddleLeft);
+		if (ui.Button(new Vector2(140f, 153f), gui.mainMenuButtons[0], gui.mainMenuButtons[1], gui.mainMenuButtons[1], Local ? SpanishText.L("Start") : Language.ServerGUICreate, 15, "#adb0af").Clicked)
 		{
+			if (Local)
+			{
+				StartLocal();
+			}
 			EventFactory.Call("HideSearchGames");
 			Hide();
 			Peer.IsHost = true;
 			Peer.CreateServer();
 		}
-		ui.TextField(new Rect(30f, 60f, 150f, 30f), Language.ServerGUIName + ": ");
-		ui.Picture(new Vector2(90f, 60f), servername_field);
-		gui.textMaxSize = 24;
-		Main.HostInfo.Name = ui.TextField(new Rect(110f, 60f, 160f, 25f), Main.HostInfo.Name, 16, "#FFFFFF", TextAnchor.UpperLeft, editable: true, selectable: true);
-		gui.textMaxSize = 16;
-		if (Main.HostInfo.Name == "New Game")
+		if (Local)
 		{
-			Main.HostInfo.Name = Main.UserInfo.nick + "'i game";
+			// the name and player-count row: how many bots, and how good they are (a click picks the next level)
+			ui.TextField(new Rect(30f, 60f, 150f, 30f), SpanishText.L("Bots") + ": ");
+			ui.Picture(new Vector2(90f, 60f), playercount_fieldl);
+			gui.textMaxSize = 2;
+			string typed = ui.TextField(new Rect(95f, 60f, 60f, 30f), _botsText, 16, "#FFFFFF", TextAnchor.UpperLeft, editable: true, selectable: true);
+			gui.textMaxSize = 16;
+			_botsText = new string(Array.FindAll((typed ?? string.Empty).ToCharArray(), char.IsDigit));
+			if (ui.Button(new Vector2(190f, 57f), gui.mainMenuButtons[0], gui.mainMenuButtons[1], gui.mainMenuButtons[1], SpanishText.L("Difficulty") + ": " + DifficultyText(_botDifficulty), 15, "#FFFFFF").Clicked)
+			{
+				_botDifficulty = BotDifficulties[(Array.IndexOf(BotDifficulties, _botDifficulty) + 1) % BotDifficulties.Length];
+			}
 		}
-		ui.BeginGroup(new Rect(280f, 60f, 400f, 250f), windowID != gui.FocusedWindow || typeDropDown || mapDropDown);
-		ui.TextField(new Rect(10f, 0f, 150f, 30f), Language.ServerGUIPlayersCount + ": ");
-		ui.Picture(new Vector2(100f, 0f), playercount_fieldl);
-		try
+		else
 		{
-			Main.HostInfo.MaxPlayers = Convert.ToInt32(ui.TextField(new Rect(105f, 0f, 100f, 30f), Main.HostInfo.MaxPlayers, 16, "#FFFFFF", TextAnchor.UpperLeft, editable: true, selectable: true));
-			Main.HostInfo.MaxPlayers = Godot.Mathf.Clamp(Main.HostInfo.MaxPlayers, 0, 30);
+			ui.TextField(new Rect(30f, 60f, 150f, 30f), Language.ServerGUIName + ": ");
+			ui.Picture(new Vector2(90f, 60f), servername_field);
+			gui.textMaxSize = 24;
+			Main.HostInfo.Name = ui.TextField(new Rect(110f, 60f, 160f, 25f), Main.HostInfo.Name, 16, "#FFFFFF", TextAnchor.UpperLeft, editable: true, selectable: true);
+			gui.textMaxSize = 16;
+			if (Main.HostInfo.Name == "New Game")
+			{
+				Main.HostInfo.Name = Main.UserInfo.nick + "'i game";
+			}
+			ui.BeginGroup(new Rect(280f, 60f, 400f, 250f), windowID != gui.FocusedWindow || typeDropDown || mapDropDown);
+			ui.TextField(new Rect(10f, 0f, 150f, 30f), Language.ServerGUIPlayersCount + ": ");
+			ui.Picture(new Vector2(100f, 0f), playercount_fieldl);
+			try
+			{
+				Main.HostInfo.MaxPlayers = Convert.ToInt32(ui.TextField(new Rect(105f, 0f, 100f, 30f), Main.HostInfo.MaxPlayers, 16, "#FFFFFF", TextAnchor.UpperLeft, editable: true, selectable: true));
+				Main.HostInfo.MaxPlayers = Godot.Mathf.Clamp(Main.HostInfo.MaxPlayers, 0, 30);
+			}
+			catch (Exception e)
+			{
+				Console.exception(e);
+			}
+			ui.EndGroup();
 		}
-		catch (Exception e)
-		{
-			Console.exception(e);
-		}
-		ui.EndGroup();
 		ui.BeginGroup(new Rect(80f, 120f, 800f, 600f), windowID != gui.FocusedWindow || mapDropDown);
 		ui.TextField(new Rect(0f, 0f, 150f, 30f), Language.ServerGUIGameMode + ": ");
 		DropDown(new Vector2(60f, 0f), ref typeScrollPos, ref typeDropDown, Globals.I.maps[localMapIndex].Modes.ToArray(), ref tempIndex);
