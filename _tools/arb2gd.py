@@ -704,7 +704,7 @@ def render_mode(st):
         elif b in (("dstcolor", "zero"), ("zero", "srccolor")): modes.append("blend_mul")
         elif b == ("one", "oneminussrcalpha"): modes.append("blend_premul_alpha")
         elif b == ("one", "oneminussrccolor"): modes.append("blend_mul")   # pass 1 of 2 (see gen_always)
-        elif b == ("zero", "zero"): modes.append("blend_disabled")         # dst = 0 (the shader writes zeros, gen_always)
+        elif b == ("zero", "zero"): pass   # dst = 0: opaque black (gen_always); Godot spatial shaders have no blend_disabled
         else: raise SystemExit(f"blend {b}")
     modes.append("depth_draw_opaque" if st["zwrite"] else "depth_draw_never")
     return ", ".join(modes)
@@ -767,15 +767,17 @@ def gen_always(sname, text, soft=False, block=None, want=None, lod=0):
         L.append(f"\tUNITY_OUTPUT_PASSFOG(a_out, vec3({', '.join(c)}))")
     else:
         L.append("\tUNITY_OUTPUT(a_out)")
-    if st["blend"] and tuple(x.lower() for x in st["blend"]) == ("zero", "zero"):
-        # Blend Zero Zero: the pass writes transparent black over the drawn area (mask passes)
-        L.append("\tALBEDO = vec3(0.0); ALPHA = 0.0;")
+    zero = st["blend"] and tuple(x.lower() for x in st["blend"]) == ("zero", "zero")
+    if zero:
+        # Blend Zero Zero: the pass writes black over the drawn area (mask passes, e.g. Hidden/ScreenMask in the optic
+        # camera: black + depth so nothing behind it draws). Opaque black; the alpha it would also zero is not read.
+        L.append("\tALBEDO = vec3(0.0);")
     soft = st["blend"] and tuple(x.lower() for x in st["blend"]) == ("one", "oneminussrccolor")
     if soft:
         # Blend One OneMinusSrcColor = src + dst*(1-src): pass 1 (this shader, blend_mul) writes 1-src, pass 2 (next_pass,
         # blend_add, alpha 1) adds src. Exact per draw; src is the fogged, [0,1]-clamped output like the GL blend input.
         L.append("\tALBEDO = OUTPUT_IS_SRGB ? vec3(1.0) - ALBEDO : to_linear(vec3(1.0) - (OUTPUT_IS_SRGB ? ALBEDO : pow(ALBEDO, vec3(1.0 / 2.2))));")
-    elif st["blend"]: L.append(alpha_stmt(st, "clamp(a_out.a, 0.0, 1.0)"))
+    elif st["blend"] and not zero: L.append(alpha_stmt(st, "clamp(a_out.a, 0.0, 1.0)"))
     L.append("\tCW_SHADOW_SKIP" if st["blend"] else "\tCW_SHADOW_CASTER")
     L.append("}")
     meta = {"shader": sname, "lightmapped": False, "uniforms": {u: {"kind": k, "unity": n} for u, (k, n) in ctx.unis.items()},
@@ -787,6 +789,107 @@ def gen_always(sname, text, soft=False, block=None, want=None, lod=0):
         L2[k] = "\tALPHA = 1.0;"
         meta["next_pass_src"] = "\n".join(L2) + "\n"
     return "\n".join(L) + "\n", meta
+
+
+# Stencil reference of the screen-alpha masks below (gen_alpha_mask_chain). Godot's renderer leaves the stencil to materials.
+ALPHA_MASK_STENCIL = 37
+
+
+def gen_alpha_mask_chain(sname, text):
+    """multi-pass shaders that use the screen's alpha channel as a mask (CW FX/OpticSightW, the scope lens): a pass with
+    ColorMask A writes alpha 1 over the visible lens, a GrabPass copies the screen, and every later pass samples the grabbed
+    alpha at its pixel and KILs where it is < 0.5. Those later passes draw enlarged/shifted copies of the lens (the
+    magnified camera image, the vignette, the reticle) with ZTest Always, so the mask is what limits them to the lens.
+    Godot can't write only the alpha channel or sample it back mid-pass, so this keeps the passes 1:1 and moves the mask to
+    the stencil: the ColorMask A pass writes the stencil (no color), the later passes test it instead of the grabbed
+    alpha, take their own clip position (their vertex programs scale and shift the mesh), ignore depth (ZTest Always) and
+    draw in order as next_pass materials. The Blend Zero Zero ColorMask A pass before the mask (clears alpha) is not
+    needed with a stencil. Returns [(src, meta)] in draw order, or None when the shader is not of this kind."""
+    if "GrabPass" not in text or not re.search(r'\n\s*ColorMask A', text): return None
+    grab = text.find("\n GrabPass {")
+    blocks = []
+    for m in re.finditer(r'\n Pass \{', text):
+        ends = [e for e in (text.find("\n Pass {", m.end()), text.find("\n GrabPass {", m.end())) if e > 0]
+        blocks.append((m.start(), text[m.start(): min(ends) if ends else len(text)]))
+    mask = [b for at, b in blocks if at < grab and re.search(r'\n\s*ColorMask A', b) and not re.search(r'\n\s*Blend\s+Zero\s+Zero', b)]
+    after = [b for at, b in blocks if at > grab]
+    if len(mask) != 1 or not after: return None
+    out = []
+    st_m = pass_state(mask[0])
+    at = re.search(r'AlphaTest\s+Greater\s+([-\d.]+)', mask[0])
+    additive = [b for b in after if (pass_state(b)["blend"] or ("", ""))[0].lower() == "one" and (pass_state(b)["blend"] or ("", ""))[1].lower() == "one"]
+    # An alpha-tested mask read by additive passes (CW FX/Collimator: the reticle's alpha scales its glow) keeps the
+    # alpha's gradient as stacked stencil levels: mask k writes ALPHA_MASK_STENCIL+k where alpha > T[k] (later masks
+    # overwrite), and the additive pass is drawn once per level where the stencil >= its level, weighted so the levels
+    # add up to the midpoint of the alpha's band. The original multiplies by the exact alpha; 4 levels are close to it,
+    # one level (alpha > 0.01 = 1) turned the glow halo around the reticle into a solid blob.
+    if at and additive and len(additive) == len(after):
+        T = [float(at.group(1)), 0.25, 0.5, 0.75]
+        mids = [(T[k] + (T[k + 1] if k + 1 < len(T) else 1.0)) / 2 for k in range(len(T))]
+        levels = [(T[k], ALPHA_MASK_STENCIL + 1 + k, mids[k] - (mids[k - 1] if k else 0.0)) for k in range(len(T))]
+        compare = "compare_less_or_equal"   # ref <= stencil
+    else:
+        levels = [(None, ALPHA_MASK_STENCIL, 1.0)]
+        compare = "compare_equal"
+    for thr, ref, _ in levels:
+        r = gen_always(sname, text, block=mask[0])
+        if not r: return None
+        src, meta = r
+        modes = ["unshaded", "fog_disabled", {"off": "cull_disabled", "front": "cull_front"}.get(st_m["cull"], "cull_back"), "blend_mix", "depth_draw_never"]
+        if re.search(r'\n\s*ZTest\s+Always', mask[0]): modes.append("depth_test_disabled")
+        src = re.sub(r'^render_mode .*;$', f"render_mode {', '.join(modes)};\nstencil_mode write, compare_always, {ref};", src, count=1, flags=re.M)
+        if thr is not None:
+            src, n = re.subn(r'if \(!\(a_out\.a > [-\d.e]+\)\) discard;', f"if (!(a_out.a > {thr})) discard;   // stencil level {ref}", src)
+            if n != 1: raise SystemExit("alpha-mask: no AlphaTest in the mask pass")
+        L = src.split("\n"); k = max(j for j, x in enumerate(L) if x in ("\tCW_SHADOW_CASTER", "\tCW_SHADOW_SKIP"))
+        L[k] = "\tALBEDO = vec3(0.0); ALPHA = 0.0;   // ColorMask A: no color, the mask goes to the stencil\n\tCW_SHADOW_SKIP"
+        src = "\n".join(L)
+        # Offset 0, -N: GL glPolygonOffset units are the depth buffer's smallest step (24 bit), N of them toward the camera.
+        # The lens sits behind the scope's glass (Custom/OpticGlass, which writes depth); without the offset the mask fails
+        # the depth test there. Godot's clip z is reversed (1 = near), so toward the camera is +z.
+        om = re.search(r'\n\s*Offset\s+(-?[\d.]+)\s*,\s*(-?[\d.]+)', mask[0])
+        if om and float(om.group(2)) != 0:
+            L = src.split("\n"); vs = L.index("void vertex() {"); close = max(j for j in range(vs, L.index("void fragment() {")) if L[j] == "\t}")
+            L.insert(close + 1, f"\tPOSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);\n\tPOSITION.z += {-float(om.group(2)) / 16777216.0:.7f} * POSITION.w;   // Offset {om.group(1)}, {om.group(2)}")
+            src = "\n".join(L)
+        src = src.replace("(single unlit pass)", "(alpha-mask pass -> stencil write, see gen_alpha_mask_chain)")
+        out.append((src, meta))
+    grab_re = re.compile(r'cw_tex2d\(t_GrabTexture, uuv\(\(\(a_\w+\)\)\.xy, clamp_GrabTexture\)\)')
+    for i, b in enumerate(after):
+        for _, ref, w in levels:
+            r = gen_always(sname, text, block=b)
+            if not r: raise SystemExit(f"alpha-mask pass {i + 1} not translated")
+            src, meta = r
+            st = pass_state(b)
+            # the grabbed alpha becomes the stencil: a KIL test on it never fires inside the mask; a factor is the level's weight
+            src, n = grab_re.subn(f"vec4({w:.6f})", src)
+            if n != 1: raise SystemExit(f"alpha-mask pass {i + 1}: {n} _GrabTexture samples")
+            src = "\n".join(x for x in src.split("\n") if "t_GrabTexture" not in x and "clamp_GrabTexture" not in x)
+            for u in [u for u, v in meta["uniforms"].items() if v["unity"] == "_GrabTexture"]: del meta["uniforms"][u]
+            # the clip position from the program's own object-space vertex (the scaled/shifted mesh), through Godot's
+            # MODELVIEW/PROJECTION like every other generated shader (u_vpos mirrors x: undo it)
+            L = src.split("\n")
+            vs = L.index("void vertex() {"); ve = L.index("void fragment() {")
+            k = next((j for j in range(vs, ve) if "row(U_MV, " in L[j]), None)
+            mv = re.search(r'dot\(\((a_\w+)\), \(row\(U_MV, \d\)\)\)', L[k]) if k is not None else None
+            if mv and mv.group(1) != "u_vpos":
+                # (a program that transforms the plain vertex keeps Godot's own position, like the other generated shaders)
+                L.insert(k, f"\t\tvec4 cw_obj = {mv.group(1)};")
+                close = max(j for j in range(vs, L.index("void fragment() {")) if L[j] == "\t}")
+                L.insert(close, "\t\tPOSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(-cw_obj.x, cw_obj.y, cw_obj.z, 1.0);")
+            src = "\n".join(L)
+            modes = ["unshaded", "fog_disabled", {"off": "cull_disabled", "front": "cull_front"}.get(st["cull"], "cull_back")]
+            if st["blend"]:
+                modes.append(render_mode(st).split(", ")[3])
+            else:
+                # no Blend (opaque RGB write): the transparent pipeline keeps it after the mask; alpha 1 writes the color as is
+                modes.append("blend_mix")
+                src = src.replace("\tCW_SHADOW_CASTER", "\tALPHA = 1.0;\n\tCW_SHADOW_SKIP")
+            modes += ["depth_draw_never"] + (["depth_test_disabled"] if re.search(r'\n\s*ZTest\s+Always', b) else [])
+            src = re.sub(r'^render_mode .*;$', f"render_mode {', '.join(modes)};\nstencil_mode read, {compare}, {ref};", src, count=1, flags=re.M)
+            src = src.replace("(single unlit pass)", f"(pass {i + 1} after the GrabPass, stencil-masked, see gen_alpha_mask_chain)")
+            out.append((src, meta))
+    return out
 
 
 def queue_of(text):
@@ -1157,9 +1260,21 @@ def safe(name):
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
+    if sys.argv[1:2] == ["--source"]:
+        # one shader from a ShaderLab text extracted by hand (e.g. from a CDN bundle) when the Unity export is not
+        # at hand: regenerates that shader only and merges it into the existing index (blit shaders untouched)
+        f = Path(sys.argv[2]); text = f.read_text(errors="ignore")
+        n = re.search(r'^\s*Shader\s+"([^"]+)"', text, re.M).group(1)
+        srcs = {n: (f, text)}; names = [n]
+        index = json.loads((OUT / "index.json").read_text())
+        index.pop(n, None)
+        return generate(srcs, names, index, blits=False)
     srcs = shader_sources()
     names = sys.argv[1:] or sorted(srcs)
-    index = {}
+    return generate(srcs, names, {}, blits=True)
+
+
+def generate(srcs, names, index, blits):
     ok = fail = 0
     for n in names:
         if n not in srcs: continue
@@ -1198,6 +1313,21 @@ def main():
                 index.setdefault(n, {})["nolm"] = {**meta, "lod": lod, "gdshader": f"res://shaders/gen/{fn}.gdshader"}; ok += 1
                 continue
             # a Vertex pass with its own programs is not fixed function: the program generators below take it
+        if '"PrePassFinal"' not in text and "GrabPass" in text:
+            try:
+                chain = gen_alpha_mask_chain(n, text)
+            except SystemExit as e:
+                print(f"FAIL {n} (alpha mask): {e}"); fail += 1; chain = None
+            if chain:
+                fn = safe(n); paths = []
+                for pi, (src, _) in enumerate(chain):
+                    pf = fn if pi == 0 else f"{fn}_pass{pi + 1}"
+                    (OUT / f"{pf}.gdshader").write_text(notan(src)); paths.append(f"res://shaders/gen/{pf}.gdshader")
+                meta = chain[0][1]
+                for _, m2 in chain[1:]: meta["uniforms"].update(m2["uniforms"]); meta["props"].update(m2["props"])
+                index.setdefault(n, {})["nolm"] = {**meta, "lod": lod, "queue": queue_of(text), "gdshader": paths[0], "next_passes": paths[1:]}
+                ok += len(chain)
+                continue
         if '"PrePassFinal"' not in text and "SOFTPARTICLES_ON" in text:
             try:
                 r = gen_always(n, text, soft=True)
@@ -1232,6 +1362,10 @@ def main():
             (OUT / f"{fn}.gdshader").write_text(notan(src))
             index.setdefault(n, {})["lm" if lm else "nolm"] = {**meta, "lod": lod, "gdshader": f"res://shaders/gen/{fn}.gdshader"}
             ok += 1
+    if not blits:
+        (OUT / "index.json").write_text(json.dumps(index, indent=1))
+        print(f"generated {ok} shaders, {fail} failures")
+        return
     # image-effect shaders (Hidden/*, Graphics.Blit): every pass
     blit_index = {}
     (OUT / "blit").mkdir(exist_ok=True)

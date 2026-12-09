@@ -93,6 +93,7 @@ namespace CW.Port
 			rt.m_Viewport.AddChild(new G.Camera3D { Name = "Cam" });
 			host.AddChild(rt.m_Viewport);
 			rt.m_Godot = rt.m_Viewport.GetTexture();
+			GeneratedShaders.OnRenderTextureReady(rt);   // materials built before this camera's first render (the scope lens)
 		}
 		/// Camera.Render(): Unity renders into targetTexture right away. Godot renders viewports in its own frame pass, so this
 		/// creates/refreshes the camera's viewport (and keeps it updating) and the contents are one frame behind Unity's

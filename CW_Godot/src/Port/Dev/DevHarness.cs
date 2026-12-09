@@ -94,8 +94,9 @@ namespace CW.Dev
 			// _fakeUserId != 0 (_prototype is no marker: every entity gets it at spawn, EntityNetPlayer.cs:560)
 			var fake = typeof(EntityNetPlayer).GetField("_fakeUserId", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
 			bool IsDecoy(EntityNetPlayer e) => fake != null && (int)(cygwin_x32.ObscuredTypes.ObscuredInt)fake.GetValue(e) != 0;
-			var enemies = cg.AlivePlayers.Where(e => !IsDecoy(e) && e.playerInfo != null && (int)e.playerInfo.userID > 0
-				&& (int)e.playerInfo.userID != (int)me.playerInfo.userID).ToList();
+			// server-side bots (Port/Bots) count too: their userID is IDUtil.BotID (offline play, bot tests)
+			var enemies = cg.AlivePlayers.Where(e => !IsDecoy(e) && e.playerInfo != null && ((int)e.playerInfo.userID > 0 || (int)e.playerInfo.userID == IDUtil.BotID)
+				&& (int)e.playerInfo.userID != (int)me.playerInfo.userID && !e.IsTeam(me)).ToList();
 			if (enemies.Count == 0)
 			{
 				if (m_Frame % 300 == 0) G.GD.Print($"[cw-aim] no enemy; me uid {(int)me.playerInfo.userID}; alive: " + string.Join(", ", cg.AlivePlayers.Select(e =>
@@ -117,7 +118,7 @@ namespace CW.Dev
 			if (press != s_FireHeld)
 			{
 				s_FireHeld = press;
-				var pos = new G.Vector2(683, 384);
+				var pos = CW.CWBoot.Instance?.GetViewport()?.GetVisibleRect().Size / 2 ?? new G.Vector2(683, 384);
 				G.Input.ParseInputEvent(new G.InputEventMouseButton { ButtonIndex = G.MouseButton.Left, Pressed = press, Position = pos, GlobalPosition = pos });
 			}
 			if (m_Frame % 30 == 0) G.GD.Print($"[cw-aim] target {target.playerInfo.Nick} uid {(int)target.playerInfo.userID} dist {(target.Position - from).magnitude:F1} yawErr {yawErr:F1} pitchErr {pitchErr:F1}");

@@ -471,122 +471,6 @@
    "gdshader": "res://shaders/gen/Bumped_Specular_lm.gdshader"
   }
  },
- "CW FX/Collimator": {
-  "nolm": {
-   "shader": "CW FX/Collimator",
-   "lightmapped": false,
-   "uniforms": {
-    "v_WeaponScale": {
-     "kind": "vec",
-     "unity": "_WeaponScale"
-    }
-   },
-   "props": {
-    "_Color": [
-     "Color",
-     [
-      0.5,
-      0.5,
-      0.5,
-      0.1
-     ]
-    ],
-    "_NoiseTex": [
-     "2D",
-     "white"
-    ],
-    "_MarkTex": [
-     "2D",
-     "white"
-    ],
-    "_FadeTex": [
-     "2D",
-     "white"
-    ],
-    "_MarkShift": [
-     "Vector",
-     [
-      0.0,
-      0.0,
-      0.0,
-      0.0
-     ]
-    ],
-    "_MarkScale": [
-     "Float",
-     0.0
-    ],
-    "_HDR": [
-     "Float",
-     4.0
-    ]
-   },
-   "lod": 0,
-   "gdshader": "res://shaders/gen/CW_FX_Collimator.gdshader"
-  }
- },
- "CW FX/OpticSightW": {
-  "nolm": {
-   "shader": "CW FX/OpticSightW",
-   "lightmapped": false,
-   "uniforms": {},
-   "props": {
-    "_CamTex": [
-     "2D",
-     "white"
-    ],
-    "_MarkTex": [
-     "2D",
-     "white"
-    ],
-    "_MaskTex": [
-     "2D",
-     "white"
-    ],
-    "_MaskTex2": [
-     "2D",
-     "white"
-    ],
-    "_MarkLightness": [
-     "Float",
-     0.015
-    ],
-    "_ShiftDirection": [
-     "Vector",
-     [
-      0.0,
-      0.0,
-      1.0,
-      0.0
-     ]
-    ],
-    "_Shifts": [
-     "Vector",
-     [
-      0.0,
-      0.0,
-      0.0,
-      0.0
-     ]
-    ],
-    "_Scales": [
-     "Vector",
-     [
-      100.0,
-      100.0,
-      100.0,
-      100.0
-     ]
-    ],
-    "_NormalHideness": [
-     "Float",
-     6.0
-    ]
-   },
-   "lod": 0,
-   "gdshader": "res://shaders/gen/CW_FX_OpticSightW.gdshader"
-  }
- },
  "Custom/OpticGlass": {
   "nolm": {
    "shader": "Custom/OpticGlass",
@@ -10353,38 +10237,6 @@
    },
    "lod": 0,
    "gdshader": "res://shaders/gen/Hidden_SSAO.gdshader"
-  }
- },
- "Hidden/ScreenMask": {
-  "nolm": {
-   "shader": "Hidden/ScreenMask",
-   "lightmapped": false,
-   "uniforms": {
-    "f_Cutoff": {
-     "kind": "float",
-     "unity": "_Cutoff"
-    },
-    "t_MainTex": {
-     "kind": "tex",
-     "unity": "_MainTex"
-    },
-    "clamp_MainTex": {
-     "kind": "clamp",
-     "unity": "_MainTex"
-    }
-   },
-   "props": {
-    "_MainTex": [
-     "2D",
-     "white"
-    ],
-    "_Cutoff": [
-     "Float",
-     0.5
-    ]
-   },
-   "lod": 100,
-   "gdshader": "res://shaders/gen/Hidden_ScreenMask.gdshader"
   }
  },
  "Hidden/ScreenWater": {
@@ -27611,6 +27463,304 @@
    },
    "lod": 100,
    "gdshader": "res://shaders/gen/p0_Unlit_Transparent_ff.gdshader"
+  }
+ },
+ "CW FX/OpticSightW": {
+  "nolm": {
+   "shader": "CW FX/OpticSightW",
+   "lightmapped": false,
+   "uniforms": {
+    "v_WeaponScale": {
+     "kind": "vec",
+     "unity": "_WeaponScale"
+    },
+    "v_ScreenParams": {
+     "kind": "vec",
+     "unity": "_ScreenParams"
+    },
+    "v_ShiftDirection": {
+     "kind": "vec",
+     "unity": "_ShiftDirection"
+    },
+    "v_Shifts": {
+     "kind": "vec",
+     "unity": "_Shifts"
+    },
+    "v_Scales": {
+     "kind": "vec",
+     "unity": "_Scales"
+    },
+    "t_CamTex": {
+     "kind": "tex",
+     "unity": "_CamTex"
+    },
+    "clamp_CamTex": {
+     "kind": "clamp",
+     "unity": "_CamTex"
+    },
+    "t_MaskTex2": {
+     "kind": "tex",
+     "unity": "_MaskTex2"
+    },
+    "clamp_MaskTex2": {
+     "kind": "clamp",
+     "unity": "_MaskTex2"
+    },
+    "t_MaskTex": {
+     "kind": "tex",
+     "unity": "_MaskTex"
+    },
+    "clamp_MaskTex": {
+     "kind": "clamp",
+     "unity": "_MaskTex"
+    },
+    "f_NormalHideness": {
+     "kind": "float",
+     "unity": "_NormalHideness"
+    },
+    "f_MarkLightness": {
+     "kind": "float",
+     "unity": "_MarkLightness"
+    },
+    "t_MarkTex": {
+     "kind": "tex",
+     "unity": "_MarkTex"
+    },
+    "clamp_MarkTex": {
+     "kind": "clamp",
+     "unity": "_MarkTex"
+    },
+    "vunity_FogStart": {
+     "kind": "vec",
+     "unity": "unity_FogStart"
+    },
+    "vunity_FogEnd": {
+     "kind": "vec",
+     "unity": "unity_FogEnd"
+    },
+    "f_FogMultiplier": {
+     "kind": "float",
+     "unity": "_FogMultiplier"
+    },
+    "vunity_FogColor": {
+     "kind": "vec",
+     "unity": "unity_FogColor"
+    }
+   },
+   "props": {
+    "_CamTex": [
+     "2D",
+     "white"
+    ],
+    "_MarkTex": [
+     "2D",
+     "white"
+    ],
+    "_MaskTex": [
+     "2D",
+     "white"
+    ],
+    "_MaskTex2": [
+     "2D",
+     "white"
+    ],
+    "_MarkLightness": [
+     "Float",
+     0.015
+    ],
+    "_ShiftDirection": [
+     "Vector",
+     [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+     ]
+    ],
+    "_Shifts": [
+     "Vector",
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    ],
+    "_Scales": [
+     "Vector",
+     [
+      100.0,
+      100.0,
+      100.0,
+      100.0
+     ]
+    ],
+    "_NormalHideness": [
+     "Float",
+     6.0
+    ]
+   },
+   "lod": 0,
+   "queue": 3100,
+   "gdshader": "res://shaders/gen/CW_FX_OpticSightW.gdshader",
+   "next_passes": [
+    "res://shaders/gen/CW_FX_OpticSightW_pass2.gdshader",
+    "res://shaders/gen/CW_FX_OpticSightW_pass3.gdshader",
+    "res://shaders/gen/CW_FX_OpticSightW_pass4.gdshader",
+    "res://shaders/gen/CW_FX_OpticSightW_pass5.gdshader"
+   ]
+  }
+ },
+ "Hidden/ScreenMask": {
+  "nolm": {
+   "shader": "Hidden/ScreenMask",
+   "lightmapped": false,
+   "uniforms": {
+    "f_Cutoff": {
+     "kind": "float",
+     "unity": "_Cutoff"
+    },
+    "t_MainTex": {
+     "kind": "tex",
+     "unity": "_MainTex"
+    },
+    "clamp_MainTex": {
+     "kind": "clamp",
+     "unity": "_MainTex"
+    }
+   },
+   "props": {
+    "_MainTex": [
+     "2D",
+     "white"
+    ],
+    "_Cutoff": [
+     "Float",
+     0.5
+    ]
+   },
+   "lod": 100,
+   "gdshader": "res://shaders/gen/Hidden_ScreenMask.gdshader"
+  }
+ },
+ "CW FX/Collimator": {
+  "nolm": {
+   "shader": "CW FX/Collimator",
+   "lightmapped": false,
+   "uniforms": {
+    "v_WeaponScale": {
+     "kind": "vec",
+     "unity": "_WeaponScale"
+    },
+    "v_MarkShift": {
+     "kind": "vec",
+     "unity": "_MarkShift"
+    },
+    "f_MarkScale": {
+     "kind": "float",
+     "unity": "_MarkScale"
+    },
+    "v_MarkTex_ST": {
+     "kind": "vec",
+     "unity": "_MarkTex_ST"
+    },
+    "t_MarkTex": {
+     "kind": "tex",
+     "unity": "_MarkTex"
+    },
+    "clamp_MarkTex": {
+     "kind": "clamp",
+     "unity": "_MarkTex"
+    },
+    "v_ScreenParams": {
+     "kind": "vec",
+     "unity": "_ScreenParams"
+    },
+    "v_Color": {
+     "kind": "vec",
+     "unity": "_Color"
+    },
+    "f_HDR": {
+     "kind": "float",
+     "unity": "_HDR"
+    },
+    "vunity_FogColor": {
+     "kind": "vec",
+     "unity": "unity_FogColor"
+    },
+    "f_FogMultiplier": {
+     "kind": "float",
+     "unity": "_FogMultiplier"
+    },
+    "t_NoiseTex": {
+     "kind": "tex",
+     "unity": "_NoiseTex"
+    },
+    "clamp_NoiseTex": {
+     "kind": "clamp",
+     "unity": "_NoiseTex"
+    },
+    "t_FadeTex": {
+     "kind": "tex",
+     "unity": "_FadeTex"
+    },
+    "clamp_FadeTex": {
+     "kind": "clamp",
+     "unity": "_FadeTex"
+    }
+   },
+   "props": {
+    "_Color": [
+     "Color",
+     [
+      0.5,
+      0.5,
+      0.5,
+      0.1
+     ]
+    ],
+    "_NoiseTex": [
+     "2D",
+     "white"
+    ],
+    "_MarkTex": [
+     "2D",
+     "white"
+    ],
+    "_FadeTex": [
+     "2D",
+     "white"
+    ],
+    "_MarkShift": [
+     "Vector",
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    ],
+    "_MarkScale": [
+     "Float",
+     0.0
+    ],
+    "_HDR": [
+     "Float",
+     4.0
+    ]
+   },
+   "lod": 0,
+   "queue": 3000,
+   "gdshader": "res://shaders/gen/CW_FX_Collimator.gdshader",
+   "next_passes": [
+    "res://shaders/gen/CW_FX_Collimator_pass2.gdshader",
+    "res://shaders/gen/CW_FX_Collimator_pass3.gdshader",
+    "res://shaders/gen/CW_FX_Collimator_pass4.gdshader",
+    "res://shaders/gen/CW_FX_Collimator_pass5.gdshader",
+    "res://shaders/gen/CW_FX_Collimator_pass6.gdshader",
+    "res://shaders/gen/CW_FX_Collimator_pass7.gdshader",
+    "res://shaders/gen/CW_FX_Collimator_pass8.gdshader"
+   ]
   }
  }
 }

@@ -13,7 +13,7 @@ namespace CW.Port
 	/// back to the defaults of the shader's Properties block (what Unity does for a property the material doesn't set).
 	internal static class GeneratedShaders
 	{
-		sealed class Entry { public int Queue = 2000; public int Lod; public string Path, NextPath; public G.Shader Shader, NextShader; public Dictionary<string, (string kind, string unity)> Uniforms = new(); public Dictionary<string, JsonElement> Props = new(); }
+		sealed class Entry { public int Queue = 2000; public int Lod; public string Path; public List<string> NextPaths = new(); public G.Shader Shader; public List<G.Shader> NextShaders; public Dictionary<string, (string kind, string unity)> Uniforms = new(); public Dictionary<string, JsonElement> Props = new(); }
 		static Dictionary<string, Dictionary<string, Entry>> s_Index;
 		static readonly HashSet<string> s_Missing = new();
 
@@ -30,7 +30,9 @@ namespace CW.Port
 					var e = new Entry { Path = v.Value.GetProperty("gdshader").GetString() };
 					if (v.Value.TryGetProperty("queue", out var q)) e.Queue = q.GetInt32();
 					if (v.Value.TryGetProperty("lod", out var ld)) e.Lod = ld.GetInt32();
-					if (v.Value.TryGetProperty("next_pass", out var np)) e.NextPath = np.GetString();
+					if (v.Value.TryGetProperty("next_pass", out var np)) e.NextPaths.Add(np.GetString());
+					// passes drawn in order after the first (arb2gd gen_alpha_mask_chain: the scope lens' stencil-masked passes)
+					if (v.Value.TryGetProperty("next_passes", out var nps)) foreach (var x in nps.EnumerateArray()) e.NextPaths.Add(x.GetString());
 					foreach (var u in v.Value.GetProperty("uniforms").EnumerateObject())
 						e.Uniforms[u.Name] = (u.Value.GetProperty("kind").GetString(), u.Value.GetProperty("unity").GetString());
 					foreach (var p in v.Value.GetProperty("props").EnumerateObject()) e.Props[p.Name] = p.Value.Clone();
@@ -137,12 +139,18 @@ namespace CW.Port
 			// Unity draw order for transparent queues (material renderQueue overrides the shader's Queue tag)
 			int queue = um.m_CustomRenderQueue >= 0 ? um.m_CustomRenderQueue : e.Queue;
 			if (queue >= 2500) m.RenderPriority = Math.Clamp((queue - 3000) / 10, -128, 127);
-			if (e.NextPath != null)
+			if (e.NextPaths.Count > 0)
 			{
-				// second pass of a blend mode split in two (e.g. One OneMinusSrcColor), same uniforms
-				e.NextShader ??= G.GD.Load<G.Shader>(e.NextPath);
-				m.NextPass = new G.ShaderMaterial { Shader = e.NextShader, RenderPriority = Math.Min(127, m.RenderPriority + 1) };   // drawn after pass 1
-				m.NextPass.SetMeta(SN.Of("cw_gen_variant"), key);
+				// the passes after the first, same uniforms: pass 2 of a blend mode split in two (e.g. One OneMinusSrcColor),
+				// or a chain of Unity passes (gen_alpha_mask_chain), each drawn after the one before it
+				e.NextShaders ??= e.NextPaths.Select(G.GD.Load<G.Shader>).ToList();
+				var prev = m;
+				foreach (var sh in e.NextShaders)
+				{
+					var np = new G.ShaderMaterial { Shader = sh, RenderPriority = Math.Min(127, prev.RenderPriority + 1) };
+					np.SetMeta(SN.Of("cw_gen_variant"), key);
+					prev.NextPass = np; prev = np;
+				}
 			}
 			Fill(m, um, r, lightmapped, lightmap);
 			return m;
@@ -216,10 +224,28 @@ namespace CW.Port
 				}
 			}
 		}
+		/// materials whose texture uniform holds a RenderTexture that had no Godot texture yet when they were filled. The
+		/// scope lens (CW FX/OpticSightW: _CamTex = the optic camera's optic_texture) is built before the optic camera
+		/// renders for the first time, so it kept the placeholder texture: a flat gray lens instead of the magnified view.
+		/// Keyed by the material's Godot instance id (a weak reference to the C# wrapper dies with the wrapper while the material
+		/// lives on, held by the mesh) and uniform: a material refilled every frame (Material.Changed) keeps one entry.
+		static readonly Dictionary<(ulong m, string u), RenderTexture> s_PendingRT = new();
+		/// CameraBridge: `rt` has its viewport texture now; bind it where a material was waiting for it
+		internal static void OnRenderTextureReady(RenderTexture rt)
+		{
+			lock (s_PendingRT)
+				foreach (var (k, prt) in s_PendingRT.ToList())
+				{
+					if (G.GodotObject.InstanceFromId(k.m) is not G.ShaderMaterial m) { s_PendingRT.Remove(k); continue; }
+					if (prt != rt) continue;
+					if (rt.GodotTexture != null) m.SetShaderParameter(SN.Of(k.u), rt.GodotTexture);
+					s_PendingRT.Remove(k);
+				}
+		}
 		/// (re)apply the Unity material's values to a generated ShaderMaterial (also on Material.Changed at runtime)
 		internal static void Fill(G.ShaderMaterial m, Material um, Renderer r, bool lightmapped, Texture lightmap)
 		{
-			if (m.NextPass is G.ShaderMaterial np) FillOne(np, um, r, lightmapped, lightmap);
+			for (var x = m.NextPass as G.ShaderMaterial; x != null; x = x.NextPass as G.ShaderMaterial) FillOne(x, um, r, lightmapped, lightmap);
 			FillOne(m, um, r, lightmapped, lightmap);
 		}
 		static void FillOne(G.ShaderMaterial m, Material um, Renderer r, bool lightmapped, Texture lightmap)
@@ -238,7 +264,13 @@ namespace CW.Port
 						var t = own ?? Material.Global(name) as Texture;
 						if (kind == "cube" && t is Cubemap cm && cm.m_GodotCube != null) m.SetShaderParameter(SN.Of(u), cm.m_GodotCube);
 						else if (kind == "tex" && t?.GodotTexture != null) m.SetShaderParameter(SN.Of(u), t.GodotTexture);
-						else m.SetShaderParameter(SN.Of(u), kind == "cube" ? DefaultCube() : DefaultTex(e.Props.TryGetValue(name, out var pd) && pd.GetArrayLength() > 1 ? pd[1].GetString() : "white"));
+						else
+						{
+							m.SetShaderParameter(SN.Of(u), kind == "cube" ? DefaultCube() : DefaultTex(e.Props.TryGetValue(name, out var pd) && pd.GetArrayLength() > 1 ? pd[1].GetString() : "white"));
+							// a camera's RenderTexture gets its Godot texture when that camera first renders (CameraBridge.
+							// EnsureTargetViewport), usually after its material was built: bind it then (OnRenderTextureReady)
+							if (kind == "tex" && t is RenderTexture prt) lock (s_PendingRT) s_PendingRT[(m.GetInstanceId(), u)] = prt;
+						}
 						break;
 					}
 					case "clamp": m.SetShaderParameter(SN.Of(u), um.GetTexture(name) is Texture ct && ct.wrapMode == TextureWrapMode.Clamp); break;

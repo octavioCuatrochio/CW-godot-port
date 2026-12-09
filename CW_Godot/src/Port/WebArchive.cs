@@ -460,6 +460,11 @@ namespace CW.Port
 				case "gethosts":
 				case "list" when u.AbsolutePath.EndsWith("/ms/") || u.AbsolutePath.EndsWith("/ms"):
 					return WebArchive.Local(url, "{\"updated\":true,\"hosts\":[]}");
+				// StandaloneKeepaliveRequest (the hosting game's minute ping, with its hostData in the query, so it never
+				// matches a recording): "data":1 = the session is alive, as the live gateway answers. Without an answer
+				// every ping threw KeyNotFound on "data" in OnResponse.
+				case "keepalive":
+					return WebArchive.Local(url, "{\"result\":0,\"data\":1}");
 				case "idload" when uid == IDUtil.BotID.ToString():
 				{
 					// developer test bots (addbot / --cw-bots): the data server's bot profile was never recorded; the bots get the

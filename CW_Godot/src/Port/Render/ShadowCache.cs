@@ -62,7 +62,7 @@ namespace CW.Port
 		}
 		static bool UsesTime(G.Material m)
 		{
-			for (int guard = 0; m != null && guard < 4; guard++, m = m.NextPass)
+			for (int guard = 0; m != null && guard < 16; guard++, m = m.NextPass)
 			{
 				if (m is not G.ShaderMaterial sm || sm.Shader == null) continue;
 				ulong id = sm.Shader.GetInstanceId();
@@ -77,7 +77,7 @@ namespace CW.Port
 		static bool Casts(G.Material m)
 		{
 			if (m == null) return true;
-			for (int guard = 0; m != null && guard < 4; guard++, m = m.NextPass)
+			for (int guard = 0; m != null && guard < 16; guard++, m = m.NextPass)
 			{
 				if (m is not G.ShaderMaterial sm || sm.Shader == null) return true;
 				ulong id = sm.Shader.GetInstanceId();

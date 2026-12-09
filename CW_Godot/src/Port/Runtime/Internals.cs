@@ -22,6 +22,19 @@ namespace CW.Port
 			if (rot.HasValue) clone.transform.rotation = rot.Value;
 			// copy component state with remapping, then wake up (Unity: Awake after the whole hierarchy exists)
 			foreach (var kv in map) if (kv.Key is Component sc && kv.Value is Component dc && !(sc is Transform)) CopyFields(sc, dc, map);
+			// CopyFields also copied the SOURCE's Godot physics objects (a live source has them). A clone must build its own
+			// when its colliders attach (ComponentReady below): with the copies, Refresh saw "already on this body" and the
+			// clone's colliders shared the source's RigidBody3D/StaticBody3D and shapes. Both objects then wrote their pose
+			// to the same body every frame, so the hit boxes of a pooled soldier stood where the other copy was: a ragdoll
+			// started there (the bot vanished on death and its corpse appeared elsewhere, e.g. at the player's feet) and
+			// shots hit the misplaced boxes (blood in front of the camera). Same idea as the renderers' m_Godot (OnClonedImpl).
+			foreach (var kv in map)
+				switch (kv.Value)
+				{
+					case Collider cc: cc.m_Body = null; cc.m_Shape = null; cc.m_SyncedBody = null; cc.m_SyncedXf = default; cc.m_SyncedStamp = 0; break;
+					case Rigidbody crb: crb.m_Godot = null; break;
+					case Joint cj: cj.m_Joint = null; break;
+				}
 			// LODGroup levels reference renderers: remap them to the clone's
 			foreach (var kv in map)
 				if (kv.Key is LODGroup sl && kv.Value is LODGroup dl)

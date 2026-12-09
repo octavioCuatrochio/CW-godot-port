@@ -88,6 +88,13 @@ namespace CW.Port
 			if (name != null && url.Split('?')[0].EndsWith(".unity3d") && HasConvertedBundle(name) && !File.Exists(Path.Combine(CacheDir, name + ".unity3d"))
 				&& !(cdnRel != null && File.Exists(Path.Combine(CdnRoot, cdnRel))))
 			{ data = Array.Empty<byte>(); return true; }
+			// its .meta (Downloader.DownloadMeta, before every bundle download): the CDN's {"size": n} only feeds the progress bar,
+			// and an empty body is read as "no size" (the CDN serves the <map>_add metas that way). Without this answer offline
+			// play had none (the replay keeps no CDN files): every weapon and attachment loaded on demand failed (mastering
+			// weapons, scopes, mods: "no recorded response for cdn-01 .../mastering/mods/<mod>.meta")
+			if (name != null && url.Split('?')[0].EndsWith(".meta") && HasConvertedBundle(name) && !File.Exists(Path.Combine(CacheDir, name + ".unity3d"))
+				&& !(cdnRel != null && File.Exists(Path.Combine(CdnRoot, cdnRel))))
+			{ data = Array.Empty<byte>(); return true; }
 			// the same for a converted map's scene bundle (Levels/<map>.unity3d, <map>_add): LoadBundle gives an empty scene
 			// bundle and Levels.cs loads the scene from the converted install (an install without the original's Cache)
 			if (name != null && url.Split('?')[0].EndsWith(".unity3d") && UnityLoader.UseConverted
